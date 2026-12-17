@@ -81,6 +81,46 @@ export function slabMarkup({ w, d, h, r = 0, label = '', text = 't-plate', top =
     ${face || `<text class="t-face ${text}" transform="${defaultIso.onFace.left(p.center.left)}">${label}</text>`}`;
 }
 
+export function slabShellMarkup({ label = '', text = 't-plate' } = {}) {
+  return `
+    <path class="shadow" filter="url(#sc-soft)" data-part="ground"/>
+    <path class="f-blush" data-part="right"/>
+    <path fill="url(#sc-hatch-wide)" data-part="right"/>
+    <path class="f-ink" data-part="left"/>
+    <path class="f-top" data-part="top"/>
+    <path class="s-ink" data-part="crown"/>
+    <path class="s-ink s-stitch" data-part="rim"/>
+    <path class="s-ink" data-part="base"/>
+    <path class="s-ink" data-part="edge-left"/>
+    <path class="s-ink" data-part="edge-right"/>
+    ${label ? `<text class="t-face ${text}" data-part="label">${label}</text>` : ''}`;
+}
+
+export function updateSlabShell(el, { x = 0, y = 0, w, d, h, r = 0 }) {
+  const parts = (el.slabParts ??= [...el.querySelectorAll('[data-part]')]);
+  const radius = Math.min(r, w / 2, d / 2);
+  const p = defaultIso.prism({ x, y, z: 0, w, d, h, r: radius });
+  const paths = {
+    ground: defaultIso.plate({ x, y, z: 0, w, d, r: radius }).d,
+    right: p.right.d,
+    left: p.left.d,
+    top: p.top.d,
+    crown: p.crown,
+    rim: p.rim,
+    base: p.base,
+    'edge-left': p.edges.left,
+    'edge-right': p.edges.right,
+  };
+  for (const node of parts) {
+    const part = node.dataset.part;
+    if (part === 'label') {
+      node.setAttribute('transform', defaultIso.onFace.left(p.center.left));
+    } else {
+      node.setAttribute('d', paths[part]);
+    }
+  }
+}
+
 export function arrayStrip({ cells, face = (i) => i }) {
   const w = stripWidth(cells);
   const topPlates = Array.from(
