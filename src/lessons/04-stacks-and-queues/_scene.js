@@ -1,12 +1,26 @@
 import { SCENE_DEFS, defaultIso, pointsToPath, round2 } from '../../engine/iso.js';
 import { createStage } from '../../engine/stage.js';
 import {
+  BLOCK_PIVOT,
+  BLOCK_SIZE,
+  CELL_STEP,
+  DROP_PRESET,
+  POP_PRESET,
+  STRIP_DEPTH,
+  STRIP_PAD_X,
+  STRIP_PAD_Y,
+  arrayStrip,
   blockMarkup,
+  cellPos,
+  cellTopCenter,
   centerPivot,
   hatchPlate,
   setTagText,
   slabMarkup,
+  stripFrontCenter,
+  stripWidth,
   tagMarkup,
+  valueBlockMarkup,
   wireframeEdges,
 } from '../../engine/shapes.js';
 
@@ -395,6 +409,315 @@ export function createStackScene(container, labelsById) {
       stage.set(targets, { animate });
       if (animate) spots.forEach(stage.spot);
     },
+    destroy: stage.destroy,
+  };
+}
+
+export function queueBandMarkup(z, lane = { w: 412.5, d: 137.5 }) {
+  const { w, d } = lane;
+  const outer = defaultIso.plate({ x: 11, y: 11, z, w: w - 22, d: d - 22, r: 10 });
+  const inner = defaultIso.plate({ x: 33, y: 33, z, w: w - 66, d: d - 66, r: 8 });
+  const bandPath = `${outer.d}${inner.d}`;
+  const botY = d - 33;
+  const tiles = [
+    { x: 11, y: botY, w: 86, d: 22 },
+    { x: 101, y: botY, w: 104, d: 22, bold: true },
+    { x: 209, y: botY, w: 104, d: 22 },
+    { x: 317, y: botY, w: w - 328, d: 22, bold: true },
+    { x: 11, y: 11, w: 150, d: 22 },
+    { x: 165, y: 11, w: 120, d: 22 },
+    { x: 289, y: 11, w: w - 300, d: 22 },
+    { x: 11, y: 37, w: 22, d: d - 74 },
+    { x: w - 33, y: 37, w: 22, d: d - 74, bold: true },
+  ]
+    .map((tile) => hatchPlate({ ...tile, z }))
+    .join('');
+
+  return `
+    <clipPath id="queue-band"><path d="${bandPath}" clip-rule="evenodd"/></clipPath>
+    <path class="f-blush-soft" d="${bandPath}" fill-rule="evenodd"/>
+    <g clip-path="url(#queue-band)">${tiles}</g>`;
+}
+
+const BAND_WINDOW = {
+  markup: `<path class="f-blush"/><path fill="url(#sc-hatch-band-bold)"/><path class="window__rim"/>`,
+  draw({ x0, x1, y0 = 0 }, el, { iso }) {
+    const y = y0 + STRIP_PAD_Y + CELL_STEP + 8;
+    const d = pointsToPath([iso.project(x0, y, 0), iso.project(x1, y, 0), iso.project(x1, y + 16, 0), iso.project(x0, y + 16, 0)]);
+    for (const child of el.children) child.setAttribute('d', d);
+  },
+  span: (fromIdx, toIdx, x0 = 0) => ({
+    x0: x0 + STRIP_PAD_X + fromIdx * CELL_STEP + 3,
+    x1: x0 + STRIP_PAD_X + (toIdx + 1) * CELL_STEP - 3,
+  }),
+};
+
+function seqFrames(frames) {
+  let cursor = 0;
+  return frames.map(({ at, ...rest }) => {
+    const delay = Math.max(0, at - cursor);
+    cursor = Math.max(at, cursor) + rest.dur;
+    return { ...rest, delay };
+  });
+}
+
+export function createArrayCellsScene(container, { values, cells, face, behind = null, markers = [] }) {
+  const ids = Object.keys(values);
+  const wMax = stripWidth(Math.max(cells, behind?.cells ?? 0));
+  const backRows = behind?.rows ?? 1;
+  const backD = behind ? STRIP_PAD_Y * 2 + backRows * CELL_STEP : 0;
+  const frontY = behind ? backD + 55 : 0;
+  const totalD = wMax + frontY + STRIP_DEPTH;
+  const origin = [Math.round((frontY + STRIP_DEPTH) * 0.9063 + 55), behind ? 150 : 210];
+
+  const stage = createStage(container, {
+    view: [0, 0, Math.round(totalD * 0.9063 + 110), Math.round(origin[1] + totalD * 0.4226 + 120)],
+    origin,
+    floor: -30,
+    defs: SCENE_DEFS,
+    room: { above: 150 },
+    label: behind
+      ? `Isometric diagram of a row of ${cells} values being sorted, with a second row behind it to sort into`
+      : `Isometric diagram of a row of ${cells} values being sorted`,
+  });
+
+  const frontStrip = arrayStrip({ cells, face: face && ((i) => String(face(i))) });
+  if (behind) {
+    const backFace = behind.face ? (i) => String(behind.face(i)) : (i) => i;
+    const cellY = STRIP_PAD_Y + (backRows - 1) * CELL_STEP;
+    const top = Array.from(
+      { length: behind.cells },
+      (_, i) =>
+        `<path class="cell" d="${defaultIso.plate({ x: STRIP_PAD_X + i * CELL_STEP + 3, y: cellY + 3, z: 30, w: CELL_STEP - 6, d: CELL_STEP - 6, r: 6 }).d}"/>`
+    ).join('');
+    const labels = Array.from({ length: behind.cells }, (_, i) => {
+      const pt = defaultIso.project(STRIP_PAD_X + (i + 0.5) * CELL_STEP, backD, 15);
+      return `<text class="t-face t-index" transform="${defaultIso.onFace.left(pt)}">${backFace(i)}</text>`;
+    }).join('');
+    const bw = stripWidth(behind.cells);
+    stage.add('behind', {
+      depth: 0,
+      pivot: centerPivot({ w: bw, d: backD }),
+      markup: slabMarkup({ w: bw, d: backD, h: 30, r: 14, top, face: labels }),
+    });
+  }
+
+  stage.add('front', { depth: 1, pivot: frontStrip.pivot, markup: frontStrip.markup });
+
+  for (let b = 0; b < 3; b++) {
+    stage.add(`band-${b}`, {
+      className: 'window',
+      depth: 2,
+      props: { x0: 0, x1: 0, y0: frontY },
+      draw: BAND_WINDOW.draw,
+      markup: BAND_WINDOW.markup,
+    });
+  }
+
+  for (const id of ids) {
+    const lbl = String(values[id]);
+    stage.add(id, {
+      className: 'block',
+      depth: 60,
+      pivot: BLOCK_PIVOT,
+      markup: valueBlockMarkup(lbl, lbl.length > 2 ? 't-value t-value--s' : 't-value t-value--m'),
+    });
+  }
+
+  markers.forEach((m, idx) => {
+    const w = m.length * 7.4 + 22;
+    stage.add(`mark-${m}`, {
+      className: 'tag',
+      depth: 900 + idx,
+      markup: tagMarkup({ lines: [m], dx: -w / 2, dy: 16 + idx * 30, w }),
+    });
+  });
+
+  stage.add('say', {
+    className: 'tag tag--coral',
+    depth: 910,
+    markup: tagMarkup({ lines: [''], dx: -76, dy: -64, w: 152 }),
+    setText: setTagText,
+  });
+
+  const isVisible = (id) => stage.get(id).props.o > 0.001;
+  const place = {
+    main: ({ i }) => ({ ...cellPos(i, 0, frontY), depth: 60 + i }),
+    back: ({ k, level }) => ({
+      x: STRIP_PAD_X + k * CELL_STEP + (CELL_STEP - BLOCK_SIZE.w) / 2,
+      y: STRIP_PAD_Y + (backRows - 1 - level) * CELL_STEP + (CELL_STEP - BLOCK_SIZE.w) / 2,
+      z: 0,
+      g: 0,
+      depth: 20 + (backRows - 1 - level) * 15 + k,
+    }),
+    held: ({ i }) => ({ ...cellPos(i, 0, frontY), z: BLOCK_SIZE.h + 18, depth: 95 }),
+  };
+  const locPos = (loc) => place[loc.kind](loc);
+  const locKey = (loc) => `${loc.kind}:${loc.i ?? loc.k}:${loc.level ?? 0}`;
+
+  let prevKey = null;
+  let prevLocs = new Map();
+
+  function buildTargets(
+    { key = null, after = null, row = [], piles = [], held = null, script = null, bands = [], marks = {}, lit = [], found = [], dim = [], say = null },
+    isIntro
+  ) {
+    const baseDelay = isIntro ? 700 : 0;
+    const stripDrop = { z: -30, g: -30, enter: { z: 150 }, ease: 'drop', dur: 600, land: 0.04 };
+    const targets = { front: { x: 0, y: frontY, ...stripDrop, delay: behind && isIntro ? 160 : 0 } };
+    if (behind) targets.behind = { x: 0, y: 0, ...stripDrop };
+
+    const layout = new Map();
+    row.forEach((id, i) => id && layout.set(id, { kind: 'main', i }));
+    piles.forEach((pile, k) => pile.forEach((id, level) => layout.set(id, { kind: 'back', k, level })));
+    if (held) layout.set(held.id, { kind: 'held', i: held.over });
+
+    const clsOf = (id) =>
+      joinCls(
+        layout.get(id)?.kind === 'held' && 'is-lifted',
+        found.includes(id) && 'is-found',
+        lit.includes(id) && 'is-active',
+        dim.includes(id) && 'is-out'
+      );
+    const propsOf = (id) => ({ ...locPos(layout.get(id)), cls: clsOf(id), bob: layout.get(id).kind === 'held' ? 3 : 0 });
+
+    const notes = [];
+    const markTrails = {};
+    let maxEnd = baseDelay;
+
+    if (script !== null && after !== null && after === prevKey && [...layout.keys()].every(isVisible)) {
+      const simPos = new Map([...prevLocs].filter(([id]) => isVisible(id)).map(([id, loc]) => [id, locPos(loc)]));
+      const tracks = new Map();
+      const fxMap = new Map();
+      const pushKf = (id, kf) => tracks.set(id, [...(tracks.get(id) ?? []), kf]);
+      let clock = 160;
+
+      const runAction = (act) => {
+        if (act.swap) {
+          const [a, b] = act.swap;
+          const [pa, pb] = [simPos.get(a), simPos.get(b)];
+          const arcZ = [BLOCK_SIZE.h + 18, BLOCK_SIZE.h * 2 + 32];
+          [[a, pa, pb, 0], [b, pb, pa, 1]].forEach(([id, from, to, lane]) => {
+            pushKf(id, { at: clock, x: to.x, y: to.y, z: to.z, g: 0, path: [[from.x, from.y, arcZ[lane]], [to.x, to.y, arcZ[lane]]], ease: 'inOut', dur: 760, land: 0.1, depth: 96 + lane, cls: 'is-lifted' });
+            pushKf(id, { at: clock + 760, depth: to.depth, cls: '', dur: 1 });
+          });
+          simPos.set(a, pb).set(b, pa);
+          return 900;
+        }
+        if (act.hop) {
+          const from = simPos.get(act.hop);
+          const to = locPos(layout.get(act.hop));
+          const highZ = BLOCK_SIZE.h + 18;
+          pushKf(act.hop, { at: clock, x: to.x, y: to.y, z: to.z, g: 0, path: [[from.x, from.y, Math.max(from.z, highZ)], [to.x, to.y, highZ]], ease: 'inOut', dur: 680, land: 0.1, depth: 95, cls: 'is-lifted' });
+          pushKf(act.hop, { at: clock + 680, depth: to.depth, cls: '', dur: 1 });
+          simPos.set(act.hop, to);
+          return 760;
+        }
+        if (act.shift) {
+          const to = act.to === undefined ? locPos(layout.get(act.shift)) : place.main({ i: act.to });
+          pushKf(act.shift, { at: clock, ...to, ease: 'inOut', dur: 300 });
+          simPos.set(act.shift, to);
+          return 340;
+        }
+        if (act.lift) {
+          const to = { ...simPos.get(act.lift), z: BLOCK_SIZE.h + 18, depth: 95 };
+          pushKf(act.lift, { at: clock, ...to, cls: 'is-lifted', ease: 'out', dur: 300 });
+          simPos.set(act.lift, to);
+          return 340;
+        }
+        for (const id of act.look ?? []) {
+          fxMap.set(id, [...(fxMap.get(id) ?? []), { type: 'hop', at: clock, amp: 7, dur: 260 }]);
+        }
+        if (act.note) notes.push({ at: clock, ...cellTopCenter(simPos.get(act.look[0]), 12), text: act.note });
+        for (const [m, idx] of Object.entries(act.mark ?? {})) {
+          (markTrails[m] ??= []).push({ at: clock, i: idx });
+        }
+        return 480;
+      };
+
+      for (const stepAct of script) clock += Array.isArray(stepAct) ? Math.max(...stepAct.map(runAction)) : runAction(stepAct);
+      maxEnd = clock;
+
+      for (const id of ids) {
+        if (!layout.has(id)) continue;
+        const kfs = tracks.get(id);
+        if (!kfs) {
+          targets[id] = { ...propsOf(id), dur: 300, fx: fxMap.get(id) };
+          continue;
+        }
+        const last = kfs[kfs.length - 1];
+        kfs.push({ at: Math.max(maxEnd - 1, last.at + last.dur), ...propsOf(id), dur: 1 });
+        const seq = seqFrames(kfs);
+        seq[0] = { ...seq[0], fx: fxMap.get(id) };
+        targets[id] = seq;
+      }
+    } else {
+      let idx = 0;
+      for (const id of ids) {
+        if (!layout.has(id)) continue;
+        if (isVisible(id) && prevLocs.has(id) && locKey(prevLocs.get(id)) === locKey(layout.get(id))) {
+          targets[id] = { ...propsOf(id), dur: 300 };
+          continue;
+        }
+        const delay = baseDelay + 140 + idx++ * (isIntro ? 90 : 70) + (isVisible(id) ? 220 : 0);
+        const dropIn = { ...propsOf(id), enter: { z: 140 }, ...DROP_PRESET, delay };
+        targets[id] = isVisible(id)
+          ? [{ o: 0, s: 0.5, ease: 'in', dur: 220, cls: stage.get(id).cls }, { ...dropIn, delay: Math.max(0, delay - 220) }]
+          : dropIn;
+        maxEnd = Math.max(maxEnd, delay + DROP_PRESET.dur);
+      }
+    }
+
+    for (const id of ids) {
+      if (layout.has(id) || !isVisible(id)) continue;
+      const actor = stage.get(id);
+      targets[id] = { z: actor.props.z + 70, o: 0, ease: 'in', dur: 360, cls: actor.cls };
+    }
+
+    bands.forEach(([from, to], idx) => {
+      const span = { ...BAND_WINDOW.span(from, to), y0: frontY };
+      targets[`band-${idx}`] = isVisible(`band-${idx}`)
+        ? { ...span, ease: 'inOut', dur: 520, delay: Math.max(0, maxEnd - 400) }
+        : { ...span, from: { x1: span.x0 + 8 }, ease: 'out', dur: 560, delay: maxEnd };
+    });
+
+    for (const m of markers) {
+      const tagId = `mark-${m}`;
+      const trail = (markTrails[m] ?? []).map(({ at, i }) => ({
+        at,
+        ...stripFrontCenter(i, 0, frontY),
+        ...(isVisible(tagId) || at > (markTrails[m][0]?.at ?? 0) ? { ease: 'inOut', dur: 300 } : POP_PRESET),
+      }));
+      if (marks[m] === undefined) {
+        if (trail.length) targets[tagId] = seqFrames([...trail, { at: maxEnd, o: 0, s: 0.3, ease: 'in', dur: 180 }]);
+        continue;
+      }
+      const finalPos = { ...stripFrontCenter(marks[m], 0, frontY) };
+      targets[tagId] = trail.length
+        ? seqFrames([...trail, { at: maxEnd, ...finalPos, ease: 'inOut', dur: 300 }])
+        : isVisible(tagId)
+          ? { ...finalPos, ease: 'inOut', dur: 400, delay: Math.max(0, maxEnd - 300) }
+          : { ...finalPos, ...POP_ANIM, delay: maxEnd };
+    }
+
+    if (say) notes.push({ at: maxEnd + 100, ...cellTopCenter(cellPos(say.over, 0, frontY), 12), text: say.text });
+    if (notes.length) {
+      const saySeq = [];
+      notes.forEach((n, idx) => {
+        if (idx || isVisible('say')) saySeq.push({ at: Math.max(0, n.at - 130), o: 0, s: 0.3, ease: 'in', dur: 130 });
+        saySeq.push({ ...n, ...POP_PRESET });
+      });
+      if (!say) saySeq.push({ at: maxEnd + 500, o: 0, s: 0.3, ease: 'in', dur: 180 });
+      targets.say = seqFrames(saySeq);
+    }
+
+    prevLocs = layout;
+    prevKey = key;
+    return targets;
+  }
+
+  return {
+    show: (state, { animate = true, intro = false } = {}) => stage.set(buildTargets(state, intro), { animate }),
     destroy: stage.destroy,
   };
 }
