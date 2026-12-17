@@ -4,6 +4,7 @@ import {
   centerPivot,
   drawIsoArrow,
   setTagText,
+  slabMarkup,
   slabShellMarkup,
   tagMarkup,
   updateSlabShell,
@@ -621,3 +622,348 @@ export function createMemoryCard(ctrl) {
 
   return { el, update };
 }
+
+function sequenceKeyframes(frames) {
+  let cursor = 0;
+  return frames.map(({ at, ...rest }) => {
+    const delay = Math.max(0, at - cursor);
+    cursor = Math.max(at, cursor) + rest.dur;
+    return { ...rest, delay };
+  });
+}
+
+function drawWire({ t }, el, { iso }, actor) {
+  const [lineEl, headEl] = el.children;
+  const pts = (actor.route ?? []).map((p) => iso.project(...p));
+  if (pts.length < 2 || t <= 0.001) {
+    lineEl.setAttribute('d', '');
+    headEl.setAttribute('d', '');
+    return;
+  }
+  const segLens = pts.slice(1).map((p, i) => Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]));
+  let rem = segLens.reduce((a, b) => a + b, 0) * Math.min(1, t);
+  const drawn = [pts[0]];
+  let lastFrom = pts[0];
+
+  for (let i = 0; i < segLens.length && rem > 0; i++) {
+    const frac = Math.min(1, rem / segLens[i]);
+    lastFrom = pts[i];
+    drawn.push([pts[i][0] + (pts[i + 1][0] - pts[i][0]) * frac, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * frac]);
+    rem -= segLens[i];
+  }
+  const tip = drawn[drawn.length - 1];
+  drawIsoArrow(el, lastFrom, tip);
+  const prefix = drawn
+    .slice(0, -1)
+    .map(([x, y], i) => `${i ? 'L' : 'M'}${round2(x)} ${round2(y)}`)
+    .join('');
+  lineEl.setAttribute('d', prefix + (lineEl.getAttribute('d') || '').replace(/^M/, drawn.length > 2 ? 'L' : 'M'));
+}
+
+export function createPointerListScene(container, { labels, pitch = 137.5, lead = 55, cursors = {} }) {
+  const ids = Object.keys(labels);
+  const count = ids.length;
+  const platW = (count - 1) * pitch + NODE_SINGLE.w + 85 + lead;
+  const platD = 220;
+  const loopY = -34;
+  const stepDur = 460;
+  const stepGap = 240;
+  const slowCycle = 1400;
+
+  const stage = createStage(container, {
+    view: [0, 0, round2((platW + platD) * 0.9063 + 70), 426],
+    origin: [round2((platD / 2 + lead) * 0.9063 + 24), 96],
+    floor: FLOOR_Z,
+    defs: SCENE_DEFS,
+    label: 'Isometric diagram of a linked list: a row of nodes joined by pointers, with cursors standing on some of them',
+  });
+
+  const pivot = centerPivot(NODE_SINGLE);
+  const idxOf = (id) => ids.indexOf(id);
+  const xOf = (idx) => idx * pitch;
+
+  stage.add('platform', {
+    depth: 0,
+    pivot: centerPivot({ w: platW, d: platD }),
+    markup: slabMarkup({ w: platW, d: platD, h: 30, r: 14, label: 'LINKED LIST' }),
+  });
+
+  ids.forEach((id) => {
+    stage.add(id, {
+      className: 'block node',
+      depth: 300,
+      pivot,
+      markup: singleNodeMarkup(labels[id]),
+    });
+    stage.add(`ptr-${id}`, {
+      className: 'ptr',
+      depth: 600,
+      props: { x1: 0, y1: 0, z1: 0, x2: 0, y2: 0, z2: 0 },
+      draw: (_p, el, { iso }) =>
+        drawIsoArrow(el, iso.project(_p.x1, _p.y1, _p.z1), iso.project(_p.x2, _p.y2, _p.z2)),
+      markup: '<path class="ptr__line"/><path class="ptr__head"/>',
+    });
+  });
+
+  stage.add('wire', {
+    className: 'ptr',
+    depth: 601,
+    props: { t: 0 },
+    draw: drawWire,
+    markup: '<path class="ptr__line"/><path class="ptr__head"/>',
+  });
+  stage.add('null-after', {
+    className: 'tag tag--quiet',
+    depth: 590,
+    markup: tagMarkup({ lines: ['null'], dx: 3, dy: -13.5, w: 42, lead: false }),
+  });
+  stage.add('null-before', {
+    className: 'tag tag--quiet',
+    depth: 590,
+    markup: tagMarkup({ lines: ['null'], dx: -45, dy: -13.5, w: 42, lead: false }),
+  });
+  stage.add('head', {
+    className: 'tag',
+    depth: 900,
+    markup: tagMarkup({ lines: ['head'], dx: -40, dy: -70, w: 52 }),
+  });
+  stage.add('say', {
+    className: 'tag tag--coral',
+    depth: 905,
+    markup: tagMarkup({ lines: [''], dx: -30, dy: -74, w: 120 }),
+    setText: setTagText,
+  });
+
+  for (const [name, { level = 0, tone = '', runner }] of Object.entries(cursors)) {
+    const w = name.length * 7.4 + 22;
+    stage.add(`cur-${name}`, {
+      className: `tag ${tone}`.trim(),
+      depth: 910 + level,
+      markup: tagMarkup({ lines: [name], dx: -w / 2, dy: 17 + level * 32, w }),
+    });
+    if (runner !== undefined) {
+      stage.add(`run-${name}`, {
+        className: `runner ${runner}`.trim(),
+        depth: 700 + level,
+        markup: '<circle r="6.500"/>',
+      });
+    }
+  }
+
+  const isVisible = (id) => stage.get(id).props.o > 0.001;
+  const nodePlace = (idx) => ({ x: xOf(idx), y: 0, z: 0, g: 0, depth: 300 + xOf(idx) / 4 });
+  const socketAt = (idx) => [xOf(idx) + SINGLE_SOCKET.x, SINGLE_SOCKET.y, NODE_H];
+  const landAt = (idx) => [xOf(idx) + SINGLE_LANDING.x, SINGLE_LANDING.y, NODE_H];
+  const backLandAt = (idx) => [xOf(idx) + NODE_SINGLE.w - 2, SINGLE_SOCKET.y, NODE_H];
+  const loopLandAt = (idx) => [xOf(idx) + SINGLE_LANDING.x, 8, NODE_H];
+  const nothingAt = (idx) =>
+    idx === 0 && count > 1 ? [xOf(0) - 34, SINGLE_SOCKET.y, NODE_H] : [xOf(idx) + NODE_SINGLE.w + 34, SINGLE_SOCKET.y, NODE_H];
+  const loopRoute = (from, to) => [socketAt(from), [xOf(from) + SINGLE_SOCKET.x, loopY, NODE_H], [xOf(to) + SINGLE_LANDING.x, loopY, NODE_H], loopLandAt(to)];
+
+  function linkShape(fromIdx, toId) {
+    if (toId === null) {
+      return { kind: 'straight', tip: nothingAt(fromIdx), none: fromIdx === 0 && count > 1 ? 'before' : 'after' };
+    }
+    const toIdx = idxOf(toId);
+    if (toIdx === fromIdx + 1) return { kind: 'straight', tip: landAt(toIdx) };
+    if (toIdx === fromIdx - 1) return { kind: 'straight', tip: backLandAt(toIdx) };
+    return { kind: 'wire', route: loopRoute(fromIdx, toIdx) };
+  }
+
+  const toPt = ([x, y, z]) => ({ x2: x, y2: y, z2: z });
+  const fromPt = ([x, y, z]) => ({ x1: x, y1: y, z1: z });
+  const curPos = (id) => ({
+    x: id === 'before' ? xOf(0) - 55 : id === 'after' ? xOf(count - 1) + NODE_SINGLE.w + 55 : xOf(idxOf(id)) + NODE_SINGLE.split / 2,
+    y: NODE_SINGLE.d,
+    z: 0,
+  });
+  const runPos = (id, level) => ({ x: xOf(idxOf(id)) + SINGLE_LANDING.x + 3, y: 17 + level * 18, z: NODE_H });
+  const hopVia = (fromId, nextMap) => {
+    const info = linkShape(idxOf(fromId), nextMap[fromId]);
+    return info.kind === 'wire' ? info.route.slice(0, 3) : [socketAt(idxOf(fromId))];
+  };
+
+  let prevCursors = {};
+
+  function buildTransition(state, isIntro) {
+    const { next = {}, head = null, cursors: curMap = {}, hops = {}, fresh = [], found = null, say = null } = state;
+    const introDelay = isIntro ? 660 : 0;
+    const targets = {
+      platform: { x: -lead, y: -110, z: FLOOR_Z, g: FLOOR_Z, enter: { z: 150 }, ease: 'drop', dur: 600, land: 0.04 },
+    };
+
+    const fxMap = {};
+    const spots = [];
+    const entering = !isVisible(ids[0]);
+    const enterEnd = entering ? introDelay + (count - 1) * 150 + DROP.dur : 0;
+    let ptrMax = enterEnd;
+    let rewireEnd = 0;
+    let wireSpec = null;
+    const nullSides = new Set();
+    const wireShown = isVisible('wire');
+
+    ids.forEach((id, idx) => {
+      const ptrId = `ptr-${id}`;
+      const actor = stage.get(ptrId);
+      const dest = next[id];
+      const shape = dest === undefined ? null : linkShape(idx, dest);
+      const cls = fresh.includes(id) ? 'is-fresh' : '';
+
+      if (shape?.none) nullSides.add(shape.none);
+      if (shape?.kind === 'wire') wireSpec = { hop: shape, cls };
+      if (shape?.kind !== 'straight') {
+        if (isVisible(ptrId)) {
+          targets[ptrId] = { ...fromPt(socketAt(idx)), ...toPt(socketAt(idx)), o: 0, ease: 'in', dur: 300, cls: actor.cls };
+        }
+        return;
+      }
+
+      const pts = { ...fromPt(socketAt(idx)), ...toPt(shape.tip) };
+      if (isVisible(ptrId)) {
+        if (Math.abs(actor.props.x2 - pts.x2) > 1 || Math.abs(actor.props.y2 - pts.y2) > 1) {
+          targets[ptrId] = { ...pts, ...REWIRE, cls };
+          rewireEnd = REWIRE.delay + REWIRE.dur;
+        } else {
+          targets[ptrId] = { ...pts, dur: 0, cls };
+        }
+      } else {
+        const delay = entering ? enterEnd + 90 + idx * 220 : wireShown ? 460 : 160;
+        targets[ptrId] = { ...pts, from: toPt(socketAt(idx)), ease: 'out', dur: 480, delay, cls };
+        ptrMax = Math.max(ptrMax, delay + 480);
+      }
+    });
+
+    const wireActor = stage.get('wire');
+    if (wireSpec) {
+      wireActor.route = wireSpec.hop.route;
+      targets.wire = wireShown
+        ? { t: 1, dur: 0, cls: wireSpec.cls }
+        : { t: 1, from: { t: 0 }, ease: 'inOut', dur: 1000, delay: Math.max(ptrMax + 120, 380), cls: wireSpec.cls };
+      if (!wireShown) ptrMax = Math.max(ptrMax, 380) + 1120;
+    } else if (wireShown) {
+      targets.wire = { t: 0, o: 0, ease: 'in', dur: 420, cls: wireActor.cls };
+    }
+
+    const readyAt = Math.max(ptrMax, rewireEnd);
+    ids.forEach((id, idx) => {
+      const dest = { ...nodePlace(idx), cls: found === id ? 'is-found' : '' };
+      targets[id] = entering ? { ...dest, enter: { z: 150 }, ...DROP, delay: introDelay + idx * 150 } : { ...dest, dur: 300 };
+    });
+
+    let curMax = readyAt;
+    const hopHits = [];
+
+    for (const [name, { level = 0, pace = 1, runner }] of Object.entries(cursors)) {
+      const dest = curMap[name];
+      if (dest === undefined) continue;
+      if (dest === 'before' || dest === 'after') nullSides.add(dest);
+
+      const curId = `cur-${name}`;
+      const runId = `run-${name}`;
+      const hopList = hops[name];
+
+      if (hopList && hopList.length > 1 && isVisible(curId) && prevCursors[name] === hopList[0]) {
+        const cycle = pace === 1 ? slowCycle : 700;
+        const times = hopList.slice(1).map((_, i) => 200 + i * cycle + stepGap);
+        targets[curId] = sequenceKeyframes(
+          hopList.slice(1).map((id, i) => ({ at: times[i], ...curPos(id), ease: 'inOut', dur: stepDur }))
+        );
+        if (runner !== undefined) {
+          targets[runId] = sequenceKeyframes(
+            hopList.slice(1).map((id, i) => ({
+              at: times[i],
+              ...runPos(id, level),
+              path: hopVia(hopList[i], next),
+              ease: 'inOut',
+              dur: stepDur,
+            }))
+          );
+        }
+        hopList.slice(1).forEach((id, i) => hopHits.push({ id, at: times[i] + stepDur }));
+        curMax = Math.max(curMax, times[times.length - 1] + stepDur);
+      } else {
+        const anim = isVisible(curId) ? { ease: 'inOut', dur: 520, delay: rewireEnd } : { ...POP, delay: readyAt + 80 };
+        targets[curId] = { ...curPos(dest), ...anim };
+        if (runner !== undefined && dest !== 'before' && dest !== 'after') {
+          targets[runId] = { ...runPos(dest, level), ...anim };
+        }
+        curMax = Math.max(curMax, (anim.delay ?? 0) + anim.dur);
+      }
+    }
+
+    prevCursors = { ...curMap };
+    if (found && !entering) targets[found] = { ...targets[found], delay: Math.max(0, curMax - 120) };
+
+    for (const { id, at } of hopHits) {
+      (fxMap[id] ??= []).push({ type: 'squash', at: at - 70, amp: 0.07 });
+      spots.push({ x: xOf(idxOf(id)), y: 0, z: 0, w: NODE_SINGLE.w, d: NODE_SINGLE.d, depth: 1, at: at - 60 });
+    }
+    for (const [id, fx] of Object.entries(fxMap)) targets[id] = { ...targets[id], fx };
+
+    if (nullSides.has('after')) {
+      const [nx, ny, nz] = nothingAt(count - 1);
+      targets['null-after'] = { x: nx, y: ny, z: nz, ...POP, delay: entering ? ptrMax - 120 : 0 };
+    }
+    if (nullSides.has('before')) {
+      const [nx, ny, nz] = nothingAt(0);
+      targets['null-before'] = { x: nx, y: ny, z: nz, ...POP, delay: entering ? ptrMax - 120 : 0 };
+    }
+    if (head) {
+      const headPos = { x: xOf(idxOf(head)) + 7, y: 9, z: NODE_H };
+      targets.head = isVisible('head')
+        ? { ...headPos, ease: 'inOut', dur: 760, delay: rewireEnd ? rewireEnd + 60 : 0 }
+        : { ...headPos, ...POP, delay: entering ? introDelay + DROP.dur + 40 : 0 };
+      if (isVisible('head') && Math.abs(stage.get('head').props.x - headPos.x) > 1) {
+        curMax = Math.max(curMax, rewireEnd + 820);
+      }
+    }
+
+    if (say) {
+      const sayTarget = {
+        x: xOf(idxOf(say.at)) + NODE_SINGLE.w / 2,
+        y: NODE_SINGLE.d / 2,
+        z: NODE_H,
+        text: say.text,
+        ...POP,
+        delay: curMax + 80,
+      };
+      targets.say = isVisible('say')
+        ? [{ o: 0, s: 0.3, ease: 'in', dur: 150 }, { ...sayTarget, delay: Math.max(0, sayTarget.delay - 150) }]
+        : sayTarget;
+    }
+
+    const flows = [];
+    if (state.flow && head) {
+      const visited = [];
+      const segments = [];
+      let cur = head;
+      while (cur && !visited.includes(cur) && next[cur] !== undefined) {
+        const info = linkShape(idxOf(cur), next[cur]);
+        visited.push(cur);
+        segments.push(info.kind === 'wire' ? info.route : [socketAt(idxOf(cur)), info.tip]);
+        cur = next[cur];
+      }
+      const loopStart = cur ? visited.indexOf(cur) : -1;
+      const headSegs = segments.slice(0, loopStart < 0 ? segments.length : loopStart).flat();
+      if (headSegs.length) flows.push({ route: [landAt(idxOf(head)), ...headSegs], rate: 0.62, speed: 135 });
+      if (loopStart >= 0) {
+        flows.push({ route: [landAt(idxOf(cur)), ...segments.slice(loopStart).flat()], rate: 0.62, speed: 135 });
+      }
+    }
+
+    return { targets, spots, flows, settled: curMax };
+  }
+
+  return {
+    show(state, { animate = true, intro = false } = {}) {
+      const { targets, spots, flows, settled } = buildTransition(state, intro);
+      stage.set(targets, { animate });
+      if (animate) {
+        spots.forEach(stage.spot);
+        if (flows.length) stage.flow(flows, { after: settled + 260 });
+      }
+    },
+    destroy: stage.destroy,
+  };
+}
+
