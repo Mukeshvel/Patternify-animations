@@ -30,12 +30,56 @@ const cellX = (i) => PAD_X + i * CELL_STEP;
 const blockAt = (i) => ({ x: cellX(i) + BLOCK_INSET, y: PAD_Y + BLOCK_INSET, z: 0, g: 0, depth: 20 + i });
 const topCenter = (pos, dz = 0) => ({ x: pos.x + BLOCK_SIZE.w / 2, y: pos.y + BLOCK_SIZE.d / 2, z: BLOCK_SIZE.h + dz });
 
+const GLASS_DEFS = `
+  ${SCENE_DEFS}
+  <linearGradient id="glass-strip-top" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#ffffff" stop-opacity="0.96"/>
+    <stop offset="55%" stop-color="#e8f2ff" stop-opacity="0.92"/>
+    <stop offset="100%" stop-color="#d4e6ff" stop-opacity="0.92"/>
+  </linearGradient>
+  <linearGradient id="glass-strip-left" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#6b9bf7"/>
+    <stop offset="100%" stop-color="#4e7ce6"/>
+  </linearGradient>
+  <linearGradient id="glass-strip-right" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#8ab4ff"/>
+    <stop offset="100%" stop-color="#7c8cf8"/>
+  </linearGradient>
+  <linearGradient id="glass-block-top" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#ffffff" stop-opacity="0.98"/>
+    <stop offset="100%" stop-color="#e2eeff" stop-opacity="0.92"/>
+  </linearGradient>
+  <linearGradient id="glass-block-left" x1="0%" y1="0%" x2="0%" y2="100%">
+    <stop offset="0%" stop-color="#e8f2ff" stop-opacity="0.95"/>
+    <stop offset="100%" stop-color="#bdd8ff" stop-opacity="0.92"/>
+  </linearGradient>
+  <linearGradient id="glass-block-right" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#9dc3ff" stop-opacity="0.92"/>
+    <stop offset="100%" stop-color="#74a4f8" stop-opacity="0.94"/>
+  </linearGradient>
+  <linearGradient id="glass-block-active-top" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#eff6ff"/>
+    <stop offset="100%" stop-color="#93c5fd"/>
+  </linearGradient>
+  <linearGradient id="glass-block-active-left" x1="0%" y1="0%" x2="0%" y2="100%">
+    <stop offset="0%" stop-color="#dbeafe"/>
+    <stop offset="100%" stop-color="#93c5fd"/>
+  </linearGradient>
+  <linearGradient id="glass-block-active-right" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#60a5fa"/>
+    <stop offset="100%" stop-color="#3b82f6"/>
+  </linearGradient>
+  <pattern id="glass-sheen" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+    <rect width="3.2" height="9" fill="#ffffff" fill-opacity="0.28"/>
+  </pattern>`;
+
 function createArraysScene(container, valuesByKey) {
   const stage = createStage(container, {
     view: STAGE_VIEW,
     origin: STAGE_ORIGIN,
     floor: FLOOR_Z,
-    defs: SCENE_DEFS,
+    defs: GLASS_DEFS,
+    sceneClass: 'scene--glass',
     label: `Isometric diagram of an array: a strip of ${CAPACITY} numbered cells holding values`,
   });
 

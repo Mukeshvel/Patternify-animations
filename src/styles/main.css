@@ -3250,3 +3250,111 @@ html.is-locked {
     transform: none;
   }
 }
+
+/* Frosted Glass Theme (Arrays lesson only) */
+.system-view:has(.scene--glass) {
+  --stage: #f4f8ff;
+  --grid-line: rgba(125, 168, 247, 0.28);
+}
+[data-theme="dark"] .system-view:has(.scene--glass) {
+  --stage: #0d1526;
+  --grid-line: rgba(96, 165, 250, 0.18);
+}
+.scene--glass .f-top {
+  fill: url(#glass-strip-top);
+}
+.scene--glass .f-ink {
+  fill: url(#glass-strip-left);
+}
+.scene--glass .f-blush {
+  fill: url(#glass-strip-right);
+}
+.scene--glass [fill="url(#sc-hatch-wide)"] {
+  fill: url(#glass-sheen);
+  opacity: 0.7;
+}
+.scene--glass .s-ink {
+  stroke: rgba(59, 130, 246, 0.45);
+}
+.scene--glass .s-stitch {
+  stroke: rgba(255, 255, 255, 0.9);
+  stroke-width: 1.8px;
+}
+.scene--glass .cell {
+  fill: rgba(255, 255, 255, 0.48);
+  stroke: rgba(59, 130, 246, 0.46);
+  stroke-dasharray: 4 3;
+  stroke-width: 1.35px;
+}
+.scene--glass .t-index {
+  fill: #ffffff;
+  font-weight: 600;
+}
+.scene--glass .t-index.is-read {
+  fill: #fef08a;
+}
+.scene--glass .block__top {
+  fill: url(#glass-block-top);
+}
+.scene--glass .block__face {
+  fill: url(#glass-block-left);
+}
+.scene--glass .block__side {
+  fill: url(#glass-block-right);
+}
+.scene--glass .block__hatch {
+  fill: url(#glass-sheen);
+  opacity: 0.9;
+}
+.scene--glass .block__rim {
+  stroke: rgba(255, 255, 255, 0.95);
+  stroke-width: 1.8px;
+}
+.scene--glass .block__shadow {
+  stroke: rgba(37, 99, 235, 0.28);
+}
+.scene--glass .block .t-value {
+  fill: #1e293b;
+}
+.scene--glass .is-active .block__top {
+  fill: url(#glass-block-active-top);
+}
+.scene--glass .is-active .block__face {
+  fill: url(#glass-block-active-left);
+}
+.scene--glass .is-active .block__side {
+  fill: url(#glass-block-active-right);
+}
+.scene--glass .is-active .t-value {
+  fill: #1e3a8a;
+}
+.scene--glass .is-lifted .block__rim {
+  stroke: #3b82f6;
+  stroke-width: 2px;
+}
+.scene--glass .shadow {
+  fill: #3b82f6;
+  fill-opacity: 0.22;
+}
+.scene--glass .spot {
+  fill: rgba(59, 130, 246, 0.16);
+  stroke: #3b82f6;
+}
+.scene--glass .runner circle {
+  fill: #2563eb;
+  stroke: #ffffff;
+}
+.scene--glass .tag--coral .tag__box,
+.scene--glass .tag--coral .tag__dot {
+  fill: #2563eb;
+}
+.scene--glass .tag--coral .tag__lead {
+  stroke: #2563eb;
+}
+.scene--glass .tag:not(.tag--coral) .tag__box {
+  fill: rgba(255, 255, 255, 0.9);
+  stroke: rgba(59, 130, 246, 0.42);
+}
+.scene--glass .tag:not(.tag--coral) .t-tag {
+  fill: #1e3a8a;
+}

@@ -69,6 +69,7 @@ export function createStage(
     flowDepth = 650,
     room: roomOverrides = {},
     bare = false,
+    sceneClass = '',
   }
 ) {
   const room = { ...ROOM_DEFAULT, ...roomOverrides };
@@ -77,8 +78,9 @@ export function createStage(
 
   container.style.setProperty('--view-w', view[2]);
   container.style.setProperty('--view-h', view[3]);
+  const cls = ['scene', bare && 'scene--bare', sceneClass].filter(Boolean).join(' ');
   container.innerHTML = `${stageGridMarkup(iso, viewStr, floor)}
-    <svg class="scene${bare ? ' scene--bare' : ''}" viewBox="${viewStr}" role="img" aria-label="${label}">
+    <svg class="${cls}" viewBox="${viewStr}" role="img" aria-label="${label}">
       <defs>${defs}</defs>
     </svg>`;
 
