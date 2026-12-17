@@ -11,6 +11,7 @@ import {
   STRIP_PAD_X,
   STRIP_PAD_Y,
   arrayStrip,
+  blockMarkup,
   cellPos,
   cellTopCenter,
   centerPivot,
@@ -361,6 +362,173 @@ export function createRowScene(container, { values, cells, face, behind = null, 
 
     prevLayout = layout;
     prevKey = key;
+    return targets;
+  }
+
+  return {
+    show: (state, { animate = true, intro = false } = {}) => stage.set(buildTargets(state, intro), { animate }),
+    destroy: stage.destroy,
+  };
+}
+
+const TABLE_FLOOR = -30;
+const TABLE_BLOCK = { w: 44, d: 44, h: 26 };
+const TABLE_COL_STEP = 55;
+const TABLE_ROW_STEP = 82.5;
+const TABLE_PAD = 22;
+const TABLE_INSET = (TABLE_COL_STEP - TABLE_BLOCK.w) / 2;
+const TABLE_DROP = { ease: 'drop', dur: 440, land: 0.12 };
+const TABLE_POP = { from: { s: 0.3 }, ease: 'back', dur: 320 };
+
+export function createTableScene(container, { rows, cols, across, down }) {
+  const tableW = 44 + cols * TABLE_COL_STEP;
+  const tableD = 44 + (rows - 1) * TABLE_ROW_STEP + TABLE_COL_STEP;
+
+  const stage = createStage(container, {
+    view: [0, 0, Math.round((tableW + tableD) * 0.9063 + 250), Math.round((tableW + tableD) * 0.4226 + 220)],
+    origin: [Math.round(tableD * 0.9063 + 170), 140],
+    floor: TABLE_FLOOR,
+    defs: SCENE_DEFS,
+    label:
+      rows > 1
+        ? `Isometric diagram of a table with ${rows} rows and ${cols} columns, being filled in cell by cell`
+        : `Isometric diagram of a table with one row and ${cols} columns, being filled in cell by cell`,
+  });
+
+  const blockPivot = centerPivot(TABLE_BLOCK);
+  const cells = [];
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) cells.push({ key: `${r},${c}`, row: r, col: c });
+  }
+
+  const cellPlace = ({ row, col }) => ({
+    x: TABLE_PAD + col * TABLE_COL_STEP + TABLE_INSET,
+    y: TABLE_PAD + row * TABLE_ROW_STEP + TABLE_INSET,
+    z: 0,
+    g: 0,
+    depth: 20 + row * cols + col,
+  });
+
+  const topCells = cells
+    .map(
+      (c) =>
+        `<path class="cell" d="${defaultIso.plate({ x: cellPlace(c).x - 3, y: cellPlace(c).y - 3, z: 30, w: TABLE_BLOCK.w + 6, d: TABLE_BLOCK.d + 6, r: 6 }).d}"/>`
+    )
+    .join('');
+
+  const colLabels = across
+    .map((lbl, c) => {
+      const pt = defaultIso.project(TABLE_PAD + (c + 0.5) * TABLE_COL_STEP, tableD, 15);
+      return `<text class="t-face t-index" transform="${defaultIso.onFace.left(pt)}">${lbl}</text>`;
+    })
+    .join('');
+
+  stage.add('table', {
+    depth: 0,
+    pivot: centerPivot({ w: tableW, d: tableD }),
+    markup: slabMarkup({ w: tableW, d: tableD, h: 30, r: 14, top: topCells, face: colLabels }),
+  });
+
+  down.forEach((lbl, r) => {
+    const w = Math.max(30, lbl.length * 7.2 + 20);
+    stage.add(`row-${r}`, {
+      className: 'tag tag--quiet',
+      depth: 880,
+      markup: tagMarkup({ lines: [lbl], dx: -w - 22, dy: -13.5, w }),
+    });
+  });
+
+  for (const { key } of cells) {
+    stage.add(key, {
+      className: 'block',
+      depth: 20,
+      pivot: blockPivot,
+      markup: blockMarkup({ ...TABLE_BLOCK, label: '', text: 't-value t-value--s' }),
+      setText: setTagText,
+    });
+  }
+
+  stage.add('say', {
+    className: 'tag tag--coral',
+    depth: 910,
+    markup: tagMarkup({ lines: [''], dx: -76, dy: -70, w: 152 }),
+    setText: setTagText,
+  });
+
+  const isVisible = (id) => stage.get(id).props.o > 0.001;
+
+  function buildTargets({ values = {}, lit = [], found = [], dim = [], say = null }, isIntro) {
+    const baseDelay = isIntro ? 700 : 0;
+    const targets = {
+      table: {
+        x: 0,
+        y: 0,
+        z: TABLE_FLOOR,
+        g: TABLE_FLOOR,
+        enter: { z: 150 },
+        ease: 'drop',
+        dur: 600,
+        land: 0.04,
+      },
+    };
+
+    down.forEach((_, r) => {
+      targets[`row-${r}`] = {
+        x: 0,
+        y: TABLE_PAD + r * TABLE_ROW_STEP + TABLE_COL_STEP / 2,
+        z: 0,
+        ...TABLE_POP,
+        delay: baseDelay + r * 90,
+      };
+    });
+
+    const entering = cells.filter(({ key }) => values[key] !== undefined && !isVisible(key));
+    const stepGap = isIntro || entering.length > 6 ? 70 : 260;
+    let lastEnd = baseDelay;
+
+    for (const c of cells) {
+      const { key } = c;
+      const actor = stage.get(key);
+      if (values[key] === undefined) {
+        if (isVisible(key)) {
+          targets[key] = { z: actor.props.z + 50, o: 0, ease: 'in', dur: 300, cls: actor.cls };
+        }
+        continue;
+      }
+
+      const cls = found.includes(key)
+        ? 'is-found'
+        : lit.includes(key)
+          ? 'is-active'
+          : dim.includes(key)
+            ? 'is-out'
+            : '';
+      const dest = { ...cellPlace(c), text: String(values[key]), cls };
+      if (isVisible(key)) {
+        targets[key] = { ...dest, dur: 300 };
+        continue;
+      }
+      const delay = baseDelay + 160 + entering.indexOf(c) * stepGap;
+      targets[key] = { ...dest, enter: { z: 110 }, ...TABLE_DROP, delay };
+      lastEnd = Math.max(lastEnd, delay + TABLE_DROP.dur);
+    }
+
+    if (say) {
+      const [r, c] = say.at.split(',').map(Number);
+      const pos = cellPlace({ row: r, col: c });
+      const sayTarget = {
+        x: pos.x + TABLE_BLOCK.w / 2,
+        y: pos.y + TABLE_BLOCK.d / 2,
+        z: TABLE_BLOCK.h,
+        text: say.text,
+        ...TABLE_POP,
+        delay: lastEnd + 100,
+      };
+      targets.say = isVisible('say')
+        ? [{ o: 0, s: 0.3, ease: 'in', dur: 140 }, { ...sayTarget, delay: Math.max(0, sayTarget.delay - 140) }]
+        : sayTarget;
+    }
+
     return targets;
   }
 
