@@ -1,4 +1,4 @@
-import { defaultIso } from './iso.js';
+import { defaultIso, round2 } from './iso.js';
 
 export const CELL_STEP = 68.75;
 export const STRIP_PAD_X = 20.625;
@@ -32,6 +32,53 @@ export function cellTopCenter(pos, extraZ = 0) {
     y: pos.y + BLOCK_SIZE.d / 2,
     z: BLOCK_SIZE.h + extraZ,
   };
+}
+
+export function stripFrontCenter(index, x0 = 0, y0 = 0) {
+  return {
+    x: x0 + STRIP_PAD_X + (index + 0.5) * CELL_STEP,
+    y: y0 + STRIP_DEPTH,
+    z: -30,
+  };
+}
+
+export function setStripIndexClasses(el, getClass) {
+  el.querySelectorAll('.t-index').forEach((node, i) => {
+    node.setAttribute('class', `t-face t-index ${getClass(i)}`.trim());
+  });
+}
+
+export function drawIsoArrow(el, fromPt, toPt) {
+  const [lineEl, headEl] = el.children;
+  const dist = Math.hypot(toPt[0] - fromPt[0], toPt[1] - fromPt[1]);
+  if (!(dist >= 2)) {
+    lineEl.setAttribute('d', '');
+    headEl.setAttribute('d', '');
+    return;
+  }
+  const ux = (toPt[0] - fromPt[0]) / dist;
+  const uy = (toPt[1] - fromPt[1]) / dist;
+  const headLen = Math.min(10.5, dist);
+  const bx = toPt[0] - ux * headLen;
+  const by = toPt[1] - uy * headLen;
+  lineEl.setAttribute('d', `M${round2(fromPt[0])} ${round2(fromPt[1])}L${round2(bx)} ${round2(by)}`);
+  headEl.setAttribute(
+    'd',
+    `M${round2(toPt[0])} ${round2(toPt[1])}L${round2(bx - uy * 4.8)} ${round2(by + ux * 4.8)}L${round2(bx + uy * 4.8)} ${round2(by - ux * 4.8)}Z`
+  );
+}
+
+export const POINTER_ARROW = {
+  markup: '<path class="ptr__line"/><path class="ptr__head"/>',
+  draw(props, el, { iso }) {
+    drawIsoArrow(el, iso.project(props.x1, props.y1, props.z1), iso.project(props.x2, props.y2, props.z2));
+  },
+};
+
+export function pointerSocketMarkup() {
+  const [cx, cy] = defaultIso.project(BLOCK_SIZE.w / 2, BLOCK_SIZE.d / 2, BLOCK_SIZE.h);
+  const r = 5 * Math.SQRT2;
+  return `<ellipse class="node__socket" cx="${round2(cx)}" cy="${round2(cy)}" rx="${round2(r * defaultIso.cx)}" ry="${round2(r * defaultIso.sy)}"/>`;
 }
 
 export function hatchFill(plateObj, patternId, baseClass = 'f-blush') {
