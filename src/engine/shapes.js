@@ -1,4 +1,4 @@
-import { defaultIso, round2 } from './iso.js';
+import { defaultIso, pointsToPath, round2 } from './iso.js';
 
 export const CELL_STEP = 68.75;
 export const STRIP_PAD_X = 20.625;
@@ -79,6 +79,20 @@ export function pointerSocketMarkup() {
   const [cx, cy] = defaultIso.project(BLOCK_SIZE.w / 2, BLOCK_SIZE.d / 2, BLOCK_SIZE.h);
   const r = 5 * Math.SQRT2;
   return `<ellipse class="node__socket" cx="${round2(cx)}" cy="${round2(cy)}" rx="${round2(r * defaultIso.cx)}" ry="${round2(r * defaultIso.sy)}"/>`;
+}
+
+export function hatchPlate({ x, y, z, w, d, r = 2, bold = false, base = null }) {
+  return hatchFill(defaultIso.plate({ x, y, z, w, d, r }), bold ? 'band-bold' : 'band', base);
+}
+
+export function wireframeEdges({ w, d, h }) {
+  const vert = (x, y) => pointsToPath([defaultIso.project(x, y, h), defaultIso.project(x, y, 0)], false);
+  return [
+    vert(0, 0),
+    defaultIso.plate({ x: 0, y: 0, z: h, w, d }).d,
+    vert(0, d),
+    vert(w, 0),
+  ];
 }
 
 export function hatchFill(plateObj, patternId, baseClass = 'f-blush') {
