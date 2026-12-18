@@ -1,4 +1,4 @@
-import { SCENE_DEFS } from '../../engine/iso.js';
+import { SCENE_LAB_DEFS, applyLabTheme } from './_lab_scene.js';
 import { createStage } from '../../engine/stage.js';
 import {
   BLOCK_PIVOT,
@@ -23,9 +23,10 @@ function createTwoPointersScene(container, { values, target }) {
     view: STAGE_VIEW,
     origin: STAGE_ORIGIN,
     floor: -30,
-    defs: SCENE_DEFS,
+    defs: SCENE_LAB_DEFS,
     label: `Isometric diagram of the two-pointer technique: a sorted row of ${values.length} values with a marker at each end`,
   });
+  applyLabTheme(container);
 
   const strip = arrayStrip({ cells: values.length });
   stage.add('strip', {
@@ -51,15 +52,15 @@ function createTwoPointersScene(container, { values, target }) {
   });
 
   stage.add('left', {
-    className: 'tag tag--coral',
+    className: 'tag tag--sky',
     depth: 900,
-    markup: tagMarkup({ lines: ['left'], dx: -21, dy: 16, w: 42 }),
+    markup: tagMarkup({ lines: ['L'], dx: -16, dy: 16, w: 32 }),
   });
 
   stage.add('right', {
-    className: 'tag tag--coral',
+    className: 'tag tag--pink',
     depth: 900,
-    markup: tagMarkup({ lines: ['right'], dx: -24, dy: 16, w: 48 }),
+    markup: tagMarkup({ lines: ['R'], dx: -16, dy: 16, w: 32 }),
   });
 
   stage.add('say', {
@@ -91,11 +92,16 @@ function createTwoPointersScene(container, { values, target }) {
     values.forEach((_, idx) => {
       const id = `b${idx}`;
       const isActive = idx === left || idx === right;
+      const toneCls = idx === left ? 'tone-sky' : idx === right ? 'tone-pink' : '';
       const dest = {
         ...cellPos(idx),
         z: isActive ? 12 : 0,
         depth: 20 + idx,
-        cls: isActive ? (found ? 'is-lifted is-found' : 'is-lifted is-active') : out.includes(idx) ? 'is-out' : '',
+        cls: isActive
+          ? `is-lifted ${toneCls} ${found ? 'is-found' : 'is-active'}`.trim()
+          : out.includes(idx)
+            ? 'is-out'
+            : '',
       };
 
       if (isVisible(id)) {

@@ -1,5 +1,5 @@
-import { SCENE_DEFS } from '../../engine/iso.js';
 import { createStage } from '../../engine/stage.js';
+import { LAB_WINDOW_BAND, SCENE_LAB_DEFS, applyLabTheme } from './_lab_scene.js';
 import {
   BLOCK_PIVOT,
   DROP_PRESET,
@@ -13,7 +13,6 @@ import {
   valueBlockMarkup,
 } from '../../engine/shapes.js';
 import { createCodeCard, createFactsCard, createStepCard } from '../../ui/cards.js';
-import { WINDOW_BAND } from '../02-arrays-and-strings/_scene.js';
 
 const STAGE_VIEW = [0, 0, 640, 430];
 const STAGE_ORIGIN = [140, 86];
@@ -25,18 +24,19 @@ function createSlidingWindowScene(container, { values, size }) {
     view: STAGE_VIEW,
     origin: STAGE_ORIGIN,
     floor: -30,
-    defs: SCENE_DEFS,
+    defs: SCENE_LAB_DEFS,
     label: `Isometric diagram of a sliding window: a row of ${values.length} values with a window ${size} wide`,
   });
+  applyLabTheme(container);
 
   const strip = arrayStrip({ cells: values.length });
   stage.add('strip', { depth: 0, pivot: strip.pivot, markup: strip.markup });
   stage.add('window', {
     className: 'window',
-    depth: 2,
-    props: { x0: 0, x1: 0, y0: 0 },
-    draw: WINDOW_BAND.draw,
-    markup: WINDOW_BAND.markup,
+    depth: 80,
+    props: { x0: 0, x1: 0, y0: 0, firstX0: null, showMotion: false },
+    draw: LAB_WINDOW_BAND.draw,
+    markup: LAB_WINDOW_BAND.markup,
   });
 
   values.forEach((val, idx) => {
@@ -125,11 +125,14 @@ function createSlidingWindowScene(container, { values, size }) {
     if (frames.length) {
       const winEntering = !isVisible('window');
       let winCursor = 0;
+      const firstX0 = LAB_WINDOW_BAND.span(0, size - 1).x0;
       targets.window = frames.map((f, fIdx) => {
-        const span = WINDOW_BAND.span(f.start, f.start + size - 1);
+        const span = LAB_WINDOW_BAND.span(f.start, f.start + size - 1);
         const kf = {
           ...span,
           y0: 0,
+          firstX0,
+          showMotion: f.start > 0,
           ...SLIDE_ANIM,
           delay: Math.max(0, frameAt(fIdx) - winCursor),
           ...(fIdx === 0 && winEntering ? { from: { x1: span.x0 + 8 }, ease: 'out' } : {}),

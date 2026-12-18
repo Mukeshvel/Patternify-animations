@@ -1,11 +1,20 @@
 import { createPointerListScene } from '../03-linked-lists/_scene.js';
+import { SCENE_LAB_DEFS, applyLabTheme } from './_lab_scene.js';
 import { createCodeCard, createFactsCard, createStepCard } from '../../ui/cards.js';
 
 const SCENE_CFG = {
   labels: { a: '12', b: '20', c: '27', d: '33' },
   lead: 110,
-  cursors: { prev: {}, cur: { tone: 'tag--coral' }, next: {} },
+  cursors: { prev: { tone: 'tag--sky' }, cur: { tone: 'tag--coral' }, next: { tone: 'tag--pink' } },
 };
+
+function createLabReverseScene(container) {
+  const scene = createPointerListScene(container, SCENE_CFG);
+  const defs = container.querySelector('.scene defs');
+  if (defs) defs.insertAdjacentHTML('beforeend', SCENE_LAB_DEFS);
+  applyLabTheme(container);
+  return scene;
+}
 
 const makeNext = (a, b, c, d) => ({ a, b, c, d });
 
@@ -32,7 +41,7 @@ const makeFacts = (turned, todo, note) => ({
 export const labReversingAListLesson = {
   id: 'lab-reversing-a-list',
   title: 'Reversing a List',
-  createScene: (container) => createPointerListScene(container, SCENE_CFG),
+  createScene: (container) => createLabReverseScene(container),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('Two halves')],
   steps: [
     {

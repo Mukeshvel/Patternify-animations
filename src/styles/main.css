@@ -5693,5 +5693,177 @@ html.is-locked {
   }
 }
 
+/* Chapter 15 Visual Lab — High-clarity pastel glass, soft rim glow & styled arrows */
+.scene--lab {
+  background: radial-gradient(circle at 50% 30%, rgba(255, 255, 255, 0.96), rgba(241, 244, 255, 0.85));
+  border-radius: 14px;
+}
+
+:root[data-theme="dark"] .scene--lab {
+  background: radial-gradient(circle at 50% 30%, rgba(28, 34, 56, 0.95), rgba(15, 19, 34, 0.92));
+}
+
+.scene--lab .floor {
+  opacity: 0.22;
+}
+
+.scene--lab .shadow {
+  fill: rgba(99, 102, 241, 0.16);
+}
+
+.scene--lab .block__hatch {
+  opacity: 0.08;
+}
+
+.scene--lab .block__top {
+  fill: url(#lab-block-top);
+}
+
+.scene--lab .block__face {
+  fill: url(#lab-block-left);
+}
+
+.scene--lab .block__side {
+  fill: url(#lab-block-right);
+}
+
+.scene--lab .block__rim {
+  stroke: rgba(255, 255, 255, 0.92);
+  stroke-width: 1.5;
+  fill: none;
+}
+
+.scene--lab .s-ink {
+  stroke: rgba(129, 140, 248, 0.42);
+}
+
+.scene--lab .block.is-active .block__top,
+.scene--lab .block.tone-violet .block__top {
+  fill: url(#lab-violet-top);
+}
+
+.scene--lab .block.is-active .block__face,
+.scene--lab .block.tone-violet .block__face {
+  fill: url(#lab-violet-left);
+}
+
+.scene--lab .block.is-active .block__side,
+.scene--lab .block.tone-violet .block__side {
+  fill: url(#lab-violet-right);
+}
+
+.scene--lab .block.tone-sky .block__top {
+  fill: url(#lab-sky-top);
+}
+
+.scene--lab .block.tone-sky .block__face {
+  fill: url(#lab-sky-left);
+}
+
+.scene--lab .block.tone-sky .block__side {
+  fill: url(#lab-sky-right);
+}
+
+.scene--lab .block.tone-pink .block__top {
+  fill: url(#lab-pink-top);
+}
+
+.scene--lab .block.tone-pink .block__face {
+  fill: url(#lab-pink-left);
+}
+
+.scene--lab .block.tone-pink .block__side {
+  fill: url(#lab-pink-right);
+}
+
+.scene--lab .block.tone-sky .t-value,
+.scene--lab .block.tone-pink .t-value,
+.scene--lab .block.tone-violet .t-value,
+.scene--lab .block.is-active .t-value {
+  fill: #1e1b4b;
+}
+
+/* Frosted purple glass window hood */
+.scene--lab .window__side {
+  fill: rgba(139, 92, 246, 0.22);
+}
+
+.scene--lab .window__face {
+  fill: rgba(196, 181, 253, 0.24);
+}
+
+.scene--lab .window__top {
+  fill: rgba(233, 213, 255, 0.28);
+}
+
+.scene--lab .window__rim {
+  stroke: rgba(139, 92, 246, 0.78);
+  stroke-width: 1.8;
+  fill: none;
+  filter: drop-shadow(0 0 5px rgba(167, 139, 250, 0.55));
+}
+
+.scene--lab .window__spec {
+  stroke: rgba(255, 255, 255, 0.92);
+  stroke-width: 1.1;
+  fill: none;
+}
+
+.scene--lab .window__chevrons {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.95);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 1px 3px rgba(109, 40, 217, 0.55));
+}
+
+/* Styled glossy tags (L sky-blue, R rose-pink, violet) */
+.scene--lab .tag--sky .tag__box {
+  fill: url(#lab-badge-sky);
+  stroke: rgba(255, 255, 255, 0.7);
+  stroke-width: 1.2;
+  filter: drop-shadow(0 4px 10px rgba(14, 165, 233, 0.35));
+}
+
+.scene--lab .tag--pink .tag__box {
+  fill: url(#lab-badge-pink);
+  stroke: rgba(255, 255, 255, 0.7);
+  stroke-width: 1.2;
+  filter: drop-shadow(0 4px 10px rgba(236, 72, 153, 0.35));
+}
+
+.scene--lab .tag--sky .tag__text,
+.scene--lab .tag--pink .tag__text {
+  fill: #ffffff;
+  font-weight: 700;
+}
+
+.scene--lab .tag--sky .tag__lead,
+.scene--lab .tag--sky .tag__dot {
+  stroke: #0284c7;
+  fill: #38bdf8;
+}
+
+.scene--lab .tag--pink .tag__lead,
+.scene--lab .tag--pink .tag__dot {
+  stroke: #db2777;
+  fill: #f472b6;
+}
+
+.scene--lab .lab-arc-arrow {
+  filter: drop-shadow(0 4px 10px rgba(139, 92, 246, 0.45));
+}
+
+.scene--lab .link__line {
+  stroke: #6366f1;
+  stroke-width: 2.4;
+}
+
+.scene--lab .link__head {
+  fill: #6366f1;
+  stroke: #6366f1;
+}
+
 
 
