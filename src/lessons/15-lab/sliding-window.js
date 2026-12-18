@@ -106,18 +106,74 @@ const CUBE = { w: 56, d: 52, h: 48, r: 10 };
 const TRAY_PAD_X = 24;
 const TRAY_PAD_Y = 22;
 
+const LAB_SW_DEFS = `
+  ${SCENE_LAB_DEFS}
+  <filter id="lab-cube-ao" x="-25%" y="-25%" width="150%" height="160%">
+    <feGaussianBlur stdDeviation="3.4"/>
+  </filter>
+  <filter id="lab-hood-glow" x="-18%" y="-18%" width="136%" height="136%">
+    <feDropShadow dx="0" dy="4" stdDeviation="5" flood-color="#8b5cf6" flood-opacity="0.38"/>
+  </filter>
+  <linearGradient id="lab-ceramic-top" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#ffffff"/>
+    <stop offset="100%" stop-color="#edf1fc"/>
+  </linearGradient>
+  <linearGradient id="lab-ceramic-front" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#ffffff"/>
+    <stop offset="55%" stop-color="#f3f5fc"/>
+    <stop offset="100%" stop-color="#dfe5f5"/>
+  </linearGradient>
+  <linearGradient id="lab-ceramic-left" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#eef2fc"/>
+    <stop offset="100%" stop-color="#cfd8ee"/>
+  </linearGradient>
+  <linearGradient id="lab-active-top" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#faf5ff"/>
+    <stop offset="100%" stop-color="#e9d5ff"/>
+  </linearGradient>
+  <linearGradient id="lab-active-front" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#f5f3ff"/>
+    <stop offset="48%" stop-color="#d8b4fe"/>
+    <stop offset="100%" stop-color="#a855f7"/>
+  </linearGradient>
+  <linearGradient id="lab-active-left" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#e9d5ff"/>
+    <stop offset="100%" stop-color="#9333ea"/>
+  </linearGradient>
+  <linearGradient id="lab-hood-top" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#a855f7" stop-opacity="0.46"/>
+    <stop offset="55%" stop-color="#c084fc" stop-opacity="0.28"/>
+    <stop offset="100%" stop-color="#e9d5ff" stop-opacity="0.34"/>
+  </linearGradient>
+  <linearGradient id="lab-hood-front" x1="0%" y1="0%" x2="0%" y2="100%">
+    <stop offset="0%" stop-color="#a855f7" stop-opacity="0.32"/>
+    <stop offset="22%" stop-color="#e9d5ff" stop-opacity="0.06"/>
+    <stop offset="78%" stop-color="#e9d5ff" stop-opacity="0.05"/>
+    <stop offset="100%" stop-color="#a855f7" stop-opacity="0.32"/>
+  </linearGradient>
+  <linearGradient id="lab-hood-left" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#9333ea" stop-opacity="0.34"/>
+    <stop offset="100%" stop-color="#c4b5fd" stop-opacity="0.16"/>
+  </linearGradient>
+  <linearGradient id="lab-tray-lip" x1="0%" y1="0%" x2="100%" y2="0%">
+    <stop offset="0%" stop-color="#a5b4fc"/>
+    <stop offset="50%" stop-color="#c4b5fd"/>
+    <stop offset="100%" stop-color="#8b5cf6"/>
+  </linearGradient>
+`;
+
 function frontCubeMarkup(label) {
   const p = frontPrism({ ...CUBE });
-  const shadow = frontPlate(2, 4, -1, CUBE.w, CUBE.d, CUBE.r);
-  const gloss = frontPlate(4, 4, CUBE.h, CUBE.w - 8, CUBE.d - 8, CUBE.r - 3);
+  const ao = frontPlate(2, 5, -2, CUBE.w - 2, CUBE.d - 2, CUBE.r);
+  const innerBevel = frontPlate(3, 3, CUBE.h, CUBE.w - 6, CUBE.d - 6, Math.max(2, CUBE.r - 3));
   return `
-    <path class="shadow" filter="url(#sc-soft)" d="${shadow}"/>
-    <path class="block__side" d="${p.leftD}"/>
-    <path class="block__face" d="${p.frontD}"/>
-    <path class="block__top" d="${p.topD}"/>
-    <path class="block__gloss" fill="url(#glass-gloss-top)" pointer-events="none" d="${gloss}"/>
-    <path class="block__rim" d="${p.rimD}"/>
-    <path class="s-ink s-hair" d="${p.baseD}"/>
+    <path fill="rgba(79, 70, 229, 0.16)" filter="url(#lab-cube-ao)" d="${ao}"/>
+    <path class="lab-cube__left" d="${p.leftD}"/>
+    <path class="lab-cube__front" d="${p.frontD}"/>
+    <path class="lab-cube__top" d="${p.topD}"/>
+    <path class="block__gloss" fill="url(#glass-gloss-top)" pointer-events="none" d="${innerBevel}"/>
+    <path fill="none" stroke="rgba(255,255,255,0.92)" stroke-width="1.3" d="${p.rimD}"/>
+    <path fill="none" stroke="rgba(255,255,255,0.65)" stroke-width="1" d="${p.crownD}"/>
     <text class="t-face t-value" transform="${p.frontTextTransform}">${label}</text>`;
 }
 
@@ -127,29 +183,28 @@ function frontTrayMarkup(cellCount) {
   const lip = frontPrism({ z: -14, w, d, h: 14, r: 14 });
   const top = frontPrism({ z: 0, w, d, h: 14, r: 14 });
   const track = frontPlate(TRAY_PAD_X - 6, TRAY_PAD_Y - 5, 14, w - TRAY_PAD_X * 2 + 12, CUBE.d + 10, 8);
-  const shadow = frontPlate(4, 6, -15, w, d, 14);
+  const shadow = frontPlate(4, 7, -15, w, d, 14);
   return `
-    <path class="shadow" filter="url(#sc-soft)" d="${shadow}"/>
-    <path fill="#a5b4fc" d="${lip.leftD}"/>
-    <path fill="#c4b5fd" d="${lip.frontD}"/>
-    <path fill="#e0e7ff" d="${top.leftD}"/>
-    <path fill="#eef2ff" d="${top.frontD}"/>
+    <path fill="rgba(79, 70, 229, 0.14)" filter="url(#lab-cube-ao)" d="${shadow}"/>
+    <path fill="url(#lab-tray-lip)" d="${lip.leftD}"/>
+    <path fill="url(#lab-tray-lip)" d="${lip.frontD}"/>
+    <path fill="#e2e8f8" d="${top.leftD}"/>
+    <path fill="#f3f5fc" d="${top.frontD}"/>
     <path fill="#ffffff" d="${top.topD}"/>
-    <path fill="none" stroke="rgba(139,92,246,0.26)" stroke-width="1.4" d="${track}"/>
-    <path fill="none" stroke="rgba(255,255,255,0.9)" stroke-width="1.5" d="${top.rimD}"/>
-    <path fill="none" stroke="rgba(129,140,248,0.35)" stroke-width="1.2" d="${lip.baseD}"/>`;
+    <path fill="none" stroke="rgba(99, 102, 241, 0.28)" stroke-width="1.4" d="${track}"/>
+    <path fill="none" stroke="rgba(255,255,255,0.95)" stroke-width="1.4" d="${top.rimD}"/>`;
 }
 
 const FRONT_WINDOW_BAND = {
   markup: `
     <path class="window__ghost window__ghost--far" pointer-events="none"/>
     <path class="window__ghost window__ghost--near" pointer-events="none"/>
-    <path class="window__side" pointer-events="none"/>
-    <path class="window__face" pointer-events="none"/>
-    <path class="window__top" pointer-events="none"/>
+    <path fill="url(#lab-hood-left)" pointer-events="none"/>
+    <path fill="url(#lab-hood-front)" pointer-events="none"/>
+    <path fill="url(#lab-hood-top)" pointer-events="none"/>
     <path class="window__gloss" fill="url(#glass-gloss-top)" pointer-events="none"/>
-    <path class="window__rim" pointer-events="none"/>
-    <path class="window__spec" pointer-events="none"/>
+    <path fill="none" stroke="#8b5cf6" stroke-width="2" filter="url(#lab-hood-glow)" pointer-events="none"/>
+    <path fill="none" stroke="rgba(255,255,255,0.95)" stroke-width="1.15" pointer-events="none"/>
     <path class="window__chevrons" pointer-events="none"/>`,
   draw({ x0, x1, firstX0 = null, showMotion = false }, el, { iso }) {
     const [ox, oy] = iso.project(0, 0, 0);
@@ -234,7 +289,7 @@ function createSlidingWindowScene(container, { values, size }) {
     view: STAGE_VIEW,
     origin: STAGE_ORIGIN,
     floor: -30,
-    defs: SCENE_LAB_DEFS,
+    defs: LAB_SW_DEFS,
     label: `Isometric diagram of a sliding window: a row of ${values.length} values with a window ${size} wide`,
   });
   applyLabTheme(container);

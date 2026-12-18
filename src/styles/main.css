@@ -5865,5 +5865,33 @@ html.is-locked {
   stroke: #6366f1;
 }
 
+.scene--lab .lab-cube__top {
+  fill: url(#lab-ceramic-top);
+}
+
+.scene--lab .lab-cube__front {
+  fill: url(#lab-ceramic-front);
+}
+
+.scene--lab .lab-cube__left {
+  fill: url(#lab-ceramic-left);
+}
+
+.scene--lab .block.is-active .lab-cube__top {
+  fill: url(#lab-active-top);
+}
+
+.scene--lab .block.is-active .lab-cube__front {
+  fill: url(#lab-active-front);
+}
+
+.scene--lab .block.is-active .lab-cube__left {
+  fill: url(#lab-active-left);
+}
+
+.scene--lab .block.is-active .t-value {
+  fill: #1e1b4b;
+}
+
 
 
