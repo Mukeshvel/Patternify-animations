@@ -21,8 +21,8 @@ export const SCENE_LAB_DEFS = `
   ${SCENE_DEFS}
   ${triGrad('lab-block', '#ffffff', '#eef2ff', '#f8faff', '#e0e7ff', '#dde6fb', '#c7d2fe')}
   ${triGrad('lab-violet', '#f5f3ff', '#ddd6fe', '#ede9fe', '#c4b5fd', '#c4b5fd', '#a78bfa')}
-  ${triGrad('lab-sky', '#f0f9ff', '#bae6fd', '#e0f2fe', '#7dd3fc', '#7dd3fc', '#38bdf8')}
-  ${triGrad('lab-pink', '#fdf2f8', '#fbcfe8', '#fce7f3', '#f9a8d4', '#f472b6', '#ec4899')}
+  ${triGrad('lab-sky', '#f0f9ff', '#7dd3fc', '#bae6fd', '#38bdf8', '#38bdf8', '#0284c7')}
+  ${triGrad('lab-pink', '#fdf2f8', '#f9a8d4', '#fbcfe8', '#f472b6', '#ec4899', '#be185d')}
   <linearGradient id="lab-badge-sky" x1="0%" y1="0%" x2="0%" y2="100%">
     <stop offset="0%" stop-color="#38bdf8"/>
     <stop offset="100%" stop-color="#0284c7"/>
@@ -40,37 +40,45 @@ export const SCENE_LAB_DEFS = `
 
 export const LAB_FRONT_DEFS = `
   ${SCENE_LAB_DEFS}
-  <filter id="lab-cube-ao" x="-25%" y="-25%" width="150%" height="160%">
-    <feGaussianBlur stdDeviation="3.4"/>
+  <filter id="lab-cube-ao" x="-35%" y="-35%" width="170%" height="180%">
+    <feGaussianBlur stdDeviation="4.5"/>
+  </filter>
+  <filter id="lab-tray-ao" x="-25%" y="-35%" width="150%" height="180%">
+    <feGaussianBlur stdDeviation="6.5"/>
   </filter>
   <filter id="lab-hood-glow" x="-18%" y="-18%" width="136%" height="136%">
-    <feDropShadow dx="0" dy="4" stdDeviation="5" flood-color="#8b5cf6" flood-opacity="0.38"/>
+    <feDropShadow dx="0" dy="4" stdDeviation="5" flood-color="#8b5cf6" flood-opacity="0.42"/>
   </filter>
   <linearGradient id="lab-ceramic-top" x1="0%" y1="0%" x2="100%" y2="100%">
-    <stop offset="0%" stop-color="#fafbff"/>
-    <stop offset="100%" stop-color="#eaeefc"/>
+    <stop offset="0%" stop-color="#ffffff"/>
+    <stop offset="100%" stop-color="#dde4f7"/>
   </linearGradient>
-  <linearGradient id="lab-ceramic-front" x1="0%" y1="0%" x2="100%" y2="100%">
-    <stop offset="0%" stop-color="#f9faff"/>
-    <stop offset="55%" stop-color="#eef1fb"/>
-    <stop offset="100%" stop-color="#dae2f5"/>
+  <linearGradient id="lab-ceramic-front" x1="15%" y1="0%" x2="85%" y2="100%">
+    <stop offset="0%" stop-color="#ffffff"/>
+    <stop offset="52%" stop-color="#edf1fb"/>
+    <stop offset="100%" stop-color="#c9d4ee"/>
   </linearGradient>
   <linearGradient id="lab-ceramic-left" x1="0%" y1="0%" x2="100%" y2="100%">
-    <stop offset="0%" stop-color="#eaedf9"/>
-    <stop offset="100%" stop-color="#cbd5ee"/>
+    <stop offset="0%" stop-color="#dde4f6"/>
+    <stop offset="100%" stop-color="#9fb0dc"/>
   </linearGradient>
   <linearGradient id="lab-active-top" x1="0%" y1="0%" x2="100%" y2="100%">
-    <stop offset="0%" stop-color="#faf5ff"/>
-    <stop offset="100%" stop-color="#e9d5ff"/>
+    <stop offset="0%" stop-color="#fdfaff"/>
+    <stop offset="100%" stop-color="#dfc4ff"/>
   </linearGradient>
-  <linearGradient id="lab-active-front" x1="0%" y1="0%" x2="100%" y2="100%">
-    <stop offset="0%" stop-color="#f5f3ff"/>
-    <stop offset="48%" stop-color="#d8b4fe"/>
-    <stop offset="100%" stop-color="#a855f7"/>
+  <linearGradient id="lab-active-front" x1="15%" y1="0%" x2="85%" y2="100%">
+    <stop offset="0%" stop-color="#faf5ff"/>
+    <stop offset="46%" stop-color="#d8b4fe"/>
+    <stop offset="100%" stop-color="#9333ea"/>
   </linearGradient>
   <linearGradient id="lab-active-left" x1="0%" y1="0%" x2="100%" y2="100%">
-    <stop offset="0%" stop-color="#e9d5ff"/>
-    <stop offset="100%" stop-color="#9333ea"/>
+    <stop offset="0%" stop-color="#d8b4fe"/>
+    <stop offset="100%" stop-color="#6d28d9"/>
+  </linearGradient>
+  <linearGradient id="lab-cube-shine" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#ffffff" stop-opacity="0.82"/>
+    <stop offset="45%" stop-color="#ffffff" stop-opacity="0.22"/>
+    <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
   </linearGradient>
   <linearGradient id="lab-hood-top" x1="0%" y1="0%" x2="100%" y2="100%">
     <stop offset="0%" stop-color="#a855f7" stop-opacity="0.46"/>
@@ -188,7 +196,7 @@ export function frontPrism({ x = 0, y = 0, z = 0, w, d, h, r = 9 }) {
 
 export function frontCubeMarkup(label) {
   const p = frontPrism({ ...FRONT_CUBE });
-  const ao = frontPlate(2, 5, -2, FRONT_CUBE.w - 2, FRONT_CUBE.d - 2, FRONT_CUBE.r);
+  const ao = frontPlate(-4, 6, -3, FRONT_CUBE.w + 2, FRONT_CUBE.d + 2, FRONT_CUBE.r);
   const innerBevel = frontPlate(
     3,
     3,
@@ -198,13 +206,14 @@ export function frontCubeMarkup(label) {
     Math.max(2, FRONT_CUBE.r - 3)
   );
   return `
-    <path fill="rgba(79, 70, 229, 0.16)" filter="url(#lab-cube-ao)" d="${ao}"/>
+    <path fill="rgba(49, 46, 129, 0.26)" filter="url(#lab-cube-ao)" d="${ao}"/>
     <path class="lab-cube__left" d="${p.leftD}"/>
     <path class="lab-cube__front" d="${p.frontD}"/>
     <path class="lab-cube__top" d="${p.topD}"/>
-    <path class="block__gloss" fill="url(#glass-gloss-top)" pointer-events="none" d="${innerBevel}"/>
-    <path fill="none" stroke="rgba(255,255,255,0.92)" stroke-width="1.3" d="${p.rimD}"/>
-    <path fill="none" stroke="rgba(255,255,255,0.65)" stroke-width="1" d="${p.crownD}"/>
+    <path fill="url(#lab-cube-shine)" pointer-events="none" d="${innerBevel}"/>
+    <path fill="none" stroke="rgba(255,255,255,0.96)" stroke-width="1.5" d="${p.rimD}"/>
+    <path fill="none" stroke="rgba(255,255,255,0.78)" stroke-width="1.2" d="${p.crownD}"/>
+    <path fill="none" stroke="rgba(79, 70, 229, 0.16)" stroke-width="1.1" d="${p.baseD}"/>
     <text class="t-face t-value" transform="${p.frontTextTransform}">${label}</text>`;
 }
 
@@ -221,16 +230,16 @@ export function frontTrayMarkup(cellCount) {
     FRONT_CUBE.d + 10,
     8
   );
-  const shadow = frontPlate(4, 7, -15, w, d, 14);
+  const shadow = frontPlate(-2, 9, -17, w + 4, d + 4, 15);
   return `
-    <path fill="rgba(79, 70, 229, 0.14)" filter="url(#lab-cube-ao)" d="${shadow}"/>
+    <path fill="rgba(49, 46, 129, 0.24)" filter="url(#lab-tray-ao)" d="${shadow}"/>
     <path fill="url(#lab-tray-lip)" d="${lip.leftD}"/>
     <path fill="url(#lab-tray-lip)" d="${lip.frontD}"/>
-    <path fill="#e2e8f8" d="${top.leftD}"/>
-    <path fill="#f3f5fc" d="${top.frontD}"/>
+    <path fill="#d7dff4" d="${top.leftD}"/>
+    <path fill="#edf1fb" d="${top.frontD}"/>
     <path fill="#ffffff" d="${top.topD}"/>
-    <path fill="none" stroke="rgba(99, 102, 241, 0.28)" stroke-width="1.4" d="${track}"/>
-    <path fill="none" stroke="rgba(255,255,255,0.95)" stroke-width="1.4" d="${top.rimD}"/>`;
+    <path fill="none" stroke="rgba(79, 70, 229, 0.34)" stroke-width="1.5" d="${track}"/>
+    <path fill="none" stroke="rgba(255,255,255,0.96)" stroke-width="1.5" d="${top.rimD}"/>`;
 }
 
 export const LAB_WINDOW_BAND = {
