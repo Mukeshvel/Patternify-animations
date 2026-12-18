@@ -1,4 +1,4 @@
-import { defaultIso, pointsToPath, SCENE_DEFS } from '../../engine/iso.js';
+import { defaultIso, SCENE_DEFS } from '../../engine/iso.js';
 import {
   CELL_STEP,
   STRIP_PAD_X,
@@ -40,16 +40,21 @@ function buildTimeline(keyframes) {
 }
 
 const bandShape = {
-  markup: '<path class="f-blush"/><path fill="url(#sc-hatch-band-bold)"/><path class="window__rim"/>',
+  markup: '<path class="window__cradle"/><path class="f-blush" fill="url(#glass-win-fill)"/><path class="window__rim"/>',
   draw({ x0, x1, y0 = 0 }, el, { iso }) {
-    const bandY = y0 + STRIP_PAD_Y + CELL_STEP + 8;
-    const d = pointsToPath([
-      iso.project(x0, bandY, 0),
-      iso.project(x1, bandY, 0),
-      iso.project(x1, bandY + 16, 0),
-      iso.project(x0, bandY + 16, 0),
-    ]);
-    for (const child of el.children) child.setAttribute('d', d);
+    const width = x1 - x0;
+    if (!(width > 1)) {
+      for (const child of el.children) child.setAttribute('d', '');
+      return;
+    }
+    const padY = y0 + STRIP_PAD_Y + 2;
+    const barY = y0 + STRIP_PAD_Y + CELL_STEP + 6;
+    const cradleD = iso.plate({ x: x0 - 2, y: padY, z: 0, w: width + 4, d: CELL_STEP + 20, r: 8 }).d;
+    const barD = iso.plate({ x: x0, y: barY, z: 0, w: width, d: 14, r: 5 }).d;
+    const [cradleEl, barEl, rimEl] = el.children;
+    cradleEl.setAttribute('d', cradleD);
+    barEl.setAttribute('d', barD);
+    rimEl.setAttribute('d', cradleD);
   },
   span: (startIdx, endIdx, x0 = 0) => ({
     x0: x0 + STRIP_PAD_X + startIdx * CELL_STEP + 3,
@@ -433,13 +438,17 @@ const BS_ARC_OUT = { ease: 'inOut', dur: 520, arc: 22, land: 0.07 };
 const bsCellX = (i) => 1 + i * BS_STEP;
 
 function drawBsWindow({ x0, x1 }, el, { iso }) {
-  const d = pointsToPath([
-    iso.project(x0, BS_WINDOW.y, 0),
-    iso.project(x1, BS_WINDOW.y, 0),
-    iso.project(x1, BS_WINDOW.y + BS_WINDOW.d, 0),
-    iso.project(x0, BS_WINDOW.y + BS_WINDOW.d, 0),
-  ]);
-  for (const child of el.children) child.setAttribute('d', d);
+  const width = x1 - x0;
+  if (!(width > 1)) {
+    for (const child of el.children) child.setAttribute('d', '');
+    return;
+  }
+  const cradleD = iso.plate({ x: x0 - 3, y: -5, z: 0, w: width + 6, d: 72, r: 9 }).d;
+  const barD = iso.plate({ x: x0, y: BS_WINDOW.y, z: 0, w: width, d: BS_WINDOW.d, r: 5 }).d;
+  const [cradleEl, barEl, rimEl] = el.children;
+  cradleEl.setAttribute('d', cradleD);
+  barEl.setAttribute('d', barD);
+  rimEl.setAttribute('d', cradleD);
 }
 
 export function createBinarySearchScene(container, { values, target }) {
@@ -505,7 +514,7 @@ export function createBinarySearchScene(container, { values, target }) {
     depth: 2,
     props: { x0: bsCellX(0), x1: bsCellX(lastIdx) + BS_BLOCK.w },
     draw: drawBsWindow,
-    markup: '<path class="f-blush"/><path fill="url(#sc-hatch-band-bold)"/><path class="window__rim"/>',
+    markup: '<path class="window__cradle"/><path class="f-blush" fill="url(#glass-win-fill)"/><path class="window__rim"/>',
   });
 
   values.forEach((val, idx) => {

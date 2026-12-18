@@ -43,7 +43,7 @@ const makeFacts = (groups, note) => ({
 export const connectedComponentsLesson = {
   id: 'connected-components',
   title: 'Connected Components',
-  createScene: (container) => createGraphScene(container, { nodes: NODES, edges: EDGES }),
+  createScene: (container) => createGraphScene(container, { nodes: NODES, edges: EDGES, multiGroup: true }),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('The pieces')],
   steps: [
     {

@@ -1,3 +1,5 @@
+import { SCENE_GLASS_DEFS } from './themes.js';
+
 const DEG_TO_RAD = Math.PI / 180;
 const GRID_STEP = 27.5;
 const HATCH_BAND = { angle: -38, pitch: 4.4, fine: 1.5, bold: 2.9 };
@@ -121,7 +123,8 @@ export const SCENE_DEFS = `
   </pattern>
   <pattern id="sc-hatch-band-bold" width="${HATCH_BAND.pitch}" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(${HATCH_BAND.angle})">
     <rect class="p-coral" x="${(HATCH_BAND.pitch - HATCH_BAND.bold) / 2}" width="${HATCH_BAND.bold}" height="8"/>
-  </pattern>`;
+  </pattern>
+  ${SCENE_GLASS_DEFS}`;
 
 export function stageGridMarkup(isoProj, viewBoxStr, floorZ) {
   const pw = 2 * GRID_STEP * isoProj.cx;

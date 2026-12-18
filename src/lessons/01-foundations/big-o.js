@@ -29,17 +29,25 @@ const LANES = [
   { id: 'one', name: 'O(1)', cells: () => [1, 1], y: 192.5, top: 0 },
 ];
 
+const LANE_TONES = {
+  one: 'tone-emerald',
+  log: 'tone-cyan',
+  lin: 'tone-blue',
+  quad: 'tone-violet',
+};
+
 const CUBE_MARKUP = (() => {
-  const p = defaultIso.prism({ x: 0, y: 0, z: 0, ...CUBE });
+  const p = defaultIso.prism({ x: 0, y: 0, z: 0, ...CUBE, r: 4 });
+  const gloss = defaultIso.plate({ x: 2, y: 2, z: CUBE.h, w: CUBE.w - 4, d: CUBE.d - 4, r: 2.5 });
   return `
     <path class="block__face" d="${p.left.d}"/>
     <path class="block__side" d="${p.right.d}"/>
     <path class="block__hatch" d="${p.right.d}" fill="url(#sc-hatch-dense)"/>
     <path class="block__top" d="${p.top.d}"/>
-    <path class="s-ink s-hair" d="${p.top.d}"/>
+    <path class="block__gloss" fill="url(#glass-gloss-top)" pointer-events="none" d="${gloss.d}"/>
+    <path class="block__rim" d="${p.top.d}"/>
     <path class="s-ink s-hair" d="${p.base}"/>
     <path class="s-ink s-hair" d="${p.edges.left}"/>
-    <path class="s-ink s-hair" d="${p.edges.front}"/>
     <path class="s-ink s-hair" d="${p.edges.right}"/>`;
 })();
 
@@ -72,9 +80,10 @@ function createBigOScene(container) {
 
   LANES.forEach((lane, laneIdx) => {
     const { id, name, back, top, least = 0.3 } = lane;
+    const tone = LANE_TONES[id];
 
     stage.add(id, {
-      className: 'plat',
+      className: `plat ${tone}`,
       depth: 10 + laneIdx * 100,
       props: { w: 1, d: 1 },
       markup: slabShellMarkup({ label: name, text: 't-tray' }),
@@ -95,7 +104,7 @@ function createBigOScene(container) {
         const entry = { id: `${id}-${col}-${row}`, lane, i: col, j: row };
         cubes.push(entry);
         stage.add(entry.id, {
-          className: 'block',
+          className: `block ${tone}`,
           depth: 11 + laneIdx * 100 + (back ? maxRows - row : 0) * 0.1 + col * 0.01,
           pivot: cubePivot,
           markup: CUBE_MARKUP,
@@ -104,7 +113,7 @@ function createBigOScene(container) {
     }
 
     stage.add(`count-${id}`, {
-      className: 'tag',
+      className: `tag ${tone}`,
       depth: 910 + laneIdx,
       props: { n: 0 },
       markup: tagMarkup({ lines: [''], dx: 20, dy: -13.5, w: 74 }),

@@ -92,7 +92,7 @@ function createQueueScene(container, labelsById) {
   }
 
   stage.add('front', { depth: 88, className: 'tag tag--coral', markup: tagMarkup({ lines: ['front'], dx: 12, dy: -50, w: 50 }) });
-  stage.add('rear', { depth: 87, className: 'tag', markup: tagMarkup({ lines: ['rear'], dx: -58, dy: -50, w: 46 }) });
+  stage.add('rear', { depth: 87, className: 'tag tag--violet', markup: tagMarkup({ lines: ['rear'], dx: -58, dy: -50, w: 46 }) });
   stage.add('say-front', { depth: 90, className: 'tag', markup: tagMarkup({ lines: [''], dx: -56, dy: -58, w: 112 }), setText: setTagText });
   stage.add('say-out', { depth: 90, className: 'tag', markup: tagMarkup({ lines: [''], dx: -64, dy: 16, w: 128 }), setText: setTagText });
 

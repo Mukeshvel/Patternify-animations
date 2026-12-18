@@ -5,6 +5,7 @@ import {
   markLessonDone,
   recordRecentLesson,
 } from './engine/store.js';
+import { applySceneTheme } from './engine/themes.js';
 import { LESSONS } from './lessons/index.js';
 import { renderHeader } from './ui/Header.js';
 import { renderLessonHead } from './ui/LessonHead.js';
@@ -108,6 +109,7 @@ function openLesson(id, stepIdx = 0) {
   state.lesson = lesson;
   state.index = -1;
   state.scene = lesson.createScene(slots.stage);
+  applySceneTheme(slots.stage, lesson.id);
   state.cards = lesson.cards.map((createCard) => createCard(controller));
 
   updateChrome();

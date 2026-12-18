@@ -1,4 +1,4 @@
-import { SCENE_DEFS, defaultIso, pointsToPath } from '../../engine/iso.js';
+import { SCENE_DEFS, defaultIso } from '../../engine/iso.js';
 import { createStage } from '../../engine/stage.js';
 import {
   BLOCK_INSET,
@@ -139,7 +139,7 @@ export function createHashTableScene(container, { keys, cells, rows = 1 }) {
     });
   }
 
-  stage.add('runner', { className: 'runner', depth: 800, markup: '<circle r="6.500"/>' });
+  stage.add('runner', { className: 'runner', depth: 800, markup: '<circle r="7.500"/>' });
   stage.add('sum', {
     className: 'tag',
     depth: 900,

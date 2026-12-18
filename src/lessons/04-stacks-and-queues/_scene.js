@@ -440,11 +440,21 @@ export function queueBandMarkup(z, lane = { w: 412.5, d: 137.5 }) {
 }
 
 const BAND_WINDOW = {
-  markup: `<path class="f-blush"/><path fill="url(#sc-hatch-band-bold)"/><path class="window__rim"/>`,
+  markup: '<path class="window__cradle"/><path class="f-blush" fill="url(#glass-win-fill)"/><path class="window__rim"/>',
   draw({ x0, x1, y0 = 0 }, el, { iso }) {
-    const y = y0 + STRIP_PAD_Y + CELL_STEP + 8;
-    const d = pointsToPath([iso.project(x0, y, 0), iso.project(x1, y, 0), iso.project(x1, y + 16, 0), iso.project(x0, y + 16, 0)]);
-    for (const child of el.children) child.setAttribute('d', d);
+    const width = x1 - x0;
+    if (!(width > 1)) {
+      for (const child of el.children) child.setAttribute('d', '');
+      return;
+    }
+    const padY = y0 + STRIP_PAD_Y + 2;
+    const barY = y0 + STRIP_PAD_Y + CELL_STEP + 6;
+    const cradleD = iso.plate({ x: x0 - 2, y: padY, z: 0, w: width + 4, d: CELL_STEP + 20, r: 8 }).d;
+    const barD = iso.plate({ x: x0, y: barY, z: 0, w: width, d: 14, r: 5 }).d;
+    const [cradleEl, barEl, rimEl] = el.children;
+    cradleEl.setAttribute('d', cradleD);
+    barEl.setAttribute('d', barD);
+    rimEl.setAttribute('d', cradleD);
   },
   span: (fromIdx, toIdx, x0 = 0) => ({
     x0: x0 + STRIP_PAD_X + fromIdx * CELL_STEP + 3,

@@ -33,35 +33,30 @@ const DOUBLE_LANES = {
 
 export function singleNodeMarkup(label) {
   const { w, d, h, split } = NODE_SINGLE;
-  const p = defaultIso.prism({ x: 0, y: 0, z: 0, w, d, h });
-  const topCell = defaultIso.plate({ x: split, y: 0, z: h, w: w - split, d });
-  const faceCell = pointsToPath([
-    defaultIso.project(split, d, 0),
-    defaultIso.project(w, d, 0),
-    defaultIso.project(w, d, h),
-    defaultIso.project(split, d, h),
-  ]);
+  const rNode = 8;
+  const p = defaultIso.prism({ x: 0, y: 0, z: 0, w, d, h, r: rNode });
+  const topCell = defaultIso.plate({ x: split + 2, y: 5, z: h, w: w - split - 7, d: d - 10, r: 5 });
+  const topGloss = defaultIso.plate({ x: 3, y: 3, z: h, w: w - 6, d: d - 6, r: 6 });
   const splitLine = pointsToPath(
-    [defaultIso.project(split, d, 0), defaultIso.project(split, d, h), defaultIso.project(split, 0, h)],
+    [defaultIso.project(split, d, 1), defaultIso.project(split, d, h - 1), defaultIso.project(split, 2, h)],
     false
   );
   const [sx, sy] = defaultIso.project(SINGLE_SOCKET.x, SINGLE_SOCKET.y, h);
   const r = 5 * Math.SQRT2;
-  const shadow = `<path class="shadow" filter="url(#sc-soft)" d="${defaultIso.plate({ x: 0, y: 0, z: 0, w, d }).d}"/>`;
+  const shadow = `<path class="shadow" filter="url(#sc-soft)" d="${defaultIso.plate({ x: 0, y: 0, z: 0, w, d, r: rNode }).d}"/>`;
 
   return `
     ${shadow}
     <path class="block__face" d="${p.left.d}"/>
-    <path class="node__cell" d="${faceCell}"/>
     <path class="block__side" d="${p.right.d}"/>
     <path class="block__hatch" d="${p.right.d}" fill="url(#sc-hatch-dense)"/>
     <path class="block__top" d="${p.top.d}"/>
+    <path class="block__gloss" fill="url(#glass-gloss-top)" pointer-events="none" d="${topGloss.d}"/>
     <path class="node__cell" d="${topCell.d}"/>
     <path class="s-ink s-hair" d="${splitLine}"/>
     <path class="block__rim" d="${p.top.d}"/>
     <path class="s-ink" d="${p.base}"/>
     <path class="s-ink" d="${p.edges.left}"/>
-    <path class="s-ink" d="${p.edges.front}"/>
     <path class="s-ink" d="${p.edges.right}"/>
     <ellipse class="node__socket" cx="${round2(sx)}" cy="${round2(sy)}" rx="${round2(r * defaultIso.cx)}" ry="${round2(r * defaultIso.sy)}"/>
     <text class="t-face t-node" transform="${defaultIso.onFace.left(defaultIso.project(split / 2, d, h / 2))}">${label}</text>`;
@@ -69,39 +64,32 @@ export function singleNodeMarkup(label) {
 
 function doubleNodeMarkup(label) {
   const { w, d, h, cell } = NODE_DOUBLE;
-  const p = defaultIso.prism({ x: 0, y: 0, z: 0, w, d, h });
-  const faceBand = (x0, x1) =>
-    pointsToPath([
-      defaultIso.project(x0, d, 0),
-      defaultIso.project(x1, d, 0),
-      defaultIso.project(x1, d, h),
-      defaultIso.project(x0, d, h),
-    ]);
+  const rNode = 8;
+  const p = defaultIso.prism({ x: 0, y: 0, z: 0, w, d, h, r: rNode });
+  const topGloss = defaultIso.plate({ x: 3, y: 3, z: h, w: w - 6, d: d - 6, r: 6 });
   const splitLine = (x) =>
-    pointsToPath([defaultIso.project(x, d, 0), defaultIso.project(x, d, h), defaultIso.project(x, 0, h)], false);
+    pointsToPath([defaultIso.project(x, d, 1), defaultIso.project(x, d, h - 1), defaultIso.project(x, 2, h)], false);
   const r = 5 * Math.SQRT2;
   const socketEl = ({ x, y }) => {
     const [cx, cy] = defaultIso.project(x, y, h);
     return `<ellipse class="node__socket" cx="${round2(cx)}" cy="${round2(cy)}" rx="${round2(r * defaultIso.cx)}" ry="${round2(r * defaultIso.sy)}"/>`;
   };
-  const shadow = `<path class="shadow" filter="url(#sc-soft)" d="${defaultIso.plate({ x: 0, y: 0, z: 0, w, d }).d}"/>`;
+  const shadow = `<path class="shadow" filter="url(#sc-soft)" d="${defaultIso.plate({ x: 0, y: 0, z: 0, w, d, r: rNode }).d}"/>`;
 
   return `
     ${shadow}
     <path class="block__face" d="${p.left.d}"/>
-    <path class="node__cell" d="${faceBand(0, cell)}"/>
-    <path class="node__cell" d="${faceBand(w - cell, w)}"/>
     <path class="block__side" d="${p.right.d}"/>
     <path class="block__hatch" d="${p.right.d}" fill="url(#sc-hatch-dense)"/>
     <path class="block__top" d="${p.top.d}"/>
-    <path class="node__cell" d="${defaultIso.plate({ x: 0, y: 0, z: h, w: cell, d }).d}"/>
-    <path class="node__cell" d="${defaultIso.plate({ x: w - cell, y: 0, z: h, w: cell, d }).d}"/>
+    <path class="block__gloss" fill="url(#glass-gloss-top)" pointer-events="none" d="${topGloss.d}"/>
+    <path class="node__cell" d="${defaultIso.plate({ x: 4, y: 5, z: h, w: cell - 6, d: d - 10, r: 4.5 }).d}"/>
+    <path class="node__cell" d="${defaultIso.plate({ x: w - cell + 2, y: 5, z: h, w: cell - 6, d: d - 10, r: 4.5 }).d}"/>
     <path class="s-ink s-hair" d="${splitLine(cell)}"/>
     <path class="s-ink s-hair" d="${splitLine(w - cell)}"/>
     <path class="block__rim" d="${p.top.d}"/>
     <path class="s-ink" d="${p.base}"/>
     <path class="s-ink" d="${p.edges.left}"/>
-    <path class="s-ink" d="${p.edges.front}"/>
     <path class="s-ink" d="${p.edges.right}"/>
     ${socketEl(DOUBLE_LANES.back.socket)}
     ${socketEl(DOUBLE_LANES.next.socket)}
@@ -268,7 +256,7 @@ export function createLinkedListScene(container, valuesById, { double = false } 
   stage.add('runner', {
     className: 'runner',
     depth: 700,
-    markup: '<circle r="6.500"/>',
+    markup: '<circle r="7.500"/>',
   });
 
   const isVisible = (id) => stage.get(id).props.o > 0.001;
@@ -745,7 +733,7 @@ export function createPointerListScene(container, { labels, pitch = 137.5, lead 
       stage.add(`run-${name}`, {
         className: `runner ${runner}`.trim(),
         depth: 700 + level,
-        markup: '<circle r="6.500"/>',
+        markup: '<circle r="7.500"/>',
       });
     }
   }

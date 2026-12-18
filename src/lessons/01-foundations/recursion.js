@@ -85,12 +85,14 @@ function createRecursionScene(container, { frames, limit }) {
     markup: tagMarkup({ lines: ['room for', `${limit} calls`], dx: -112, dy: -40, w: 78 }),
   });
 
+  const frameTones = ['tone-blue', 'tone-indigo', 'tone-violet', 'tone-cyan', 'tone-amber', 'tone-rose'];
+
   frames.forEach((label, idx) => {
     stage.add(`frame-${idx}`, {
-      className: 'block',
+      className: `block ${frameTones[idx] ?? 'tone-violet'}`,
       depth: 10 + idx,
       pivot: framePivot,
-      markup: blockMarkup({ ...FRAME_SIZE, label, text: 't-word' }),
+      markup: blockMarkup({ ...FRAME_SIZE, r: 8, label, text: 't-word' }),
     });
     stage.add(`note-${idx}`, {
       className: 'tag',

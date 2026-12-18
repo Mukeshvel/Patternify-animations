@@ -29,7 +29,9 @@ function sequenceKeyframes(frames) {
   });
 }
 
-export function createGraphScene(container, { nodes, edges, directed = false }) {
+const GROUP_TONES = { 1: 'tone-cyan', 2: 'tone-violet', 3: 'tone-emerald' };
+
+export function createGraphScene(container, { nodes, edges, directed = false, multiGroup = false }) {
   const nodeIds = Object.keys(nodes);
   const posMap = Object.fromEntries(
     nodeIds.map((id) => [
@@ -104,6 +106,7 @@ export function createGraphScene(container, { nodes, edges, directed = false }) 
       pivot,
       markup: blockMarkup({
         ...NODE_SIZE,
+        r: 17,
         label,
         text: label.length > 1 ? 't-value t-value--s' : 't-value t-value--m',
       }),
@@ -122,7 +125,7 @@ export function createGraphScene(container, { nodes, edges, directed = false }) 
   stage.add('runner', {
     className: 'runner',
     depth: 800,
-    markup: '<circle r="6.500"/>',
+    markup: '<circle r="7.500"/>',
   });
   stage.add('say', {
     className: 'tag tag--coral',
@@ -166,7 +169,8 @@ export function createGraphScene(container, { nodes, edges, directed = false }) 
         }
         continue;
       }
-      const cls = joinClasses(found.includes(id) && 'is-found', lit.includes(id) && 'is-active', dim.includes(id) && 'is-out');
+      const groupTone = multiGroup ? GROUP_TONES[marks[id]] : '';
+      const cls = joinClasses(groupTone, found.includes(id) && 'is-found', lit.includes(id) && 'is-active', dim.includes(id) && 'is-out');
       if (isVisible(id)) {
         targets[id] = { ...nodePlace(id), cls, dur: 300 };
         nodeReadyAt[id] = 0;
@@ -179,7 +183,7 @@ export function createGraphScene(container, { nodes, edges, directed = false }) 
 
     let maxEnd = Math.max(baseDelay, ...Object.values(nodeReadyAt));
     let edgeIdx = 0;
-    const edgeClass = (key) => joinClasses(hot.includes(key) && 'is-hot', cold.includes(key) && 'is-out');
+    const edgeClass = (key, a) => joinClasses(multiGroup && GROUP_TONES[marks[a]], hot.includes(key) && 'is-hot', cold.includes(key) && 'is-out');
 
     for (const { key, a, b, weight } of edgeList) {
       const edgeId = `edge-${key}`;
@@ -196,7 +200,7 @@ export function createGraphScene(container, { nodes, edges, directed = false }) 
       }
 
       if (isVisible(edgeId)) {
-        targets[edgeId] = { t: 1, dur: 0, cls: edgeClass(key) };
+        targets[edgeId] = { t: 1, dur: 0, cls: edgeClass(key, a) };
         if (weight !== undefined && weights) {
           targets[`weight-${key}`] = isVisible(`weight-${key}`)
             ? { ...mid, dur: 0 }
@@ -206,7 +210,7 @@ export function createGraphScene(container, { nodes, edges, directed = false }) 
       }
 
       const delay = Math.max(nodeReadyAt[a], nodeReadyAt[b]) + 80 + edgeIdx++ * (entering.length ? 70 : 220);
-      targets[edgeId] = { t: 1, from: { t: 0 }, ease: 'out', dur: 420, delay, cls: edgeClass(key) };
+      targets[edgeId] = { t: 1, from: { t: 0 }, ease: 'out', dur: 420, delay, cls: edgeClass(key, a) };
       if (weight !== undefined && weights) {
         targets[`weight-${key}`] = { ...mid, ...POP_ANIM, delay: delay + 300 };
       }

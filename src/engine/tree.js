@@ -58,14 +58,17 @@ export function createTreeScene(container, { labels, spread, room = spread, wait
     room: headroom ? { above: headroom } : {},
   });
 
+  const isMedianSplit = labels.mid === 'M';
   const pivot = centerPivot(NODE_SIZE);
   for (const id of ids) {
+    const splitTone = isMedianSplit && id === 'mid' ? 'tone-amber' : '';
     stage.add(id, {
-      className: 'block',
+      className: joinClasses('block', splitTone),
       depth: 100,
       pivot,
       markup: blockMarkup({
         ...NODE_SIZE,
+        r: 17,
         label: labels[id],
         text: labels[id].length > 1 ? 't-value t-value--s' : 't-value t-value--m',
       }),
@@ -106,7 +109,7 @@ export function createTreeScene(container, { labels, spread, room = spread, wait
   stage.add('runner', {
     className: 'runner',
     depth: 800,
-    markup: '<circle r="6.500"/>',
+    markup: '<circle r="7.500"/>',
   });
   stage.add('say', {
     className: 'tag tag--coral',
@@ -231,7 +234,15 @@ export function createTreeScene(container, { labels, spread, room = spread, wait
       }
 
       const dest = nodePlace(tree[id]);
+      const splitSideTone = isMedianSplit
+        ? tree[id].startsWith('L')
+          ? 'tone-blue'
+          : tree[id].startsWith('R')
+            ? 'tone-rose'
+            : ''
+        : '';
       const cls = joinClasses(
+        splitSideTone,
         found.includes(id) && 'is-found',
         lit.includes(id) && 'is-active',
         dim.includes(id) && 'is-out',
@@ -383,8 +394,15 @@ export function createTreeScene(container, { labels, spread, room = spread, wait
 
       for (const { id, at } of walkEvents) {
         const prev = targets[id];
-        const preCls = joinClasses(dim.includes(id) && 'is-out', ends.includes(id) && 'is-covered');
-        const postCls = joinClasses(found.includes(id) ? 'is-found' : 'is-active', ends.includes(id) && 'is-covered');
+        const splitSideTone = isMedianSplit
+          ? tree[id]?.startsWith('L')
+            ? 'tone-blue'
+            : tree[id]?.startsWith('R')
+              ? 'tone-rose'
+              : ''
+          : '';
+        const preCls = joinClasses(splitSideTone, dim.includes(id) && 'is-out', ends.includes(id) && 'is-covered');
+        const postCls = joinClasses(splitSideTone, found.includes(id) ? 'is-found' : 'is-active', ends.includes(id) && 'is-covered');
         targets[id] = [
           { ...prev, cls: preCls, fx: [{ type: 'squash', at: at - 60, amp: 0.07 }] },
           { cls: postCls, dur: 0, delay: Math.max(0, at - (prev.delay ?? 0) - (prev.dur ?? 300)) },

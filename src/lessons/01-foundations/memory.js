@@ -41,7 +41,7 @@ function createMemoryScene(container, { addresses, blocks, names, arrows }) {
   for (const [id, { cell, label, pointer }] of Object.entries(blocks)) {
     const textCls = label.length <= 2 ? 't-value t-value--m' : 't-value t-value--s';
     stage.add(id, {
-      className: `block${pointer ? ' is-pointer' : ''}`,
+      className: `block${pointer ? ' is-pointer tone-violet' : ''}`,
       depth: 20 + cell,
       pivot: BLOCK_PIVOT,
       markup: valueBlockMarkup(label, textCls) + (pointer ? pointerSocketMarkup() : ''),
@@ -69,7 +69,7 @@ function createMemoryScene(container, { addresses, blocks, names, arrows }) {
   stage.add('reader', {
     className: 'runner',
     depth: 700,
-    markup: '<circle r="6.500"/>',
+    markup: '<circle r="7.500"/>',
   });
 
   stage.add('say', {

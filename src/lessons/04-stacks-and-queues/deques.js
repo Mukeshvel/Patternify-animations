@@ -140,7 +140,7 @@ function createDequeScene(container, labelsById) {
   });
   stage.add('mark-back', {
     depth: 87,
-    className: 'tag tag--coral',
+    className: 'tag tag--violet',
     markup: tagMarkup({ lines: ['back'], dx: -58, dy: -50, w: 46 }),
   });
   stage.add('say-back', {

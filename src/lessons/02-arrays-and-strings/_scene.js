@@ -1,4 +1,4 @@
-import { SCENE_DEFS, defaultIso, pointsToPath } from '../../engine/iso.js';
+import { SCENE_DEFS, defaultIso, round2 } from '../../engine/iso.js';
 import { createStage } from '../../engine/stage.js';
 import {
   BLOCK_INSET,
@@ -24,16 +24,94 @@ import {
 } from '../../engine/shapes.js';
 
 export const WINDOW_BAND = {
-  markup: '<path class="f-blush"/><path fill="url(#sc-hatch-band-bold)"/><path class="window__rim"/>',
-  draw({ x0, x1, y0 = 0 }, el, { iso }) {
-    const y = y0 + STRIP_PAD_Y + CELL_STEP + 8;
-    const d = pointsToPath([
-      iso.project(x0, y, 0),
-      iso.project(x1, y, 0),
-      iso.project(x1, y + 16, 0),
-      iso.project(x0, y + 16, 0),
-    ]);
-    for (const child of el.children) child.setAttribute('d', d);
+  markup: `
+    <path class="window__ghost window__ghost--far" pointer-events="none"/>
+    <path class="window__ghost window__ghost--near" pointer-events="none"/>
+    <path class="window__side" pointer-events="none"/>
+    <path class="window__face" pointer-events="none"/>
+    <path class="window__top" pointer-events="none"/>
+    <path class="window__gloss" fill="url(#glass-gloss-top)" pointer-events="none"/>
+    <path class="window__rim" pointer-events="none"/>
+    <path class="window__spec" pointer-events="none"/>
+    <g class="window__motion" pointer-events="none">
+      <circle class="window__dot"/><circle class="window__dot"/><circle class="window__dot"/><circle class="window__dot"/>
+      <path class="window__arrow"/>
+    </g>`,
+  draw({ x0, x1, y0 = 0, firstX0 = null, stepX = CELL_STEP, showMotion = false }, el, { iso }) {
+    const width = x1 - x0;
+    const [ghostFarEl, ghostNearEl, sideEl, faceEl, topEl, glossEl, rimEl, specEl, motionEl] = el.children;
+    if (!(width > 1)) {
+      for (const child of el.children) {
+        if (child === motionEl) motionEl.style.display = 'none';
+        else child.setAttribute('d', '');
+      }
+      return;
+    }
+
+    const padY = y0 + STRIP_PAD_Y + 1;
+    const hoodX = x0 - 2;
+    const hoodW = width + 4;
+    const hoodD = CELL_STEP - 2;
+    const hoodH = BLOCK_SIZE.h + 14;
+    const p = iso.prism({ x: hoodX, y: padY, z: -1, w: hoodW, d: hoodD, h: hoodH, r: 9 });
+    const glossD =
+      width > 8 ? iso.plate({ x: hoodX + 3, y: padY + 3, z: hoodH - 1, w: hoodW - 6, d: hoodD - 6, r: 6 }).d : '';
+
+    sideEl.setAttribute('d', p.right.d);
+    faceEl.setAttribute('d', p.left.d);
+    topEl.setAttribute('d', p.top.d);
+    glossEl.setAttribute('d', glossD);
+    rimEl.setAttribute('d', `${p.crown}${p.rim}${p.base}${p.edges.left}${p.edges.right}`);
+    specEl.setAttribute('d', `${p.crown}${p.rim}`);
+
+    const slideDist = showMotion && firstX0 !== null ? x0 - firstX0 : 0;
+    if (slideDist > 3) {
+      const gxNear = Math.max(firstX0, x0 - stepX * 0.56);
+      const pNear = iso.prism({ x: gxNear - 2, y: padY, z: -1, w: hoodW, d: hoodD, h: hoodH, r: 9 });
+      ghostNearEl.setAttribute('d', `${pNear.top.d}${pNear.left.d}`);
+      ghostNearEl.style.opacity = round2(Math.min(1, slideDist / stepX) * 0.24);
+
+      if (slideDist > stepX * 0.65) {
+        const gxFar = Math.max(firstX0, x0 - stepX * 1.15);
+        const pFar = iso.prism({ x: gxFar - 2, y: padY, z: -1, w: hoodW, d: hoodD, h: hoodH, r: 9 });
+        ghostFarEl.setAttribute('d', `${pFar.top.d}${pFar.left.d}`);
+        ghostFarEl.style.opacity = round2(Math.min(1, (slideDist - stepX * 0.65) / stepX) * 0.13);
+      } else {
+        ghostFarEl.setAttribute('d', '');
+      }
+
+      const motionOp = round2(Math.min(1, slideDist / 22));
+      motionEl.style.display = '';
+      motionEl.style.opacity = motionOp;
+      const midX = x0 + width / 2;
+      const motionY = padY + hoodD * 0.24;
+      const motionZ = hoodH + 7;
+      const dotOffsets = [-40, -27, -14, -1];
+      const dotRadii = [1.8, 2.2, 2.7, 3.2];
+      const dotOps = [0.28, 0.45, 0.65, 0.88];
+      const dots = motionEl.querySelectorAll('.window__dot');
+      dots.forEach((dot, i) => {
+        const [dx, dy] = iso.project(midX + dotOffsets[i], motionY, motionZ);
+        dot.setAttribute('cx', round2(dx));
+        dot.setAttribute('cy', round2(dy));
+        dot.setAttribute('r', dotRadii[i]);
+        dot.style.opacity = dotOps[i];
+      });
+      const tailPt = iso.project(midX + 10, motionY, motionZ);
+      const tipPt = iso.project(midX + 36, motionY, motionZ);
+      const wingL = iso.project(midX + 27, motionY - 6, motionZ);
+      const wingR = iso.project(midX + 27, motionY + 6, motionZ);
+      motionEl
+        .querySelector('.window__arrow')
+        .setAttribute(
+          'd',
+          `M${round2(tailPt[0])} ${round2(tailPt[1])}L${round2(tipPt[0])} ${round2(tipPt[1])}M${round2(wingL[0])} ${round2(wingL[1])}L${round2(tipPt[0])} ${round2(tipPt[1])}L${round2(wingR[0])} ${round2(wingR[1])}`
+        );
+    } else {
+      ghostNearEl.setAttribute('d', '');
+      ghostFarEl.setAttribute('d', '');
+      motionEl.style.display = 'none';
+    }
   },
   span: (start, end, xOffset = 0) => ({
     x0: xOffset + STRIP_PAD_X + start * CELL_STEP + 3,
@@ -102,7 +180,7 @@ export function createRowScene(container, { values, cells, face, behind = null, 
   for (let b = 0; b < 3; b++) {
     stage.add(`band-${b}`, {
       className: 'window',
-      depth: 2,
+      depth: 80 + b,
       props: { x0: 0, x1: 0, y0: frontY },
       draw: WINDOW_BAND.draw,
       markup: WINDOW_BAND.markup,
@@ -322,8 +400,8 @@ export function createRowScene(container, { values, cells, face, behind = null, 
     bands.forEach(([start, end], idx) => {
       const span = { ...WINDOW_BAND.span(start, end), y0: frontY };
       targets[`band-${idx}`] = isVisible(`band-${idx}`)
-        ? { ...span, ease: 'inOut', dur: 520, delay: Math.max(0, endAt - 400) }
-        : { ...span, from: { x1: span.x0 + 8 }, ease: 'out', dur: 560, delay: endAt };
+        ? { ...span, ease: 'inOut', dur: 440, delay: Math.max(0, endAt - 360) }
+        : { ...span, from: { x1: span.x0 + 8 }, ease: 'out', dur: 480, delay: endAt };
     });
 
     for (const m of markers) {

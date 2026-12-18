@@ -104,6 +104,7 @@ export function createGraphScene(container, { nodes, edges, directed = false }) 
       pivot,
       markup: blockMarkup({
         ...NODE_SIZE,
+        r: 17,
         label,
         text: label.length > 1 ? 't-value t-value--s' : 't-value t-value--m',
       }),
@@ -122,7 +123,7 @@ export function createGraphScene(container, { nodes, edges, directed = false }) 
   stage.add('runner', {
     className: 'runner',
     depth: 800,
-    markup: '<circle r="6.500"/>',
+    markup: '<circle r="7.500"/>',
   });
   stage.add('say', {
     className: 'tag tag--coral',

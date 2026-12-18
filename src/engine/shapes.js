@@ -101,9 +101,14 @@ export function hatchFill(plateObj, patternId, baseClass = 'f-blush') {
     <path d="${plateObj.d}" fill="url(#sc-hatch-${patternId})"/>`;
 }
 
-export function blockMarkup({ w, d, h, label = '', text = 't-value' }) {
-  const p = defaultIso.prism({ x: 0, y: 0, z: 0, w, d, h });
-  const shadow = `<path class="shadow" filter="url(#sc-soft)" d="${defaultIso.plate({ x: 0, y: 0, z: 0, w, d }).d}"/>`;
+export function blockMarkup({ w, d, h, r = 5, label = '', text = 't-value' }) {
+  const radius = Math.max(0, Math.min(r, w / 2 - 0.1, d / 2 - 0.1));
+  const p = defaultIso.prism({ x: 0, y: 0, z: 0, w, d, h, r: radius });
+  const shadow = `<path class="shadow" filter="url(#sc-soft)" d="${defaultIso.plate({ x: 0, y: 0, z: 0, w, d, r: radius }).d}"/>`;
+  const gloss =
+    w >= 14 && d >= 14
+      ? `<path class="block__gloss" fill="url(#glass-gloss-top)" pointer-events="none" d="${defaultIso.plate({ x: 2.5, y: 2.5, z: h, w: w - 5, d: d - 5, r: Math.max(1, radius - 2) }).d}"/>`
+      : '';
   const rightSide = `
     <path class="block__side" d="${p.right.d}"/>
     <path class="block__hatch" d="${p.right.d}" fill="url(#sc-hatch-dense)"/>`;
@@ -114,10 +119,11 @@ export function blockMarkup({ w, d, h, label = '', text = 't-value' }) {
     <path class="block__face" d="${p.left.d}"/>
     ${rightSide}
     <path class="block__top" d="${p.top.d}"/>
+    ${gloss}
     <path class="block__rim" d="${p.top.d}"/>
     <path class="s-ink" d="${p.base}"/>
     <path class="s-ink" d="${p.edges.left}"/>
-    <path class="s-ink" d="${p.edges.front}"/>
+    ${radius < 3 ? `<path class="s-ink" d="${p.edges.front}"/>` : ''}
     <path class="s-ink" d="${p.edges.right}"/>
     <text class="t-face ${text}" transform="${defaultIso.onFace.left(p.center.left)}">${label}</text>`;
 }
@@ -133,6 +139,7 @@ export function slabMarkup({ w, d, h, r = 0, label = '', text = 't-plate', top =
     ${hatchFill(p.right, 'wide')}
     <path class="f-ink" d="${p.left.d}"/>
     <path class="f-top" d="${p.top.d}"/>
+    <path class="slab__sheen" fill="url(#glass-gloss-top)" d="${p.top.d}" pointer-events="none"/>
     ${top}
     <path class="s-ink" d="${p.crown}"/>
     <path class="s-ink s-stitch" d="${p.rim}"/>
@@ -149,6 +156,7 @@ export function slabShellMarkup({ label = '', text = 't-plate' } = {}) {
     <path fill="url(#sc-hatch-wide)" data-part="right"/>
     <path class="f-ink" data-part="left"/>
     <path class="f-top" data-part="top"/>
+    <path class="slab__sheen" fill="url(#glass-gloss-top)" data-part="top" pointer-events="none"/>
     <path class="s-ink" data-part="crown"/>
     <path class="s-ink s-stitch" data-part="rim"/>
     <path class="s-ink" data-part="base"/>
@@ -242,13 +250,13 @@ export function tagMarkup({ lines, dx, dy, w, lead = true }) {
     .join('');
 
   return `
-    ${lead ? `<path class="tag__lead" d="M0 0L${anchorX} ${anchorY}"/><circle class="tag__dot" cx="0" cy="0" r="2.600"/>` : ''}
-    <rect class="tag__box" x="${finalDx}" y="${dy}" width="${finalW}" height="${h}" rx="7"/>
+    ${lead ? `<path class="tag__lead" d="M0 0L${anchorX} ${anchorY}"/><circle class="tag__dot" cx="0" cy="0" r="2.800"/>` : ''}
+    <rect class="tag__box" x="${finalDx}" y="${dy}" width="${finalW}" height="${h}" rx="9"/>
     ${textEls}`;
 }
 
 export function setTagText(text, el) {
-  const parts = text.split('|');
+  const parts = String(text ?? '').split('|');
   el.querySelectorAll('text').forEach((node, i) => {
     node.textContent = parts[i] ?? '';
   });
