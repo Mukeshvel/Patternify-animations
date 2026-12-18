@@ -1,393 +1,187 @@
-import * as THREE from 'three';
+import { SCENE_DEFS } from '../../engine/iso.js';
+import { createStage } from '../../engine/stage.js';
 import {
-  GLASS_EASE,
-  clamp01,
-  createGlassStage,
-  createNumberTexture,
-  createSoftShadowTexture,
-  lerp,
-  makeRoundedBox,
-  prefersReducedMotion,
-} from '../../engine/glass3d.js';
+  BLOCK_PIVOT,
+  DROP_PRESET,
+  POP_PRESET,
+  arrayStrip,
+  cellPos,
+  cellTopCenter,
+  setTagText,
+  stripFrontCenter,
+  tagMarkup,
+  valueBlockMarkup,
+} from '../../engine/shapes.js';
 import { createCodeCard, createFactsCard, createStepCard } from '../../ui/cards.js';
+import { WINDOW_BAND } from './_scene.js';
 
-const VALUES = [4, 2, 7, 1, 8, 3, 6];
-const WINDOW_SIZE = 3;
+const STAGE_VIEW = [0, 0, 640, 430];
+const STAGE_ORIGIN = [140, 86];
+const FRAME_STEP_MS = 1500;
+const SLIDE_ANIM = { ease: 'inOut', dur: 520 };
 
 function createSlidingWindowScene(container, { values, size }) {
-  const n = values.length;
-  const pitch = 1.08;
-  const startX = -((n - 1) * pitch) / 2;
-  const cellX = (idx) => startX + idx * pitch;
-
-  const glassStage = createGlassStage(container, {
-    label: `3D diagram of a sliding window: a row of ${n} values with a window ${size} wide`,
-    cameraPos: [0.35, 3.65, 7.85],
-    lookAt: [0, 0.25, 0],
-    fov: 29,
+  const stage = createStage(container, {
+    view: STAGE_VIEW,
+    origin: STAGE_ORIGIN,
+    floor: -30,
+    defs: SCENE_DEFS,
+    label: `Isometric diagram of a sliding window: a row of ${values.length} values with a window ${size} wide`,
   });
 
-  const { world, overlay, projectToOverlay } = glassStage;
+  const strip = arrayStrip({ cells: values.length });
+  stage.add('strip', { depth: 0, pivot: strip.pivot, markup: strip.markup });
+  stage.add('window', {
+    className: 'window',
+    depth: 2,
+    props: { x0: 0, x1: 0, y0: 0 },
+    draw: WINDOW_BAND.draw,
+    markup: WINDOW_BAND.markup,
+  });
 
-  // Soft studio ground shadow under the base tray
-  const shadowTex = createSoftShadowTexture('91, 33, 182');
-  const shadowMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(n * pitch + 1.8, 2.7),
-    new THREE.MeshBasicMaterial({
-      map: shadowTex,
-      transparent: true,
-      depthWrite: false,
-      opacity: 0.72,
-    })
-  );
-  shadowMesh.rotation.x = -Math.PI / 2;
-  shadowMesh.position.set(0, -0.49, 0.04);
-  world.add(shadowMesh);
-
-  // Satin-ceramic base tray + violet under-rim
-  const trayGroup = new THREE.Group();
-  const trayW = n * pitch + 0.56;
-  const trayTop = new THREE.Mesh(
-    makeRoundedBox(trayW, 0.28, 1.38, 0.12, 5),
-    new THREE.MeshPhysicalMaterial({
-      color: 0xffffff,
-      roughness: 0.24,
-      metalness: 0.02,
-      clearcoat: 0.45,
-      clearcoatRoughness: 0.18,
-    })
-  );
-  trayTop.position.y = -0.22;
-  trayTop.castShadow = true;
-  trayTop.receiveShadow = true;
-
-  const trayRim = new THREE.Mesh(
-    makeRoundedBox(trayW + 0.04, 0.18, 1.42, 0.12, 5),
-    new THREE.MeshPhysicalMaterial({
-      color: 0xc4b5fd,
-      roughness: 0.3,
-      metalness: 0.05,
-      clearcoat: 0.35,
-    })
-  );
-  trayRim.position.y = -0.37;
-  trayRim.castShadow = true;
-  trayGroup.add(trayRim, trayTop);
-  world.add(trayGroup);
-
-  // Cubes
-  const cubeGeo = makeRoundedBox(0.84, 0.84, 0.84, 0.13, 5);
-  const idleTex = values.map((v) =>
-    createNumberTexture(v, {
-      bgTop: '#ffffff',
-      bgBottom: '#eef2ff',
-      fg: '#1e1b4b',
-      border: 'rgba(199, 210, 254, 0.85)',
-    })
-  );
-  const activeTex = values.map((v) =>
-    createNumberTexture(v, {
-      bgTop: '#f5f3ff',
-      bgBottom: '#ddd6fe',
-      fg: '#4c1d95',
-      border: 'rgba(167, 139, 250, 0.95)',
-    })
-  );
-
-  const blocks = values.map((_, idx) => {
-    const bodyMat = new THREE.MeshPhysicalMaterial({
-      color: 0xf8faff,
-      roughness: 0.2,
-      metalness: 0.02,
-      clearcoat: 0.55,
-      clearcoatRoughness: 0.14,
+  values.forEach((val, idx) => {
+    stage.add(`b${idx}`, {
+      className: 'block',
+      depth: 20 + idx,
+      pivot: BLOCK_PIVOT,
+      markup: valueBlockMarkup(val),
     });
-    const frontMat = new THREE.MeshPhysicalMaterial({
-      map: idleTex[idx],
-      roughness: 0.22,
-      metalness: 0.02,
-      clearcoat: 0.45,
-      clearcoatRoughness: 0.14,
-    });
-    // Box face order: +x, -x, +y, -y, +z (front), -z
-    const mesh = new THREE.Mesh(cubeGeo, [
-      bodyMat,
-      bodyMat,
-      bodyMat,
-      bodyMat,
-      frontMat,
-      bodyMat,
-    ]);
-    mesh.position.set(cellX(idx), 0.34, 0);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    world.add(mesh);
+  });
 
-    return {
-      mesh,
-      bodyMat,
-      frontMat,
-      idleTex: idleTex[idx],
-      activeTex: activeTex[idx],
-      baseY: 0.34,
-      curY: 0.34,
-      fromY: 0.34,
-      toY: 0.34,
-      activeMix: 0,
-      targetMix: 0,
+  stage.add('say', {
+    className: 'tag tag--coral',
+    depth: 910,
+    markup: tagMarkup({ lines: [''], dx: -62, dy: -54, w: 124 }),
+    setText: setTagText,
+  });
+
+  stage.add('best', {
+    className: 'tag',
+    depth: 900,
+    markup: tagMarkup({ lines: [''], dx: -34, dy: 16, w: 68 }),
+    setText: setTagText,
+  });
+
+  const isVisible = (id) => stage.get(id).props.o > 0.001;
+  const inFrame = (frame, idx) => idx >= frame.start && idx < frame.start + size;
+  const frameMid = (frame) => frame.start + Math.floor(size / 2);
+
+  function buildTargets({ frames = [], best = null, recap = false }, isIntro) {
+    const baseDelay = isIntro ? 640 : 0;
+    const blocksDone = isIntro ? baseDelay + (values.length - 1) * 70 + DROP_PRESET.dur : 0;
+    const targets = {
+      strip: {
+        x: 0,
+        y: 0,
+        z: -30,
+        g: -30,
+        enter: { z: 150 },
+        ease: 'drop',
+        dur: 600,
+        land: 0.04,
+      },
     };
-  });
 
-  // Translucent Frosted-Purple Glass Window Hood
-  const hoodW = (size - 1) * pitch + 1.06;
-  const hoodH = 1.16;
-  const hoodD = 1.18;
-  const hoodGeo = makeRoundedBox(hoodW, hoodH, hoodD, 0.16, 5);
-  const hoodGroup = new THREE.Group();
+    const frameAt = (i) => blocksDone + (isIntro ? 260 : 0) + i * FRAME_STEP_MS;
 
-  const hoodGlass = new THREE.Mesh(
-    hoodGeo,
-    new THREE.MeshPhysicalMaterial({
-      color: 0xd8b4fe,
-      transmission: 0.62,
-      transparent: true,
-      opacity: 0.4,
-      roughness: 0.14,
-      metalness: 0.02,
-      ior: 1.45,
-      thickness: 0.5,
-      clearcoat: 1,
-      clearcoatRoughness: 0.08,
-      depthWrite: false,
-    })
-  );
-  const hoodEdges = new THREE.LineSegments(
-    new THREE.EdgesGeometry(hoodGeo, 24),
-    new THREE.LineBasicMaterial({
-      color: 0x8b5cf6,
-      transparent: true,
-      opacity: 0.55,
-    })
-  );
-  hoodGroup.add(hoodGlass, hoodEdges);
-  hoodGroup.visible = false;
-  world.add(hoodGroup);
+    values.forEach((_, idx) => {
+      const id = `b${idx}`;
+      const seq = [];
+      let cursor = 0;
 
-  // Two soft ghost trail hoods behind the active window
-  const makeGhost = (opacity) => {
-    const m = new THREE.Mesh(
-      hoodGeo,
-      new THREE.MeshPhysicalMaterial({
-        color: 0xc4b5fd,
-        transparent: true,
-        opacity,
-        roughness: 0.25,
-        depthWrite: false,
-      })
-    );
-    m.visible = false;
-    world.add(m);
-    return m;
-  };
-  const ghostNear = makeGhost(0.16);
-  const ghostFar = makeGhost(0.08);
-
-  // Razor-sharp glassmorphic HTML pills + motion indicator
-  const sayPill = document.createElement('div');
-  sayPill.className = 'glass3d-pill glass3d-pill--violet';
-
-  const bestPill = document.createElement('div');
-  bestPill.className = 'glass3d-pill glass3d-pill--best';
-
-  const motionEl = document.createElement('div');
-  motionEl.className = 'glass3d-motion';
-  motionEl.innerHTML = `
-    <span class="glass3d-motion__dot" style="width:5px;height:5px;opacity:0.4"></span>
-    <span class="glass3d-motion__dot" style="width:6px;height:6px;opacity:0.65"></span>
-    <span class="glass3d-motion__dot" style="width:7px;height:7px;opacity:0.9"></span>
-    <svg class="glass3d-motion__arrow" viewBox="0 0 24 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M2 6h18"/><path d="M15 2l5 4-5 4"/>
-    </svg>`;
-
-  overlay.append(sayPill, bestPill, motionEl);
-
-  // Animation state
-  let timeline = null;
-  let hasIntroPlayed = false;
-  let prevWinStart = null;
-  let curWinX = cellX(1);
-  let targetWinX = cellX(1);
-  let winVisible = false;
-  let bestTargetX = null;
-  let recapStart = -1;
-
-  const idleColor = new THREE.Color(0xf8faff);
-  const activeColor = new THREE.Color(0xd8b4fe);
-
-  function applyFrame(frame, animateWin = true) {
-    const start = frame.start;
-    const midX = cellX(start) + ((size - 1) * pitch) / 2;
-    targetWinX = midX;
-    if (!winVisible || !animateWin) {
-      curWinX = midX;
-    }
-    winVisible = true;
-    hoodGroup.visible = true;
-
-    const showTrail = animateWin && prevWinStart !== null && start > prevWinStart;
-    if (showTrail) {
-      const prevMid = cellX(prevWinStart) + ((size - 1) * pitch) / 2;
-      ghostNear.position.set(lerp(prevMid, midX, 0.45), 0.48, -0.02);
-      ghostFar.position.set(prevMid, 0.48, -0.04);
-      ghostNear.visible = true;
-      ghostFar.visible = true;
-      motionEl.classList.add('is-visible');
-    } else {
-      ghostNear.visible = false;
-      ghostFar.visible = false;
-      motionEl.classList.remove('is-visible');
-    }
-    prevWinStart = start;
-
-    blocks.forEach((b, idx) => {
-      const active = idx >= start && idx < start + size;
-      b.fromY = b.curY;
-      b.toY = active ? b.baseY + 0.24 : b.baseY;
-      b.targetMix = active ? 1 : 0;
-      const nextTex = active ? b.activeTex : b.idleTex;
-      if (b.frontMat.map !== nextTex) {
-        b.frontMat.map = nextTex;
-        b.frontMat.needsUpdate = true;
+      if (!isVisible(id)) {
+        seq.push({
+          ...cellPos(idx),
+          depth: 20 + idx,
+          enter: { z: 140 },
+          ...DROP_PRESET,
+          delay: baseDelay + idx * 70,
+        });
+        cursor = baseDelay + idx * 70 + DROP_PRESET.dur;
       }
+
+      if (!frames.length) {
+        seq.push({ ...cellPos(idx), depth: 20 + idx, dur: 380 });
+      }
+
+      frames.forEach((f, fIdx) => {
+        const active = inFrame(f, idx);
+        const start = frameAt(fIdx) + (active ? 140 : 0);
+        seq.push({
+          ...cellPos(idx),
+          z: active ? 12 : 0,
+          depth: 20 + idx,
+          cls: active ? 'is-lifted is-active' : '',
+          ease: active ? 'back' : 'inOut',
+          dur: 380,
+          delay: Math.max(0, start - cursor),
+        });
+        cursor = Math.max(cursor, start) + 380;
+      });
+
+      targets[id] = seq;
     });
 
-    sayPill.textContent = frame.say;
-    sayPill.classList.add('is-visible');
-  }
-
-  glassStage.setOnFrame((now, dt) => {
-    // Smooth window slide
-    const slideAlpha = prefersReducedMotion() ? 1 : 1 - Math.exp(-dt * 9);
-    curWinX = lerp(curWinX, targetWinX, slideAlpha);
-    hoodGroup.position.set(curWinX, 0.48, 0);
-
-    // Fade ghost trail once settled
-    const dist = Math.abs(targetWinX - curWinX);
-    if (dist < 0.04) {
-      ghostNear.visible = false;
-      ghostFar.visible = false;
-    }
-
-    // Drive multi-frame timeline if active
-    if (timeline) {
-      const elapsed = now - timeline.startedAt;
-      while (
-        timeline.nextIdx < timeline.frames.length &&
-        elapsed >= timeline.nextIdx * timeline.stepMs
-      ) {
-        applyFrame(timeline.frames[timeline.nextIdx], timeline.animate);
-        timeline.nextIdx += 1;
-      }
-      if (timeline.nextIdx >= timeline.frames.length) {
-        timeline = null;
-      }
-    }
-
-    // Smooth cube lift & tint + optional recap wave hop
-    const cubeAlpha = prefersReducedMotion() ? 1 : 1 - Math.exp(-dt * 11);
-    blocks.forEach((b, idx) => {
-      b.curY = lerp(b.curY, b.toY, cubeAlpha);
-      b.activeMix = lerp(b.activeMix, b.targetMix, cubeAlpha);
-      b.bodyMat.color.copy(idleColor).lerp(activeColor, b.activeMix);
-
-      let hop = 0;
-      if (recapStart > 0 && !prefersReducedMotion()) {
-        const localT = (now - recapStart - idx * 95) / 340;
-        if (localT > 0 && localT < 1) {
-          hop = Math.sin(localT * Math.PI) * 0.24;
-        }
-      }
-      b.mesh.position.y = b.curY + hop;
-    });
-
-    // Update overlay positions from 3D world coordinates
-    if (winVisible) {
-      const sayPos = projectToOverlay(new THREE.Vector3(curWinX, 1.48, 0));
-      sayPill.style.left = `${sayPos.x}px`;
-      sayPill.style.top = `${sayPos.y}px`;
-
-      const motionPos = projectToOverlay(new THREE.Vector3(curWinX + 0.12, 1.15, 0));
-      motionEl.style.left = `${motionPos.x}px`;
-      motionEl.style.top = `${motionPos.y}px`;
-    }
-
-    if (bestTargetX !== null) {
-      const bestPos = projectToOverlay(new THREE.Vector3(bestTargetX, -0.58, 0.72));
-      bestPill.style.left = `${bestPos.x}px`;
-      bestPill.style.top = `${bestPos.y}px`;
-    }
-  });
-
-  function show({ frames = [], best = null, recap = false }, { animate = true, intro = false } = {}) {
-    const doAnimate = animate && !prefersReducedMotion();
-    timeline = null;
-    recapStart = recap && doAnimate ? performance.now() + 220 : -1;
-
-    if (!hasIntroPlayed && intro && doAnimate) {
-      hasIntroPlayed = true;
-      trayGroup.position.y = 0.2;
-      blocks.forEach((b, idx) => {
-        b.curY = b.baseY + 0.45 + idx * 0.04;
-        b.toY = b.baseY;
+    if (frames.length) {
+      const winEntering = !isVisible('window');
+      let winCursor = 0;
+      targets.window = frames.map((f, fIdx) => {
+        const span = WINDOW_BAND.span(f.start, f.start + size - 1);
+        const kf = {
+          ...span,
+          y0: 0,
+          ...SLIDE_ANIM,
+          delay: Math.max(0, frameAt(fIdx) - winCursor),
+          ...(fIdx === 0 && winEntering ? { from: { x1: span.x0 + 8 }, ease: 'out' } : {}),
+        };
+        winCursor = Math.max(winCursor, frameAt(fIdx)) + SLIDE_ANIM.dur;
+        return kf;
       });
-    } else {
-      trayGroup.position.y = 0;
-    }
 
-    if (!frames.length) {
-      winVisible = false;
-      prevWinStart = null;
-      hoodGroup.visible = false;
-      ghostNear.visible = false;
-      ghostFar.visible = false;
-      sayPill.classList.remove('is-visible');
-      motionEl.classList.remove('is-visible');
-      blocks.forEach((b) => {
-        b.toY = b.baseY;
-        b.targetMix = 0;
-        if (b.frontMat.map !== b.idleTex) {
-          b.frontMat.map = b.idleTex;
-          b.frontMat.needsUpdate = true;
-        }
+      let sayCursor = 0;
+      const sayWasVisible = isVisible('say');
+      targets.say = frames.map((f, fIdx) => {
+        const anim =
+          fIdx === 0 && !sayWasVisible
+            ? { ...POP_PRESET, delay: frameAt(0) + 380 }
+            : { ...SLIDE_ANIM, delay: Math.max(0, frameAt(fIdx) - sayCursor) };
+        sayCursor =
+          fIdx === 0 && !sayWasVisible
+            ? frameAt(0) + 380 + POP_PRESET.dur
+            : Math.max(sayCursor, frameAt(fIdx)) + SLIDE_ANIM.dur;
+        return { ...cellTopCenter(cellPos(frameMid(f)), 12), text: f.say, ...anim };
       });
-    } else if (frames.length === 1 || !doAnimate) {
-      applyFrame(frames[frames.length - 1], doAnimate);
-    } else {
-      applyFrame(frames[0], true);
-      timeline = {
-        frames,
-        nextIdx: 1,
-        stepMs: 1350,
-        startedAt: performance.now(),
-        animate: doAnimate,
-      };
     }
 
     if (best) {
-      bestTargetX = cellX(best.start) + ((size - 1) * pitch) / 2;
-      bestPill.textContent = `best ${best.sum}`;
-      bestPill.classList.add('is-visible');
-    } else {
-      bestTargetX = null;
-      bestPill.classList.remove('is-visible');
+      const readyAt = frames.length ? frameAt(frames.length - 1) + SLIDE_ANIM.dur : 0;
+      const bestProps = { ...stripFrontCenter(best.start + Math.floor(size / 2)), text: `best ${best.sum}` };
+      targets.best = isVisible('best')
+        ? { ...bestProps, ...SLIDE_ANIM, delay: readyAt }
+        : { ...bestProps, ...POP_PRESET, delay: readyAt + 200 };
     }
+
+    if (recap) {
+      values.forEach((_, idx) => {
+        const seq = targets[`b${idx}`];
+        seq[0] = {
+          ...seq[0],
+          fx: [{ type: 'hop', at: 260 + idx * 110, amp: 9, dur: 300 }],
+        };
+      });
+    }
+
+    return targets;
   }
 
   return {
-    show,
-    destroy: glassStage.destroy,
+    show: (state, { animate = true, intro = false } = {}) => stage.set(buildTargets(state, intro), { animate }),
+    destroy: stage.destroy,
   };
 }
+
+const VALUES = [4, 2, 7, 1, 8, 3, 6];
+const WINDOW_SIZE = 3;
 
 const PSEUDOCODE = `
 best_run(a, k):
