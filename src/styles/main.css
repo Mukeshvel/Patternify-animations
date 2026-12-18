@@ -5843,22 +5843,25 @@ html.is-locked {
 }
 
 /* Styled glossy tags (L sky-blue, R rose-pink, violet) */
-.scene--lab .tag--sky .tag__box {
+.scene--lab .tag.tag--sky .tag__box,
+.scene--lab .tag.tag--sky .lab-ptr__box {
   fill: url(#lab-badge-sky);
-  stroke: rgba(255, 255, 255, 0.7);
-  stroke-width: 1.2;
-  filter: drop-shadow(0 4px 10px rgba(14, 165, 233, 0.35));
+  stroke: rgba(255, 255, 255, 0.85);
+  stroke-width: 1.3;
+  filter: drop-shadow(0 4px 10px rgba(14, 165, 233, 0.38));
 }
 
-.scene--lab .tag--pink .tag__box {
+.scene--lab .tag.tag--pink .tag__box,
+.scene--lab .tag.tag--pink .lab-ptr__box {
   fill: url(#lab-badge-pink);
-  stroke: rgba(255, 255, 255, 0.7);
-  stroke-width: 1.2;
-  filter: drop-shadow(0 4px 10px rgba(236, 72, 153, 0.35));
+  stroke: rgba(255, 255, 255, 0.85);
+  stroke-width: 1.3;
+  filter: drop-shadow(0 4px 10px rgba(236, 72, 153, 0.38));
 }
 
 .scene--lab .tag--sky .tag__text,
-.scene--lab .tag--pink .tag__text {
+.scene--lab .tag--pink .tag__text,
+.scene--lab .lab-ptr__text {
   fill: #ffffff;
   font-weight: 700;
 }

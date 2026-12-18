@@ -21,8 +21,8 @@ function pointerTagMarkup(label, fillUrl, strokeColor) {
     <g class="lab-ptr">
       <line x1="0" y1="-28" x2="0" y2="-4" stroke="${strokeColor}" stroke-width="2.6" stroke-linecap="round"/>
       <path d="M-5,-9 L0,-2 L5,-9" fill="none" stroke="${strokeColor}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-      <rect class="tag__box" x="-16" y="-56" width="32" height="28" rx="8" fill="${fillUrl}" stroke="rgba(255,255,255,0.85)" stroke-width="1.3"/>
-      <text class="tag__text" x="0" y="-42" text-anchor="middle" dominant-baseline="central" fill="#ffffff" font-weight="700" font-size="13">${label}</text>
+      <rect class="lab-ptr__box" x="-16" y="-56" width="32" height="28" rx="8" fill="${fillUrl}" stroke="rgba(255,255,255,0.85)" stroke-width="1.3"/>
+      <text class="lab-ptr__text" x="0" y="-42" text-anchor="middle" dominant-baseline="central" fill="#ffffff" font-weight="700" font-size="13">${label}</text>
     </g>`;
 }
 
