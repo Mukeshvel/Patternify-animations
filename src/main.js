@@ -135,8 +135,14 @@ function openLesson(id, stepIdx = 0) {
 function handleHashChange() {
   const [, id, stepStr] = location.hash.split('/');
   const step = Number.parseInt(stepStr, 10) - 1;
-  if (state.lesson === null || state.lesson.id !== id || (!Number.isNaN(step) && step !== state.index)) {
+  if (!state.lesson || state.lesson.id !== id) {
     openLesson(id, Number.isNaN(step) ? 0 : step);
+    return;
+  }
+
+  if (!Number.isNaN(step)) {
+    const clampedStep = Math.min(Math.max(step, 0), state.lesson.steps.length - 1);
+    if (clampedStep !== state.index || clampedStep !== step) goToStep(clampedStep);
   }
 }
 
