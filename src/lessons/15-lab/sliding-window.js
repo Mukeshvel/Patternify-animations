@@ -1,23 +1,234 @@
+import { defaultIso, pointsToPath, round2 } from '../../engine/iso.js';
 import { createStage } from '../../engine/stage.js';
-import { LAB_WINDOW_BAND, SCENE_LAB_DEFS, applyLabTheme } from './_lab_scene.js';
-import {
-  BLOCK_PIVOT,
-  DROP_PRESET,
-  POP_PRESET,
-  arrayStrip,
-  cellPos,
-  cellTopCenter,
-  setTagText,
-  stripFrontCenter,
-  tagMarkup,
-  valueBlockMarkup,
-} from '../../engine/shapes.js';
+import { DROP_PRESET, POP_PRESET, setTagText, tagMarkup } from '../../engine/shapes.js';
 import { createCodeCard, createFactsCard, createStepCard } from '../../ui/cards.js';
+import { SCENE_LAB_DEFS, applyLabTheme } from './_lab_scene.js';
 
-const STAGE_VIEW = [0, 0, 640, 430];
-const STAGE_ORIGIN = [140, 86];
+const STAGE_VIEW = [0, 0, 680, 420];
+const STAGE_ORIGIN = [105, 232];
 const FRAME_STEP_MS = 1500;
 const SLIDE_ANIM = { ease: 'inOut', dur: 520 };
+
+// Front-left -> back-right projection matching the reference board:
+// +x goes right & slightly up; +y goes down & slightly right (so left side & front face are visible).
+const UX = 0.96;
+const UY = -0.17;
+const VX = 0.36;
+const VY = 0.31;
+
+function projectFront(x, y, z = 0) {
+  return [x * UX + y * VX, x * UY + y * VY - z];
+}
+
+// Converts a front-iso (x, y, z) offset into stage-space (sx, sy, sz) so createStage
+// animates (drop, back, hop, scale) natively while landing at the exact front-iso screen position.
+function toStageCoords(x, y, z = 0) {
+  const [px, py] = projectFront(x, y, z);
+  return {
+    x: px / defaultIso.cx,
+    y: 0,
+    z: (px / defaultIso.cx) * defaultIso.sy - py,
+  };
+}
+
+function roundedRectPts(x, y, w, d, r) {
+  const rad = Math.max(0, Math.min(r, w / 2 - 0.5, d / 2 - 0.5));
+  const arc = (cx, cy, a0, a1, steps = 5) => {
+    const pts = [];
+    for (let i = 0; i <= steps; i++) {
+      const a = ((a0 + ((a1 - a0) * i) / steps) * Math.PI) / 180;
+      pts.push([cx + rad * Math.cos(a), cy + rad * Math.sin(a)]);
+    }
+    return pts;
+  };
+  return [
+    ...arc(x + rad, y + rad, 180, 270),
+    ...arc(x + w - rad, y + rad, 270, 360),
+    ...arc(x + w - rad, y + d - rad, 0, 90),
+    ...arc(x + rad, y + d - rad, 90, 180),
+  ];
+}
+
+function frontPlate(x, y, z, w, d, r = 0) {
+  const pts = roundedRectPts(x, y, w, d, r).map(([px, py]) => projectFront(px, py, z));
+  return pointsToPath(pts);
+}
+
+// Pillowy rounded cube with left side, front face, top face, and soft inner rim
+function frontPrism({ x = 0, y = 0, z = 0, w, d, h, r = 9 }) {
+  const topZ = z + h;
+  const rad = Math.max(0, Math.min(r, w / 2 - 0.5, d / 2 - 0.5));
+  const arc = (cx, cy, a0, a1, steps = 4) => {
+    const pts = [];
+    for (let i = 0; i <= steps; i++) {
+      const a = ((a0 + ((a1 - a0) * i) / steps) * Math.PI) / 180;
+      pts.push([cx + rad * Math.cos(a), cy + rad * Math.sin(a)]);
+    }
+    return pts;
+  };
+
+  // Corners in (x, y)
+  const cTL = arc(x + rad, y + rad, 180, 270);
+  const cTR = arc(x + w - rad, y + rad, 270, 360);
+  const cBR = arc(x + w - rad, y + d - rad, 0, 90);
+  const cBL = arc(x + rad, y + d - rad, 90, 180);
+
+  const lift = (pts, zz) => pts.map(([px, py]) => projectFront(px, py, zz));
+
+  const topPts = lift([...cTL, ...cTR, ...cBR, ...cBL], topZ);
+  // Visible left side: from TL-mid to BL-mid
+  const leftSide2d = [cTL[0], ...cBL];
+  const leftFace = [...lift(leftSide2d, topZ), ...lift(leftSide2d, z).reverse()];
+  // Visible front face: from BL-mid to BR-mid
+  const front2d = [cBL[cBL.length - 1], ...cBR.slice().reverse()];
+  const frontPts2d = [...cBL.slice(2), ...cBR.slice(0, 3)];
+  const frontFace = [...lift(frontPts2d, topZ), ...lift(frontPts2d, z).reverse()];
+
+  const rimPts = lift([...cTL, ...cTR, ...cBR, ...cBL], topZ);
+  const crownPts = lift([...cBL.slice(2), ...cBR.slice(0, 3)], topZ);
+
+  const centerFront = projectFront(x + w / 2, y + d, z + h / 2 + 2);
+
+  return {
+    topD: pointsToPath(topPts),
+    leftD: pointsToPath(leftFace),
+    frontD: pointsToPath(frontFace),
+    rimD: pointsToPath(rimPts),
+    crownD: pointsToPath(crownPts, false),
+    baseD: pointsToPath(lift([...leftSide2d, ...frontPts2d], z), false),
+    edgeL: pointsToPath([projectFront(x, y + rad, topZ), projectFront(x, y + rad, z)], false),
+    edgeM: pointsToPath([projectFront(x + rad, y + d, topZ), projectFront(x + rad, y + d, z)], false),
+    edgeR: pointsToPath([projectFront(x + w, y + d - rad, topZ), projectFront(x + w, y + d - rad, z)], false),
+    centerFront,
+    frontTextTransform: `matrix(${round2(UX)} ${round2(UY)} 0 1 ${round2(centerFront[0])} ${round2(centerFront[1])})`,
+    unusedFront2d: front2d,
+  };
+}
+
+const CELL_STEP = 68;
+const CUBE = { w: 56, d: 52, h: 48, r: 10 };
+const TRAY_PAD_X = 24;
+const TRAY_PAD_Y = 22;
+
+function frontCubeMarkup(label) {
+  const p = frontPrism({ ...CUBE });
+  const shadow = frontPlate(2, 4, -1, CUBE.w, CUBE.d, CUBE.r);
+  const gloss = frontPlate(4, 4, CUBE.h, CUBE.w - 8, CUBE.d - 8, CUBE.r - 3);
+  return `
+    <path class="shadow" filter="url(#sc-soft)" d="${shadow}"/>
+    <path class="block__side" d="${p.leftD}"/>
+    <path class="block__face" d="${p.frontD}"/>
+    <path class="block__top" d="${p.topD}"/>
+    <path class="block__gloss" fill="url(#glass-gloss-top)" pointer-events="none" d="${gloss}"/>
+    <path class="block__rim" d="${p.rimD}"/>
+    <path class="s-ink s-hair" d="${p.baseD}"/>
+    <text class="t-face t-value" transform="${p.frontTextTransform}">${label}</text>`;
+}
+
+function frontTrayMarkup(cellCount) {
+  const w = cellCount * CELL_STEP + TRAY_PAD_X * 2 - (CELL_STEP - CUBE.w);
+  const d = CUBE.d + TRAY_PAD_Y * 2;
+  const lip = frontPrism({ z: -14, w, d, h: 14, r: 14 });
+  const top = frontPrism({ z: 0, w, d, h: 14, r: 14 });
+  const track = frontPlate(TRAY_PAD_X - 6, TRAY_PAD_Y - 5, 14, w - TRAY_PAD_X * 2 + 12, CUBE.d + 10, 8);
+  const shadow = frontPlate(4, 6, -15, w, d, 14);
+  return `
+    <path class="shadow" filter="url(#sc-soft)" d="${shadow}"/>
+    <path fill="#a5b4fc" d="${lip.leftD}"/>
+    <path fill="#c4b5fd" d="${lip.frontD}"/>
+    <path fill="#e0e7ff" d="${top.leftD}"/>
+    <path fill="#eef2ff" d="${top.frontD}"/>
+    <path fill="#ffffff" d="${top.topD}"/>
+    <path fill="none" stroke="rgba(139,92,246,0.26)" stroke-width="1.4" d="${track}"/>
+    <path fill="none" stroke="rgba(255,255,255,0.9)" stroke-width="1.5" d="${top.rimD}"/>
+    <path fill="none" stroke="rgba(129,140,248,0.35)" stroke-width="1.2" d="${lip.baseD}"/>`;
+}
+
+const FRONT_WINDOW_BAND = {
+  markup: `
+    <path class="window__ghost window__ghost--far" pointer-events="none"/>
+    <path class="window__ghost window__ghost--near" pointer-events="none"/>
+    <path class="window__side" pointer-events="none"/>
+    <path class="window__face" pointer-events="none"/>
+    <path class="window__top" pointer-events="none"/>
+    <path class="window__gloss" fill="url(#glass-gloss-top)" pointer-events="none"/>
+    <path class="window__rim" pointer-events="none"/>
+    <path class="window__spec" pointer-events="none"/>
+    <path class="window__chevrons" pointer-events="none"/>`,
+  draw({ x0, x1, firstX0 = null, showMotion = false }, el) {
+    const width = x1 - x0;
+    const [ghostFarEl, ghostNearEl, sideEl, faceEl, topEl, glossEl, rimEl, specEl, chevEl] =
+      el.children;
+    if (!(width > 1)) {
+      for (const child of el.children) child.setAttribute('d', '');
+      return;
+    }
+
+    const hoodY = TRAY_PAD_Y - 5;
+    const hoodD = CUBE.d + 10;
+    const hoodH = CUBE.h + 18;
+    const hoodZ = 12;
+    const p = frontPrism({ x: x0, y: hoodY, z: hoodZ, w: width, d: hoodD, h: hoodH, r: 12 });
+    const glossD = frontPlate(x0 + 4, hoodY + 4, hoodZ + hoodH, width - 8, hoodD - 8, 8);
+
+    sideEl.setAttribute('d', p.leftD);
+    faceEl.setAttribute('d', p.frontD);
+    topEl.setAttribute('d', p.topD);
+    glossEl.setAttribute('d', glossD);
+    rimEl.setAttribute('d', `${p.rimD}${p.baseD}`);
+    specEl.setAttribute('d', p.crownD);
+
+    // Top >> chevrons + front — >> chevrons
+    const midX = x0 + width / 2;
+    const topY = hoodY + hoodD * 0.5;
+    const topZ = hoodZ + hoodH;
+    const chevTop = (cx) => {
+      const a = projectFront(cx - 5, topY - 4, topZ);
+      const tip = projectFront(cx + 2, topY, topZ);
+      const b = projectFront(cx - 5, topY + 4, topZ);
+      return `M${round2(a[0])} ${round2(a[1])}L${round2(tip[0])} ${round2(tip[1])}L${round2(b[0])} ${round2(b[1])}`;
+    };
+    const fY = hoodY + hoodD;
+    const fZ = hoodZ + 11;
+    const chevFront = (cx) => {
+      const a = projectFront(cx - 4, fY, fZ + 4);
+      const tip = projectFront(cx + 2, fY, fZ);
+      const b = projectFront(cx - 4, fY, fZ - 4);
+      return `M${round2(a[0])} ${round2(a[1])}L${round2(tip[0])} ${round2(tip[1])}L${round2(b[0])} ${round2(b[1])}`;
+    };
+    const lineStart = projectFront(midX - 24, fY, fZ);
+    const lineEnd = projectFront(midX - 8, fY, fZ);
+    const frontDash = `M${round2(lineStart[0])} ${round2(lineStart[1])}L${round2(lineEnd[0])} ${round2(lineEnd[1])}`;
+    chevEl.setAttribute(
+      'd',
+      `${chevTop(midX - 6)}${chevTop(midX + 6)}${frontDash}${chevFront(midX + 2)}${chevFront(midX + 12)}`
+    );
+
+    const slideDist = showMotion && firstX0 !== null ? x0 - firstX0 : 0;
+    if (slideDist > 3) {
+      const gxNear = Math.max(firstX0, x0 - CELL_STEP * 0.55);
+      const pNear = frontPrism({ x: gxNear, y: hoodY, z: hoodZ, w: width, d: hoodD, h: hoodH, r: 12 });
+      ghostNearEl.setAttribute('d', `${pNear.topD}${pNear.leftD}`);
+      ghostNearEl.style.opacity = round2(Math.min(1, slideDist / CELL_STEP) * 0.22);
+
+      if (slideDist > CELL_STEP * 0.65) {
+        const gxFar = Math.max(firstX0, x0 - CELL_STEP * 1.1);
+        const pFar = frontPrism({ x: gxFar, y: hoodY, z: hoodZ, w: width, d: hoodD, h: hoodH, r: 12 });
+        ghostFarEl.setAttribute('d', `${pFar.topD}${pFar.leftD}`);
+        ghostFarEl.style.opacity = round2(Math.min(1, (slideDist - CELL_STEP * 0.65) / CELL_STEP) * 0.12);
+      } else {
+        ghostFarEl.setAttribute('d', '');
+      }
+    } else {
+      ghostNearEl.setAttribute('d', '');
+      ghostFarEl.setAttribute('d', '');
+    }
+  },
+  span: (start, end) => ({
+    x0: TRAY_PAD_X + start * CELL_STEP - 6,
+    x1: TRAY_PAD_X + end * CELL_STEP + CUBE.w + 6,
+  }),
+};
 
 function createSlidingWindowScene(container, { values, size }) {
   const stage = createStage(container, {
@@ -29,22 +240,24 @@ function createSlidingWindowScene(container, { values, size }) {
   });
   applyLabTheme(container);
 
-  const strip = arrayStrip({ cells: values.length });
-  stage.add('strip', { depth: 0, pivot: strip.pivot, markup: strip.markup });
+  stage.add('strip', {
+    depth: 0,
+    markup: frontTrayMarkup(values.length),
+  });
+
   stage.add('window', {
     className: 'window',
     depth: 80,
-    props: { x0: 0, x1: 0, y0: 0, firstX0: null, showMotion: false },
-    draw: LAB_WINDOW_BAND.draw,
-    markup: LAB_WINDOW_BAND.markup,
+    props: { x0: 0, x1: 0, firstX0: null, showMotion: false },
+    draw: FRONT_WINDOW_BAND.draw,
+    markup: FRONT_WINDOW_BAND.markup,
   });
 
   values.forEach((val, idx) => {
     stage.add(`b${idx}`, {
       className: 'block',
       depth: 20 + idx,
-      pivot: BLOCK_PIVOT,
-      markup: valueBlockMarkup(val),
+      markup: frontCubeMarkup(val),
     });
   });
 
@@ -58,31 +271,36 @@ function createSlidingWindowScene(container, { values, size }) {
   stage.add('best', {
     className: 'tag',
     depth: 900,
-    markup: tagMarkup({ lines: [''], dx: -34, dy: 16, w: 68 }),
+    markup: tagMarkup({ lines: [''], dx: -34, dy: 18, w: 68 }),
     setText: setTagText,
   });
 
   const isVisible = (id) => stage.get(id).props.o > 0.001;
   const inFrame = (frame, idx) => idx >= frame.start && idx < frame.start + size;
   const frameMid = (frame) => frame.start + Math.floor(size / 2);
+  const blockCoords = (idx, lift = 0) =>
+    toStageCoords(TRAY_PAD_X + idx * CELL_STEP, TRAY_PAD_Y, 14 + lift);
+  const topTagCoords = (idx, lift = 0) =>
+    toStageCoords(TRAY_PAD_X + idx * CELL_STEP + CUBE.w / 2, TRAY_PAD_Y + CUBE.d / 2, 14 + CUBE.h + lift);
+  const bottomTagCoords = (idx) =>
+    toStageCoords(TRAY_PAD_X + idx * CELL_STEP + CUBE.w / 2, TRAY_PAD_Y + CUBE.d + TRAY_PAD_Y, 0);
 
   function buildTargets({ frames = [], best = null, recap = false }, isIntro) {
-    const baseDelay = isIntro ? 640 : 0;
-    const blocksDone = isIntro ? baseDelay + (values.length - 1) * 70 + DROP_PRESET.dur : 0;
+    const baseDelay = isIntro ? 560 : 0;
+    const blocksDone = isIntro ? baseDelay + (values.length - 1) * 65 + DROP_PRESET.dur : 0;
     const targets = {
       strip: {
         x: 0,
         y: 0,
-        z: -30,
-        g: -30,
-        enter: { z: 150 },
+        z: 0,
+        enter: { z: 120 },
         ease: 'drop',
-        dur: 600,
+        dur: 560,
         land: 0.04,
       },
     };
 
-    const frameAt = (i) => blocksDone + (isIntro ? 260 : 0) + i * FRAME_STEP_MS;
+    const frameAt = (i) => blocksDone + (isIntro ? 220 : 0) + i * FRAME_STEP_MS;
 
     values.forEach((_, idx) => {
       const id = `b${idx}`;
@@ -91,25 +309,24 @@ function createSlidingWindowScene(container, { values, size }) {
 
       if (!isVisible(id)) {
         seq.push({
-          ...cellPos(idx),
+          ...blockCoords(idx, 0),
           depth: 20 + idx,
-          enter: { z: 140 },
+          enter: { z: 120 },
           ...DROP_PRESET,
-          delay: baseDelay + idx * 70,
+          delay: baseDelay + idx * 65,
         });
-        cursor = baseDelay + idx * 70 + DROP_PRESET.dur;
+        cursor = baseDelay + idx * 65 + DROP_PRESET.dur;
       }
 
       if (!frames.length) {
-        seq.push({ ...cellPos(idx), depth: 20 + idx, dur: 380 });
+        seq.push({ ...blockCoords(idx, 0), depth: 20 + idx, dur: 380 });
       }
 
       frames.forEach((f, fIdx) => {
         const active = inFrame(f, idx);
-        const start = frameAt(fIdx) + (active ? 140 : 0);
+        const start = frameAt(fIdx) + (active ? 120 : 0);
         seq.push({
-          ...cellPos(idx),
-          z: active ? 12 : 0,
+          ...blockCoords(idx, active ? 10 : 0),
           depth: 20 + idx,
           cls: active ? 'is-lifted is-active' : '',
           ease: active ? 'back' : 'inOut',
@@ -125,17 +342,16 @@ function createSlidingWindowScene(container, { values, size }) {
     if (frames.length) {
       const winEntering = !isVisible('window');
       let winCursor = 0;
-      const firstX0 = LAB_WINDOW_BAND.span(0, size - 1).x0;
+      const firstX0 = FRONT_WINDOW_BAND.span(0, size - 1).x0;
       targets.window = frames.map((f, fIdx) => {
-        const span = LAB_WINDOW_BAND.span(f.start, f.start + size - 1);
+        const span = FRONT_WINDOW_BAND.span(f.start, f.start + size - 1);
         const kf = {
           ...span,
-          y0: 0,
           firstX0,
           showMotion: f.start > 0,
           ...SLIDE_ANIM,
           delay: Math.max(0, frameAt(fIdx) - winCursor),
-          ...(fIdx === 0 && winEntering ? { from: { x1: span.x0 + 8 }, ease: 'out' } : {}),
+          ...(fIdx === 0 && winEntering ? { from: { x1: span.x0 + 10 }, ease: 'out' } : {}),
         };
         winCursor = Math.max(winCursor, frameAt(fIdx)) + SLIDE_ANIM.dur;
         return kf;
@@ -152,13 +368,13 @@ function createSlidingWindowScene(container, { values, size }) {
           fIdx === 0 && !sayWasVisible
             ? frameAt(0) + 380 + POP_PRESET.dur
             : Math.max(sayCursor, frameAt(fIdx)) + SLIDE_ANIM.dur;
-        return { ...cellTopCenter(cellPos(frameMid(f)), 12), text: f.say, ...anim };
+        return { ...topTagCoords(frameMid(f), 14), text: f.say, ...anim };
       });
     }
 
     if (best) {
       const readyAt = frames.length ? frameAt(frames.length - 1) + SLIDE_ANIM.dur : 0;
-      const bestProps = { ...stripFrontCenter(best.start + Math.floor(size / 2)), text: `best ${best.sum}` };
+      const bestProps = { ...bottomTagCoords(best.start + Math.floor(size / 2)), text: `best ${best.sum}` };
       targets.best = isVisible('best')
         ? { ...bestProps, ...SLIDE_ANIM, delay: readyAt }
         : { ...bestProps, ...POP_PRESET, delay: readyAt + 200 };
@@ -178,7 +394,8 @@ function createSlidingWindowScene(container, { values, size }) {
   }
 
   return {
-    show: (state, { animate = true, intro = false } = {}) => stage.set(buildTargets(state, intro), { animate }),
+    show: (state, { animate = true, intro = false } = {}) =>
+      stage.set(buildTargets(state, intro), { animate }),
     destroy: stage.destroy,
   };
 }
