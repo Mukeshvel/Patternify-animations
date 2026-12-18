@@ -14,15 +14,7 @@ function searchShortcutHint() {
   return /mac|iphone|ipad|ipod/i.test(platform) ? '⌘K' : 'Ctrl K';
 }
 
-const BRAND_MARK = `
-  <svg viewBox="0 0 32 32" aria-hidden="true">
-    <rect width="32" height="32" rx="8" style="fill:var(--brand-tile)"/>
-    <g fill="none" stroke-width="1.700" stroke-linejoin="round" stroke-linecap="round">
-      <path d="M16 6.500 25 11l-9 4.500L7 11z" style="fill:var(--coral);stroke:var(--coral)"/>
-      <path d="m7 16 9 4.500 9-4.500" style="stroke:var(--brand-line)"/>
-      <path d="m7 21 9 4.500 9-4.500" style="stroke:var(--brand-line)"/>
-    </g>
-  </svg>`;
+const BRAND_MARK = `<img src="/logo.png" alt="" />`;
 
 export function renderHeader() {
   const isDark = document.documentElement.dataset.theme === 'dark';
