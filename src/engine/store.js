@@ -156,6 +156,17 @@ export const CURRICULUM = {
       title: 'Hard Problems',
       lessons: [item('P vs NP', 'p-vs-np')],
     },
+    {
+      title: 'Visual Lab',
+      lessons: [
+        item('Sliding Window (Lab)', 'lab-sliding-window'),
+        item('Two Pointers (Lab)', 'lab-two-pointers'),
+        item('Reversing a List (Lab)', 'lab-reversing-a-list'),
+        item('Stacks (Lab)', 'lab-stacks'),
+        item('Binary Search Trees (Lab)', 'lab-binary-search-trees'),
+        item('Breadth-First Search (Lab)', 'lab-breadth-first-search'),
+      ],
+    },
   ],
 };
 

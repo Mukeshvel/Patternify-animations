@@ -296,6 +296,14 @@ export const LESSON_THEME_MAP = {
 
   // 14 Hard Problems
   'p-vs-np': 'violet',
+
+  // 15 Visual Lab
+  'lab-sliding-window': 'violet',
+  'lab-two-pointers': 'blue',
+  'lab-reversing-a-list': 'violet',
+  'lab-stacks': 'blue',
+  'lab-binary-search-trees': 'teal',
+  'lab-breadth-first-search': 'cyan',
 };
 
 export function getLessonTheme(lessonId) {

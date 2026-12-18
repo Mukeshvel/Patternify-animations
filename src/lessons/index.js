@@ -84,6 +84,12 @@ import { bitsAndMasksLesson } from './13-bit-manipulation/bits-and-masks.js';
 import { bitTricksLesson } from './13-bit-manipulation/bit-tricks.js';
 import { bitsetsLesson } from './13-bit-manipulation/bitsets.js';
 import { pVsNpLesson } from './14-hard-problems/p-vs-np.js';
+import { labSlidingWindowLesson } from './15-lab/sliding-window.js';
+import { labTwoPointersLesson } from './15-lab/two-pointers.js';
+import { labReversingAListLesson } from './15-lab/reversing-a-list.js';
+import { labStacksLesson } from './15-lab/stacks.js';
+import { labBinarySearchTreesLesson } from './15-lab/binary-search-trees.js';
+import { labBreadthFirstSearchLesson } from './15-lab/breadth-first-search.js';
 
 export const LESSONS = {
   [bigOLesson.id]: bigOLesson,
@@ -172,4 +178,10 @@ export const LESSONS = {
   [bitTricksLesson.id]: bitTricksLesson,
   [bitsetsLesson.id]: bitsetsLesson,
   [pVsNpLesson.id]: pVsNpLesson,
+  [labSlidingWindowLesson.id]: labSlidingWindowLesson,
+  [labTwoPointersLesson.id]: labTwoPointersLesson,
+  [labReversingAListLesson.id]: labReversingAListLesson,
+  [labStacksLesson.id]: labStacksLesson,
+  [labBinarySearchTreesLesson.id]: labBinarySearchTreesLesson,
+  [labBreadthFirstSearchLesson.id]: labBreadthFirstSearchLesson,
 };
