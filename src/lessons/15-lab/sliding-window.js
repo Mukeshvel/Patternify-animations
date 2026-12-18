@@ -76,16 +76,16 @@ function frontPrism({ x = 0, y = 0, z = 0, w, d, h, r = 9 }) {
   const lift = (pts, zz) => pts.map(([px, py]) => projectFront(px, py, zz));
 
   const topPts = lift([...cTL, ...cTR, ...cBR, ...cBL], topZ);
-  // Visible left side: from TL-mid to BL-mid
-  const leftSide2d = [cTL[0], ...cBL];
-  const leftFace = [...lift(leftSide2d, topZ), ...lift(leftSide2d, z).reverse()];
-  // Visible front face: from BL-mid to BR-mid
-  const front2d = [cBL[cBL.length - 1], ...cBR.slice().reverse()];
-  const frontPts2d = [...cBL.slice(2), ...cBR.slice(0, 3)];
-  const frontFace = [...lift(frontPts2d, topZ), ...lift(frontPts2d, z).reverse()];
+  // Visible left side: smoothly from (x, y+rad) down to (x+rad, y+d)
+  const leftProfile = [cTL[0], ...cBL.slice().reverse()];
+  const leftFace = [...lift(leftProfile, topZ), ...lift(leftProfile, z).reverse()];
+
+  // Visible front face: smoothly from (x+rad, y+d) across to (x+w, y+d-rad)
+  const frontProfile = [cBL[0], ...cBR.slice().reverse()];
+  const frontFace = [...lift(frontProfile, topZ), ...lift(frontProfile, z).reverse()];
 
   const rimPts = lift([...cTL, ...cTR, ...cBR, ...cBL], topZ);
-  const crownPts = lift([...cBL.slice(2), ...cBR.slice(0, 3)], topZ);
+  const crownPts = lift(frontProfile, topZ);
 
   const centerFront = projectFront(x + w / 2, y + d, z + h / 2 + 2);
 
@@ -95,13 +95,9 @@ function frontPrism({ x = 0, y = 0, z = 0, w, d, h, r = 9 }) {
     frontD: pointsToPath(frontFace),
     rimD: pointsToPath(rimPts),
     crownD: pointsToPath(crownPts, false),
-    baseD: pointsToPath(lift([...leftSide2d, ...frontPts2d], z), false),
-    edgeL: pointsToPath([projectFront(x, y + rad, topZ), projectFront(x, y + rad, z)], false),
-    edgeM: pointsToPath([projectFront(x + rad, y + d, topZ), projectFront(x + rad, y + d, z)], false),
-    edgeR: pointsToPath([projectFront(x + w, y + d - rad, topZ), projectFront(x + w, y + d - rad, z)], false),
+    baseD: pointsToPath(lift([...leftProfile, ...frontProfile], z), false),
     centerFront,
     frontTextTransform: `matrix(${round2(UX)} ${round2(UY)} 0 1 ${round2(centerFront[0])} ${round2(centerFront[1])})`,
-    unusedFront2d: front2d,
   };
 }
 
@@ -155,7 +151,10 @@ const FRONT_WINDOW_BAND = {
     <path class="window__rim" pointer-events="none"/>
     <path class="window__spec" pointer-events="none"/>
     <path class="window__chevrons" pointer-events="none"/>`,
-  draw({ x0, x1, firstX0 = null, showMotion = false }, el) {
+  draw({ x0, x1, firstX0 = null, showMotion = false }, el, { iso }) {
+    const [ox, oy] = iso.project(0, 0, 0);
+    el.setAttribute('transform', `translate(${round2(ox)} ${round2(oy)})`);
+
     const width = x1 - x0;
     const [ghostFarEl, ghostNearEl, sideEl, faceEl, topEl, glossEl, rimEl, specEl, chevEl] =
       el.children;
@@ -167,7 +166,7 @@ const FRONT_WINDOW_BAND = {
     const hoodY = TRAY_PAD_Y - 5;
     const hoodD = CUBE.d + 10;
     const hoodH = CUBE.h + 18;
-    const hoodZ = 12;
+    const hoodZ = 14;
     const p = frontPrism({ x: x0, y: hoodY, z: hoodZ, w: width, d: hoodD, h: hoodH, r: 12 });
     const glossD = frontPlate(x0 + 4, hoodY + 4, hoodZ + hoodH, width - 8, hoodD - 8, 8);
 
