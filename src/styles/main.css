@@ -5783,6 +5783,30 @@ html.is-locked {
   fill: #1e1b4b;
 }
 
+.scene--lab .block.tone-sky .lab-cube__top {
+  fill: url(#lab-sky-top);
+}
+.scene--lab .block.tone-sky .lab-cube__front {
+  fill: url(#lab-sky-left);
+}
+.scene--lab .block.tone-sky .lab-cube__left {
+  fill: url(#lab-sky-right);
+}
+
+.scene--lab .block.tone-pink .lab-cube__top {
+  fill: url(#lab-pink-top);
+}
+.scene--lab .block.tone-pink .lab-cube__front {
+  fill: url(#lab-pink-left);
+}
+.scene--lab .block.tone-pink .lab-cube__left {
+  fill: url(#lab-pink-right);
+}
+
+.scene--lab .block.is-out {
+  opacity: 0.42;
+}
+
 /* Frosted purple glass window hood */
 .scene--lab .window__side {
   fill: rgba(139, 92, 246, 0.22);
@@ -5891,6 +5915,30 @@ html.is-locked {
 
 .scene--lab .block.is-active .t-value {
   fill: #1e1b4b;
+}
+
+.scene--lab .block.tone-sky .lab-cube__top {
+  fill: url(#lab-sky-top);
+}
+.scene--lab .block.tone-sky .lab-cube__front {
+  fill: url(#lab-sky-left);
+}
+.scene--lab .block.tone-sky .lab-cube__left {
+  fill: url(#lab-sky-right);
+}
+
+.scene--lab .block.tone-pink .lab-cube__top {
+  fill: url(#lab-pink-top);
+}
+.scene--lab .block.tone-pink .lab-cube__front {
+  fill: url(#lab-pink-left);
+}
+.scene--lab .block.tone-pink .lab-cube__left {
+  fill: url(#lab-pink-right);
+}
+
+.scene--lab .block.is-out {
+  opacity: 0.42;
 }
 
 

@@ -1,91 +1,101 @@
-import { SCENE_LAB_DEFS, applyLabTheme } from './_lab_scene.js';
 import { createStage } from '../../engine/stage.js';
-import {
-  BLOCK_PIVOT,
-  BLOCK_SIZE,
-  DROP_PRESET,
-  POP_PRESET,
-  arrayStrip,
-  cellPos,
-  setStripIndexClasses,
-  setTagText,
-  stripFrontCenter,
-  tagMarkup,
-  valueBlockMarkup,
-} from '../../engine/shapes.js';
+import { DROP_PRESET, POP_PRESET, setTagText, tagMarkup } from '../../engine/shapes.js';
 import { createCodeCard, createFactsCard, createStepCard } from '../../ui/cards.js';
+import {
+  FRONT_CELL_STEP,
+  FRONT_CUBE,
+  FRONT_TRAY_PAD_X,
+  FRONT_TRAY_PAD_Y,
+  LAB_FRONT_DEFS,
+  applyLabTheme,
+  frontCubeMarkup,
+  frontTrayMarkup,
+  toStageCoords,
+} from './_lab_scene.js';
 
-const STAGE_VIEW = [0, 0, 640, 430];
-const STAGE_ORIGIN = [140, 86];
+const STAGE_VIEW = [0, 0, 680, 420];
+const STAGE_ORIGIN = [105, 232];
+
+function pointerTagMarkup(label, fillUrl, strokeColor) {
+  return `
+    <g class="lab-ptr">
+      <line x1="0" y1="-28" x2="0" y2="-4" stroke="${strokeColor}" stroke-width="2.6" stroke-linecap="round"/>
+      <path d="M-5,-9 L0,-2 L5,-9" fill="none" stroke="${strokeColor}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+      <rect class="tag__box" x="-16" y="-56" width="32" height="28" rx="8" fill="${fillUrl}" stroke="rgba(255,255,255,0.85)" stroke-width="1.3"/>
+      <text class="tag__text" x="0" y="-42" text-anchor="middle" dominant-baseline="central" fill="#ffffff" font-weight="700" font-size="13">${label}</text>
+    </g>`;
+}
 
 function createTwoPointersScene(container, { values, target }) {
   const stage = createStage(container, {
     view: STAGE_VIEW,
     origin: STAGE_ORIGIN,
     floor: -30,
-    defs: SCENE_LAB_DEFS,
+    defs: LAB_FRONT_DEFS,
     label: `Isometric diagram of the two-pointer technique: a sorted row of ${values.length} values with a marker at each end`,
   });
   applyLabTheme(container);
 
-  const strip = arrayStrip({ cells: values.length });
   stage.add('strip', {
     depth: 0,
-    pivot: strip.pivot,
-    markup: strip.markup,
-    update: ({ out }, el) => setStripIndexClasses(el, (i) => (out.includes(i) ? 'is-dim' : '')),
+    markup: frontTrayMarkup(values.length),
   });
 
   values.forEach((val, idx) => {
     stage.add(`b${idx}`, {
       className: 'block',
       depth: 20 + idx,
-      pivot: BLOCK_PIVOT,
-      markup: valueBlockMarkup(val),
+      markup: frontCubeMarkup(val),
     });
   });
 
   stage.add('target', {
     className: 'tag',
     depth: 900,
-    markup: tagMarkup({ lines: [`target ${target}`], dx: -96, dy: -62, w: 80, lead: false }),
+    markup: tagMarkup({ lines: [`target ${target}`], dx: -40, dy: -46, w: 80, lead: false }),
   });
 
   stage.add('left', {
     className: 'tag tag--sky',
-    depth: 900,
-    markup: tagMarkup({ lines: ['L'], dx: -16, dy: 16, w: 32 }),
+    depth: 910,
+    markup: pointerTagMarkup('L', 'url(#lab-badge-sky)', '#0284c7'),
   });
 
   stage.add('right', {
     className: 'tag tag--pink',
-    depth: 900,
-    markup: tagMarkup({ lines: ['R'], dx: -16, dy: 16, w: 32 }),
+    depth: 910,
+    markup: pointerTagMarkup('R', 'url(#lab-badge-pink)', '#db2777'),
   });
 
   stage.add('say', {
     className: 'tag',
-    depth: 910,
+    depth: 920,
     markup: tagMarkup({ lines: [''], dx: -78, dy: -14, w: 156, lead: false }),
     setText: setTagText,
   });
 
   const isVisible = (id) => stage.get(id).props.o > 0.001;
+  const blockCoords = (idx, lift = 0) =>
+    toStageCoords(FRONT_TRAY_PAD_X + idx * FRONT_CELL_STEP, FRONT_TRAY_PAD_Y, 14 + lift);
+  const pointerCoords = (idx, lift = 10) =>
+    toStageCoords(
+      FRONT_TRAY_PAD_X + idx * FRONT_CELL_STEP + FRONT_CUBE.w / 2,
+      FRONT_TRAY_PAD_Y + FRONT_CUBE.d / 2,
+      14 + FRONT_CUBE.h + lift + 4
+    );
 
   function buildTargets({ left = null, right = null, out = [], say = '', found = false, recap = false }, isIntro) {
-    const baseDelay = isIntro ? 640 : 0;
-    const blocksDone = isIntro ? baseDelay + (values.length - 1) * 70 + DROP_PRESET.dur : 0;
+    const baseDelay = isIntro ? 560 : 0;
+    const blocksDone = isIntro ? baseDelay + (values.length - 1) * 65 + DROP_PRESET.dur : 0;
     const targets = {
       strip: {
         x: 0,
         y: 0,
-        z: -30,
-        g: -30,
-        enter: { z: 150 },
+        z: 0,
+        enter: { z: 120 },
         ease: 'drop',
-        dur: 600,
+        dur: 560,
         land: 0.04,
-        data: { out },
       },
     };
 
@@ -94,8 +104,7 @@ function createTwoPointersScene(container, { values, target }) {
       const isActive = idx === left || idx === right;
       const toneCls = idx === left ? 'tone-sky' : idx === right ? 'tone-pink' : '';
       const dest = {
-        ...cellPos(idx),
-        z: isActive ? 12 : 0,
+        ...blockCoords(idx, isActive ? 10 : 0),
         depth: 20 + idx,
         cls: isActive
           ? `is-lifted ${toneCls} ${found ? 'is-found' : 'is-active'}`.trim()
@@ -108,12 +117,12 @@ function createTwoPointersScene(container, { values, target }) {
         targets[id] = { ...dest, ease: isActive ? 'back' : 'inOut', dur: 420, delay: isActive ? 160 : 0 };
       } else {
         const dropIn = {
-          ...dest,
-          z: 0,
+          ...blockCoords(idx, 0),
+          depth: 20 + idx,
           cls: out.includes(idx) ? 'is-out' : '',
-          enter: { z: 140 },
+          enter: { z: 120 },
           ...DROP_PRESET,
-          delay: baseDelay + idx * 70,
+          delay: baseDelay + idx * 65,
         };
         targets[id] = isActive
           ? [
@@ -122,35 +131,36 @@ function createTwoPointersScene(container, { values, target }) {
                 ...dest,
                 ease: 'back',
                 dur: 420,
-                delay: blocksDone - (baseDelay + idx * 70 + DROP_PRESET.dur) + 200,
+                delay: blocksDone - (baseDelay + idx * 65 + DROP_PRESET.dur) + 200,
               },
             ]
           : dropIn;
       }
     });
 
-    targets.target = { x: 0, y: 0, z: 0, ...POP_PRESET, delay: blocksDone };
+    targets.target = {
+      ...toStageCoords(FRONT_TRAY_PAD_X + 28, FRONT_TRAY_PAD_Y, 14 + FRONT_CUBE.h + 46),
+      ...POP_PRESET,
+      delay: blocksDone,
+    };
 
     if (left !== null) {
       targets.left = {
-        ...stripFrontCenter(left),
+        ...pointerCoords(left),
         ...(isVisible('left') ? { ease: 'inOut', dur: 520 } : { ...POP_PRESET, delay: blocksDone + 60 }),
       };
     }
 
     if (right !== null) {
       targets.right = {
-        ...stripFrontCenter(right),
+        ...pointerCoords(right),
         ...(isVisible('right') ? { ease: 'inOut', dur: 520 } : { ...POP_PRESET, delay: blocksDone + 160 }),
       };
     }
 
     if (say && left !== null && right !== null) {
-      const midPos = {
-        x: (cellPos(left).x + cellPos(right).x) / 2 + BLOCK_SIZE.w / 2,
-        y: cellPos(0).y + BLOCK_SIZE.d / 2,
-        z: BLOCK_SIZE.h + 12 + 66,
-      };
+      const midX = FRONT_TRAY_PAD_X + ((left + right) / 2) * FRONT_CELL_STEP + FRONT_CUBE.w / 2;
+      const midPos = toStageCoords(midX, FRONT_TRAY_PAD_Y + FRONT_CUBE.d / 2, 14 + FRONT_CUBE.h + 88);
       const wasVisible = isVisible('say');
       targets.say = {
         ...midPos,

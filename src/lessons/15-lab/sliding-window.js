@@ -1,199 +1,26 @@
-import { defaultIso, pointsToPath, round2 } from '../../engine/iso.js';
+import { round2 } from '../../engine/iso.js';
 import { createStage } from '../../engine/stage.js';
 import { DROP_PRESET, POP_PRESET, setTagText, tagMarkup } from '../../engine/shapes.js';
 import { createCodeCard, createFactsCard, createStepCard } from '../../ui/cards.js';
-import { SCENE_LAB_DEFS, applyLabTheme } from './_lab_scene.js';
+import {
+  FRONT_CELL_STEP,
+  FRONT_CUBE,
+  FRONT_TRAY_PAD_X,
+  FRONT_TRAY_PAD_Y,
+  LAB_FRONT_DEFS,
+  applyLabTheme,
+  frontCubeMarkup,
+  frontPlate,
+  frontPrism,
+  frontTrayMarkup,
+  projectFront,
+  toStageCoords,
+} from './_lab_scene.js';
 
 const STAGE_VIEW = [0, 0, 680, 420];
 const STAGE_ORIGIN = [105, 232];
-const FRAME_STEP_MS = 1500;
+const FRAME_STEP_MS = 1600;
 const SLIDE_ANIM = { ease: 'inOut', dur: 520 };
-
-// Front-left -> back-right projection matching the reference board:
-// +x goes right & slightly up; +y goes down & slightly right (so left side & front face are visible).
-const UX = 0.96;
-const UY = -0.17;
-const VX = 0.36;
-const VY = 0.31;
-
-function projectFront(x, y, z = 0) {
-  return [x * UX + y * VX, x * UY + y * VY - z];
-}
-
-// Converts a front-iso (x, y, z) offset into stage-space (sx, sy, sz) so createStage
-// animates (drop, back, hop, scale) natively while landing at the exact front-iso screen position.
-function toStageCoords(x, y, z = 0) {
-  const [px, py] = projectFront(x, y, z);
-  return {
-    x: px / defaultIso.cx,
-    y: 0,
-    z: (px / defaultIso.cx) * defaultIso.sy - py,
-  };
-}
-
-function roundedRectPts(x, y, w, d, r) {
-  const rad = Math.max(0, Math.min(r, w / 2 - 0.5, d / 2 - 0.5));
-  const arc = (cx, cy, a0, a1, steps = 5) => {
-    const pts = [];
-    for (let i = 0; i <= steps; i++) {
-      const a = ((a0 + ((a1 - a0) * i) / steps) * Math.PI) / 180;
-      pts.push([cx + rad * Math.cos(a), cy + rad * Math.sin(a)]);
-    }
-    return pts;
-  };
-  return [
-    ...arc(x + rad, y + rad, 180, 270),
-    ...arc(x + w - rad, y + rad, 270, 360),
-    ...arc(x + w - rad, y + d - rad, 0, 90),
-    ...arc(x + rad, y + d - rad, 90, 180),
-  ];
-}
-
-function frontPlate(x, y, z, w, d, r = 0) {
-  const pts = roundedRectPts(x, y, w, d, r).map(([px, py]) => projectFront(px, py, z));
-  return pointsToPath(pts);
-}
-
-// Pillowy rounded cube with left side, front face, top face, and soft inner rim
-function frontPrism({ x = 0, y = 0, z = 0, w, d, h, r = 9 }) {
-  const topZ = z + h;
-  const rad = Math.max(0, Math.min(r, w / 2 - 0.5, d / 2 - 0.5));
-  const arc = (cx, cy, a0, a1, steps = 4) => {
-    const pts = [];
-    for (let i = 0; i <= steps; i++) {
-      const a = ((a0 + ((a1 - a0) * i) / steps) * Math.PI) / 180;
-      pts.push([cx + rad * Math.cos(a), cy + rad * Math.sin(a)]);
-    }
-    return pts;
-  };
-
-  // Corners in (x, y)
-  const cTL = arc(x + rad, y + rad, 180, 270);
-  const cTR = arc(x + w - rad, y + rad, 270, 360);
-  const cBR = arc(x + w - rad, y + d - rad, 0, 90);
-  const cBL = arc(x + rad, y + d - rad, 90, 180);
-
-  const lift = (pts, zz) => pts.map(([px, py]) => projectFront(px, py, zz));
-
-  const topPts = lift([...cTL, ...cTR, ...cBR, ...cBL], topZ);
-  // Visible left side: smoothly from (x, y+rad) down to (x+rad, y+d)
-  const leftProfile = [cTL[0], ...cBL.slice().reverse()];
-  const leftFace = [...lift(leftProfile, topZ), ...lift(leftProfile, z).reverse()];
-
-  // Visible front face: smoothly from (x+rad, y+d) across to (x+w, y+d-rad)
-  const frontProfile = [cBL[0], ...cBR.slice().reverse()];
-  const frontFace = [...lift(frontProfile, topZ), ...lift(frontProfile, z).reverse()];
-
-  const rimPts = lift([...cTL, ...cTR, ...cBR, ...cBL], topZ);
-  const crownPts = lift(frontProfile, topZ);
-
-  const centerFront = projectFront(x + w / 2, y + d, z + h / 2 + 2);
-
-  return {
-    topD: pointsToPath(topPts),
-    leftD: pointsToPath(leftFace),
-    frontD: pointsToPath(frontFace),
-    rimD: pointsToPath(rimPts),
-    crownD: pointsToPath(crownPts, false),
-    baseD: pointsToPath(lift([...leftProfile, ...frontProfile], z), false),
-    centerFront,
-    frontTextTransform: `matrix(${round2(UX)} ${round2(UY)} 0 1 ${round2(centerFront[0])} ${round2(centerFront[1])})`,
-  };
-}
-
-const CELL_STEP = 68;
-const CUBE = { w: 56, d: 52, h: 48, r: 10 };
-const TRAY_PAD_X = 24;
-const TRAY_PAD_Y = 22;
-
-const LAB_SW_DEFS = `
-  ${SCENE_LAB_DEFS}
-  <filter id="lab-cube-ao" x="-25%" y="-25%" width="150%" height="160%">
-    <feGaussianBlur stdDeviation="3.4"/>
-  </filter>
-  <filter id="lab-hood-glow" x="-18%" y="-18%" width="136%" height="136%">
-    <feDropShadow dx="0" dy="4" stdDeviation="5" flood-color="#8b5cf6" flood-opacity="0.38"/>
-  </filter>
-  <linearGradient id="lab-ceramic-top" x1="0%" y1="0%" x2="100%" y2="100%">
-    <stop offset="0%" stop-color="#ffffff"/>
-    <stop offset="100%" stop-color="#edf1fc"/>
-  </linearGradient>
-  <linearGradient id="lab-ceramic-front" x1="0%" y1="0%" x2="100%" y2="100%">
-    <stop offset="0%" stop-color="#ffffff"/>
-    <stop offset="55%" stop-color="#f3f5fc"/>
-    <stop offset="100%" stop-color="#dfe5f5"/>
-  </linearGradient>
-  <linearGradient id="lab-ceramic-left" x1="0%" y1="0%" x2="100%" y2="100%">
-    <stop offset="0%" stop-color="#eef2fc"/>
-    <stop offset="100%" stop-color="#cfd8ee"/>
-  </linearGradient>
-  <linearGradient id="lab-active-top" x1="0%" y1="0%" x2="100%" y2="100%">
-    <stop offset="0%" stop-color="#faf5ff"/>
-    <stop offset="100%" stop-color="#e9d5ff"/>
-  </linearGradient>
-  <linearGradient id="lab-active-front" x1="0%" y1="0%" x2="100%" y2="100%">
-    <stop offset="0%" stop-color="#f5f3ff"/>
-    <stop offset="48%" stop-color="#d8b4fe"/>
-    <stop offset="100%" stop-color="#a855f7"/>
-  </linearGradient>
-  <linearGradient id="lab-active-left" x1="0%" y1="0%" x2="100%" y2="100%">
-    <stop offset="0%" stop-color="#e9d5ff"/>
-    <stop offset="100%" stop-color="#9333ea"/>
-  </linearGradient>
-  <linearGradient id="lab-hood-top" x1="0%" y1="0%" x2="100%" y2="100%">
-    <stop offset="0%" stop-color="#a855f7" stop-opacity="0.46"/>
-    <stop offset="55%" stop-color="#c084fc" stop-opacity="0.28"/>
-    <stop offset="100%" stop-color="#e9d5ff" stop-opacity="0.34"/>
-  </linearGradient>
-  <linearGradient id="lab-hood-front" x1="0%" y1="0%" x2="0%" y2="100%">
-    <stop offset="0%" stop-color="#a855f7" stop-opacity="0.32"/>
-    <stop offset="22%" stop-color="#e9d5ff" stop-opacity="0.06"/>
-    <stop offset="78%" stop-color="#e9d5ff" stop-opacity="0.05"/>
-    <stop offset="100%" stop-color="#a855f7" stop-opacity="0.32"/>
-  </linearGradient>
-  <linearGradient id="lab-hood-left" x1="0%" y1="0%" x2="100%" y2="100%">
-    <stop offset="0%" stop-color="#9333ea" stop-opacity="0.34"/>
-    <stop offset="100%" stop-color="#c4b5fd" stop-opacity="0.16"/>
-  </linearGradient>
-  <linearGradient id="lab-tray-lip" x1="0%" y1="0%" x2="100%" y2="0%">
-    <stop offset="0%" stop-color="#a5b4fc"/>
-    <stop offset="50%" stop-color="#c4b5fd"/>
-    <stop offset="100%" stop-color="#8b5cf6"/>
-  </linearGradient>
-`;
-
-function frontCubeMarkup(label) {
-  const p = frontPrism({ ...CUBE });
-  const ao = frontPlate(2, 5, -2, CUBE.w - 2, CUBE.d - 2, CUBE.r);
-  const innerBevel = frontPlate(3, 3, CUBE.h, CUBE.w - 6, CUBE.d - 6, Math.max(2, CUBE.r - 3));
-  return `
-    <path fill="rgba(79, 70, 229, 0.16)" filter="url(#lab-cube-ao)" d="${ao}"/>
-    <path class="lab-cube__left" d="${p.leftD}"/>
-    <path class="lab-cube__front" d="${p.frontD}"/>
-    <path class="lab-cube__top" d="${p.topD}"/>
-    <path class="block__gloss" fill="url(#glass-gloss-top)" pointer-events="none" d="${innerBevel}"/>
-    <path fill="none" stroke="rgba(255,255,255,0.92)" stroke-width="1.3" d="${p.rimD}"/>
-    <path fill="none" stroke="rgba(255,255,255,0.65)" stroke-width="1" d="${p.crownD}"/>
-    <text class="t-face t-value" transform="${p.frontTextTransform}">${label}</text>`;
-}
-
-function frontTrayMarkup(cellCount) {
-  const w = cellCount * CELL_STEP + TRAY_PAD_X * 2 - (CELL_STEP - CUBE.w);
-  const d = CUBE.d + TRAY_PAD_Y * 2;
-  const lip = frontPrism({ z: -14, w, d, h: 14, r: 14 });
-  const top = frontPrism({ z: 0, w, d, h: 14, r: 14 });
-  const track = frontPlate(TRAY_PAD_X - 6, TRAY_PAD_Y - 5, 14, w - TRAY_PAD_X * 2 + 12, CUBE.d + 10, 8);
-  const shadow = frontPlate(4, 7, -15, w, d, 14);
-  return `
-    <path fill="rgba(79, 70, 229, 0.14)" filter="url(#lab-cube-ao)" d="${shadow}"/>
-    <path fill="url(#lab-tray-lip)" d="${lip.leftD}"/>
-    <path fill="url(#lab-tray-lip)" d="${lip.frontD}"/>
-    <path fill="#e2e8f8" d="${top.leftD}"/>
-    <path fill="#f3f5fc" d="${top.frontD}"/>
-    <path fill="#ffffff" d="${top.topD}"/>
-    <path fill="none" stroke="rgba(99, 102, 241, 0.28)" stroke-width="1.4" d="${track}"/>
-    <path fill="none" stroke="rgba(255,255,255,0.95)" stroke-width="1.4" d="${top.rimD}"/>`;
-}
 
 const FRONT_WINDOW_BAND = {
   markup: `
@@ -218,9 +45,9 @@ const FRONT_WINDOW_BAND = {
       return;
     }
 
-    const hoodY = TRAY_PAD_Y - 5;
-    const hoodD = CUBE.d + 10;
-    const hoodH = CUBE.h + 18;
+    const hoodY = FRONT_TRAY_PAD_Y - 5;
+    const hoodD = FRONT_CUBE.d + 10;
+    const hoodH = FRONT_CUBE.h + 18;
     const hoodZ = 14;
     const p = frontPrism({ x: x0, y: hoodY, z: hoodZ, w: width, d: hoodD, h: hoodH, r: 12 });
     const glossD = frontPlate(x0 + 4, hoodY + 4, hoodZ + hoodH, width - 8, hoodD - 8, 8);
@@ -232,7 +59,6 @@ const FRONT_WINDOW_BAND = {
     rimEl.setAttribute('d', `${p.rimD}${p.baseD}`);
     specEl.setAttribute('d', p.crownD);
 
-    // Top >> chevrons + front — >> chevrons
     const midX = x0 + width / 2;
     const topY = hoodY + hoodD * 0.5;
     const topZ = hoodZ + hoodH;
@@ -260,16 +86,16 @@ const FRONT_WINDOW_BAND = {
 
     const slideDist = showMotion && firstX0 !== null ? x0 - firstX0 : 0;
     if (slideDist > 3) {
-      const gxNear = Math.max(firstX0, x0 - CELL_STEP * 0.55);
+      const gxNear = Math.max(firstX0, x0 - FRONT_CELL_STEP * 0.55);
       const pNear = frontPrism({ x: gxNear, y: hoodY, z: hoodZ, w: width, d: hoodD, h: hoodH, r: 12 });
       ghostNearEl.setAttribute('d', `${pNear.topD}${pNear.leftD}`);
-      ghostNearEl.style.opacity = round2(Math.min(1, slideDist / CELL_STEP) * 0.22);
+      ghostNearEl.style.opacity = round2(Math.min(1, slideDist / FRONT_CELL_STEP) * 0.22);
 
-      if (slideDist > CELL_STEP * 0.65) {
-        const gxFar = Math.max(firstX0, x0 - CELL_STEP * 1.1);
+      if (slideDist > FRONT_CELL_STEP * 0.65) {
+        const gxFar = Math.max(firstX0, x0 - FRONT_CELL_STEP * 1.1);
         const pFar = frontPrism({ x: gxFar, y: hoodY, z: hoodZ, w: width, d: hoodD, h: hoodH, r: 12 });
         ghostFarEl.setAttribute('d', `${pFar.topD}${pFar.leftD}`);
-        ghostFarEl.style.opacity = round2(Math.min(1, (slideDist - CELL_STEP * 0.65) / CELL_STEP) * 0.12);
+        ghostFarEl.style.opacity = round2(Math.min(1, (slideDist - FRONT_CELL_STEP * 0.65) / FRONT_CELL_STEP) * 0.12);
       } else {
         ghostFarEl.setAttribute('d', '');
       }
@@ -279,8 +105,8 @@ const FRONT_WINDOW_BAND = {
     }
   },
   span: (start, end) => ({
-    x0: TRAY_PAD_X + start * CELL_STEP - 6,
-    x1: TRAY_PAD_X + end * CELL_STEP + CUBE.w + 6,
+    x0: FRONT_TRAY_PAD_X + start * FRONT_CELL_STEP - 6,
+    x1: FRONT_TRAY_PAD_X + end * FRONT_CELL_STEP + FRONT_CUBE.w + 6,
   }),
 };
 
@@ -289,7 +115,7 @@ function createSlidingWindowScene(container, { values, size }) {
     view: STAGE_VIEW,
     origin: STAGE_ORIGIN,
     floor: -30,
-    defs: LAB_SW_DEFS,
+    defs: LAB_FRONT_DEFS,
     label: `Isometric diagram of a sliding window: a row of ${values.length} values with a window ${size} wide`,
   });
   applyLabTheme(container);
@@ -333,11 +159,19 @@ function createSlidingWindowScene(container, { values, size }) {
   const inFrame = (frame, idx) => idx >= frame.start && idx < frame.start + size;
   const frameMid = (frame) => frame.start + Math.floor(size / 2);
   const blockCoords = (idx, lift = 0) =>
-    toStageCoords(TRAY_PAD_X + idx * CELL_STEP, TRAY_PAD_Y, 14 + lift);
+    toStageCoords(FRONT_TRAY_PAD_X + idx * FRONT_CELL_STEP, FRONT_TRAY_PAD_Y, 14 + lift);
   const topTagCoords = (idx, lift = 0) =>
-    toStageCoords(TRAY_PAD_X + idx * CELL_STEP + CUBE.w / 2, TRAY_PAD_Y + CUBE.d / 2, 14 + CUBE.h + lift);
+    toStageCoords(
+      FRONT_TRAY_PAD_X + idx * FRONT_CELL_STEP + FRONT_CUBE.w / 2,
+      FRONT_TRAY_PAD_Y + FRONT_CUBE.d / 2,
+      14 + FRONT_CUBE.h + lift
+    );
   const bottomTagCoords = (idx) =>
-    toStageCoords(TRAY_PAD_X + idx * CELL_STEP + CUBE.w / 2, TRAY_PAD_Y + CUBE.d + TRAY_PAD_Y, 0);
+    toStageCoords(
+      FRONT_TRAY_PAD_X + idx * FRONT_CELL_STEP + FRONT_CUBE.w / 2,
+      FRONT_TRAY_PAD_Y + FRONT_CUBE.d + FRONT_TRAY_PAD_Y,
+      0
+    );
 
   function buildTargets({ frames = [], best = null, recap = false }, isIntro) {
     const baseDelay = isIntro ? 560 : 0;
@@ -378,16 +212,17 @@ function createSlidingWindowScene(container, { values, size }) {
 
       frames.forEach((f, fIdx) => {
         const active = inFrame(f, idx);
-        const start = frameAt(fIdx) + (active ? 120 : 0);
+        // Tone down immediately as the window starts moving; pop into purple as soon as the slide completes
+        const start = active ? frameAt(fIdx) + SLIDE_ANIM.dur - 40 : frameAt(fIdx);
         seq.push({
           ...blockCoords(idx, active ? 10 : 0),
           depth: 20 + idx,
           cls: active ? 'is-lifted is-active' : '',
           ease: active ? 'back' : 'inOut',
-          dur: 380,
+          dur: active ? 340 : 320,
           delay: Math.max(0, start - cursor),
         });
-        cursor = Math.max(cursor, start) + 380;
+        cursor = Math.max(cursor, start) + (active ? 340 : 320);
       });
 
       targets[id] = seq;
@@ -414,13 +249,14 @@ function createSlidingWindowScene(container, { values, size }) {
       let sayCursor = 0;
       const sayWasVisible = isVisible('say');
       targets.say = frames.map((f, fIdx) => {
+        const popAt = frameAt(fIdx) + SLIDE_ANIM.dur;
         const anim =
           fIdx === 0 && !sayWasVisible
-            ? { ...POP_PRESET, delay: frameAt(0) + 380 }
+            ? { ...POP_PRESET, delay: popAt }
             : { ...SLIDE_ANIM, delay: Math.max(0, frameAt(fIdx) - sayCursor) };
         sayCursor =
           fIdx === 0 && !sayWasVisible
-            ? frameAt(0) + 380 + POP_PRESET.dur
+            ? popAt + POP_PRESET.dur
             : Math.max(sayCursor, frameAt(fIdx)) + SLIDE_ANIM.dur;
         return { ...topTagCoords(frameMid(f), 14), text: f.say, ...anim };
       });
@@ -428,7 +264,10 @@ function createSlidingWindowScene(container, { values, size }) {
 
     if (best) {
       const readyAt = frames.length ? frameAt(frames.length - 1) + SLIDE_ANIM.dur : 0;
-      const bestProps = { ...bottomTagCoords(best.start + Math.floor(size / 2)), text: `best ${best.sum}` };
+      const bestProps = {
+        ...bottomTagCoords(best.start + Math.floor(size / 2)),
+        text: `best ${best.sum}`,
+      };
       targets.best = isVisible('best')
         ? { ...bestProps, ...SLIDE_ANIM, delay: readyAt }
         : { ...bestProps, ...POP_PRESET, delay: readyAt + 200 };
