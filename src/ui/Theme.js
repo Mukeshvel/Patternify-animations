@@ -20,7 +20,7 @@ function applyTheme(theme) {
   const isDark = theme === 'dark';
   document
     .querySelector('meta[name="theme-color"]')
-    ?.setAttribute('content', isDark ? '#0b0c0e' : '#f7f4ee');
+    ?.setAttribute('content', isDark ? '#07111a' : '#eef7fd');
   for (const btn of document.querySelectorAll('[data-theme-toggle]')) {
     btn.innerHTML = icon(isDark ? 'sun' : 'moon');
     btn.setAttribute(

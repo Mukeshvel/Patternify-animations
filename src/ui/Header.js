@@ -1,14 +1,16 @@
-import { icon, X_MARK_SVG } from './icons.js';
+import { icon } from './icons.js';
 
 const NAV_ITEMS = [
   { label: 'Learn', icon: 'book', active: true },
-  { label: 'Practice', icon: 'code', soon: 'Practice is coming soon.' },
-  { label: 'Cheatsheets', icon: 'sheet', soon: 'Cheatsheets are coming soon.' },
-  { label: 'Challenges', icon: 'trophy', soon: 'Challenges are coming soon.' },
-  { label: 'Progress', icon: 'chart', soon: 'Progress is coming soon.' },
 ];
 
-const AUTHOR = { handle: '@DilumSanjaya', url: 'https://x.com/DilumSanjaya' };
+const CONTACT = {
+  name: 'Mukeshvel',
+  email: '25it068@rmkec.ac.in',
+  linkedin: 'https://www.linkedin.com/in/mukeshvel-m-531673381/',
+};
+
+const LINKEDIN_MARK_SVG = `<svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93zM6.88 8.56a1.68 1.68 0 0 0 1.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 0 0-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37z"/></svg>`;
 
 function searchShortcutHint() {
   const platform =
@@ -53,10 +55,13 @@ export function renderHeader() {
         ${icon('globe')}<span>EN</span>${icon('chevronDown', 'tool-btn__caret')}
       </button>
       <button class="tool-btn tool-btn--icon" type="button" data-theme-toggle aria-label="${isDark ? 'Switch to the light theme' : 'Switch to the dark theme'}">${icon(isDark ? 'sun' : 'moon')}</button>
-      <a class="author" href="${AUTHOR.url}" target="_blank" rel="noopener noreferrer" aria-label="Designed by ${AUTHOR.handle} on X">
-        <span class="author__mark">${X_MARK_SVG}</span>
-        <span class="author__text"><small>designed by</small><b><mark>${AUTHOR.handle}</mark></b></span>
-      </a>
+      <div class="author" role="group" aria-label="Contact">
+        <a class="author__mark" href="${CONTACT.linkedin}" target="_blank" rel="noopener noreferrer" aria-label="Contact ${CONTACT.name} on LinkedIn">${LINKEDIN_MARK_SVG}</a>
+        <span class="author__text">
+          <small>Contact · <a href="mailto:${CONTACT.email}">${CONTACT.email}</a></small>
+          <b><a href="${CONTACT.linkedin}" target="_blank" rel="noopener noreferrer"><mark>${CONTACT.name}</mark></a></b>
+        </span>
+      </div>
     </div>
   </header>`;
 }
