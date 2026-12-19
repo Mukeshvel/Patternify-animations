@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createStudio3D } from '../15-lab/_studio3d.js';
 import { createDynamicBlockPool, createTrackWithIndices } from './_array3d.js';
+import { createCompare16Scene } from './_compare16.js';
 import { patternMatchingLesson } from '../02-arrays-and-strings/pattern-matching.js';
 
 const TEXT = [...'ABABAC'];
@@ -90,5 +91,10 @@ export function createStringSearch3DScene(container, { title = 'String Search' }
 export const lab16PatternMatchingLesson = {
   ...patternMatchingLesson,
   id: 'lab16-pattern-matching',
-  createScene: (container) => createStringSearch3DScene(container, { title: 'Pattern Matching' }),
+  createScene: (container) =>
+    createCompare16Scene(
+      container,
+      (c) => createStringSearch3DScene(c, { title: 'Pattern Matching' }),
+      patternMatchingLesson.createScene
+    ),
 };

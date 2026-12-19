@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createStudio3D } from '../15-lab/_studio3d.js';
 import { createDynamicBlockPool, createTrackWithIndices } from './_array3d.js';
+import { createCompare16Scene } from './_compare16.js';
 import { prefixSumsLesson } from '../02-arrays-and-strings/prefix-sums.js';
 
 const VALUES = [3, 1, 4, 1, 5, 9];
@@ -85,5 +86,5 @@ function createPrefixSums3DScene(container) {
 export const lab16PrefixSumsLesson = {
   ...prefixSumsLesson,
   id: 'lab16-prefix-sums',
-  createScene: createPrefixSums3DScene,
+  createScene: (container) => createCompare16Scene(container, createPrefixSums3DScene, prefixSumsLesson.createScene),
 };

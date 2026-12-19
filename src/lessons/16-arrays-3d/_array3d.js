@@ -144,15 +144,22 @@ export function createDynamicBlockPool(studio, redrawQueue, items, { blockW = 1.
       startPos: new THREE.Vector3(),
       targetPos: new THREE.Vector3(),
       moveT: 1,
+      moveDur: 0.52,
+      delayLeft: 0,
       arcH: 0,
+      bob: false,
+      bobPhase: Math.random() * Math.PI * 2,
       visible: false,
       role: 'indigo',
     });
   });
 
+  let elapsed = 0;
+
   return {
     blocks,
     step(dt, reduced) {
+      elapsed += dt;
       let anim = false;
       const lambda = reduced ? 100 : 10.5;
       const alpha = reduced ? 1 : 1 - Math.exp(-lambda * dt);
@@ -161,15 +168,23 @@ export function createDynamicBlockPool(studio, redrawQueue, items, { blockW = 1.
         b.group.visible = b.visible;
         if (!b.visible) continue;
 
-        if (reduced || b.moveT >= 1) {
+        if (!reduced && b.delayLeft > 0) {
+          b.delayLeft = Math.max(0, b.delayLeft - dt);
+          anim = true;
+        } else if (reduced || b.moveT >= 1) {
           b.group.position.copy(b.targetPos);
           b.moveT = 1;
         } else {
-          b.moveT = Math.min(1, b.moveT + dt / 0.52);
+          b.moveT = Math.min(1, b.moveT + dt / b.moveDur);
           const e = easeInOut(b.moveT);
           b.group.position.lerpVectors(b.startPos, b.targetPos, e);
           if (b.arcH > 0) b.group.position.y += Math.sin(e * Math.PI) * b.arcH;
           if (b.moveT < 1) anim = true;
+        }
+
+        if (b.bob && !reduced && b.moveT >= 1) {
+          b.group.position.y = b.targetPos.y + Math.sin(elapsed * 3.2 + b.bobPhase) * 0.12;
+          anim = true;
         }
 
         const pal = ARRAY3D_PALETTES[b.role] || ARRAY3D_PALETTES.indigo;
@@ -196,18 +211,36 @@ export function createDynamicBlockPool(studio, redrawQueue, items, { blockW = 1.
         if (!next) {
           b.visible = false;
           b.moveT = 1;
+          b.delayLeft = 0;
+          b.bob = false;
           continue;
         }
         const wasVisible = b.visible;
         b.visible = true;
         b.role = next.role || 'indigo';
         b.arcH = next.arcH ?? 0;
+        b.bob = Boolean(next.bob);
+        b.moveDur = next.dur ?? 0.52;
 
-        if (instant || !wasVisible) {
+        if (instant) {
           b.group.position.copy(next.pos);
           b.startPos.copy(next.pos);
           b.targetPos.copy(next.pos);
           b.moveT = 1;
+          b.delayLeft = 0;
+          const pal = ARRAY3D_PALETTES[b.role] || ARRAY3D_PALETTES.indigo;
+          b.bodyMat.color.copy(pal.body);
+          b.capMat.color.copy(pal.cap);
+          b.collarMat.color.copy(pal.collar);
+        } else if (!wasVisible) {
+          const dropFrom = next.dropFromY !== undefined
+            ? new THREE.Vector3(next.pos.x, next.dropFromY, next.pos.z)
+            : new THREE.Vector3(next.pos.x, next.pos.y + 1.8, next.pos.z);
+          b.group.position.copy(dropFrom);
+          b.startPos.copy(dropFrom);
+          b.targetPos.copy(next.pos);
+          b.moveT = 0;
+          b.delayLeft = next.delay ?? 0;
           const pal = ARRAY3D_PALETTES[b.role] || ARRAY3D_PALETTES.indigo;
           b.bodyMat.color.copy(pal.body);
           b.capMat.color.copy(pal.cap);
@@ -216,6 +249,9 @@ export function createDynamicBlockPool(studio, redrawQueue, items, { blockW = 1.
           b.startPos.copy(b.group.position);
           b.targetPos.copy(next.pos);
           b.moveT = 0;
+          b.delayLeft = next.delay ?? 0;
+        } else {
+          b.delayLeft = 0;
         }
       }
     },

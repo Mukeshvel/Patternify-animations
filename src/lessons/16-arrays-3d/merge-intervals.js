@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createCeramicMaps, createChamferedRectGeometry, createContactShadowTexture, createIndexStripTexture, createLabelTexture, createStudio3D, createStudioPedestal } from '../15-lab/_studio3d.js';
 import { ARRAY3D_PALETTES } from './_array3d.js';
+import { createCompare16Scene } from './_compare16.js';
 import { mergeIntervalsLesson } from '../02-arrays-and-strings/merge-intervals.js';
 
 const SLOTS = 8;
@@ -167,5 +168,5 @@ function createMergeIntervals3DScene(container) {
 export const lab16MergeIntervalsLesson = {
   ...mergeIntervalsLesson,
   id: 'lab16-merge-intervals',
-  createScene: createMergeIntervals3DScene,
+  createScene: (container) => createCompare16Scene(container, createMergeIntervals3DScene, mergeIntervalsLesson.createScene),
 };

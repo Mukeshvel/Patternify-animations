@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createPointerBadge3D, createStudio3D } from '../15-lab/_studio3d.js';
 import { createDynamicBlockPool, createTrackWithIndices } from './_array3d.js';
+import { createCompare16Scene } from './_compare16.js';
 import { maximumSubarrayLesson } from '../02-arrays-and-strings/maximum-subarray.js';
 
 const NUMS = [3, -4, 5, -2, 4, -6, 1];
@@ -94,5 +95,5 @@ function createMaxSubarray3DScene(container) {
 export const lab16MaximumSubarrayLesson = {
   ...maximumSubarrayLesson,
   id: 'lab16-maximum-subarray',
-  createScene: createMaxSubarray3DScene,
+  createScene: (container) => createCompare16Scene(container, createMaxSubarray3DScene, maximumSubarrayLesson.createScene),
 };

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createCeramicMaps, createChamferedRectGeometry, createContactShadowTexture, createLabelTexture, createStudio3D, createStudioPedestal } from '../15-lab/_studio3d.js';
 import { ARRAY3D_PALETTES } from './_array3d.js';
+import { createCompare16Scene } from './_compare16.js';
 import { matricesLesson } from '../02-arrays-and-strings/matrices.js';
 
 const ROWS = 3;
@@ -162,5 +163,5 @@ function createMatrices3DScene(container) {
 export const lab16MatricesLesson = {
   ...matricesLesson,
   id: 'lab16-matrices',
-  createScene: createMatrices3DScene,
+  createScene: (container) => createCompare16Scene(container, createMatrices3DScene, matricesLesson.createScene),
 };
