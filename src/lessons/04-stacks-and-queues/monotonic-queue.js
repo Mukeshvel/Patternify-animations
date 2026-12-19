@@ -1,5 +1,7 @@
 import { createCodeCard, createFactsCard, createStepCard } from '../../ui/cards.js';
 import { createArrayCellsScene } from './_scene.js';
+import { createArrayCells3DScene } from './_stack3d.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 
 const INPUT_VALUES = [4, 2, 5, 1, 3, 6];
 const VALUES_BY_ID = Object.fromEntries(INPUT_VALUES.map((v, i) => [`q${i}`, v]));
@@ -38,7 +40,12 @@ export const monotonicQueueLesson = {
   id: 'monotonic-queue',
   title: 'Monotonic Queue',
   createScene: (container) =>
-    createArrayCellsScene(container, { values: VALUES_BY_ID, cells: 6 }),
+    createCompare16Scene(
+      container,
+      (c) => createArrayCells3DScene(c, { values: VALUES_BY_ID, cells: 6, isWindow: true }),
+      (c) => createArrayCellsScene(c, { values: VALUES_BY_ID, cells: 6 }),
+      'monotonic-queue'
+    ),
   cards: [createStepCard, createCodeCard(CODE), createFactsCard('Candidates')],
   steps: [
     {

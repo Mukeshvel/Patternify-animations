@@ -1,5 +1,7 @@
 import { SCENE_DEFS, defaultIso } from '../../engine/iso.js';
 import { createStage } from '../../engine/stage.js';
+import { createStack3DScene } from './_stack3d.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 import {
   blockMarkup,
   centerPivot,
@@ -457,7 +459,13 @@ const makeFacts = (currentIdx, waiting, answered, note) => ({
 export const monotonicStackLesson = {
   id: 'monotonic-stack',
   title: 'Monotonic Stack',
-  createScene: (container) => createMonotonicStackScene(container, VALUES_BY_ID),
+  createScene: (container) =>
+    createCompare16Scene(
+      container,
+      (c) => createStack3DScene(c, VALUES_BY_ID, { monotonic: true }),
+      (c) => createMonotonicStackScene(c, VALUES_BY_ID),
+      'monotonic-stack'
+    ),
   cards: [createStepCard, createCodeCard(CODE), createFactsCard('Where it has got to')],
   steps: [
     {

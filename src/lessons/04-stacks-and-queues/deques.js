@@ -1,5 +1,7 @@
 import { SCENE_DEFS, defaultIso, pointsToPath } from '../../engine/iso.js';
 import { createStage } from '../../engine/stage.js';
+import { createQueue3DScene } from './_stack3d.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 import {
   blockMarkup,
   centerPivot,
@@ -477,7 +479,13 @@ const palindromeFacts = (front, back, left, note) => ({
 export const dequesLesson = {
   id: 'deques',
   title: 'Deques',
-  createScene: (container) => createDequeScene(container, DEQUE_LABELS),
+  createScene: (container) =>
+    createCompare16Scene(
+      container,
+      (c) => createQueue3DScene(c, DEQUE_LABELS, { deque: true }),
+      (c) => createDequeScene(c, DEQUE_LABELS),
+      'deques'
+    ),
   cards: [createStepCard, createCodeCard(CODE), createFactsCard('At a glance')],
   steps: [
     {

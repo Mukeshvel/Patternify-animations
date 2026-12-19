@@ -1,4 +1,6 @@
 import { createStackScene } from './_scene.js';
+import { createStack3DScene } from './_stack3d.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 import { createCodeCard, createStepCard } from '../../ui/cards.js';
 
 const STACK_ITEMS = {
@@ -30,7 +32,13 @@ empty():
 export const stacksLesson = {
   id: 'stacks',
   title: 'Stacks',
-  createScene: (container) => createStackScene(container, STACK_ITEMS),
+  createScene: (container) =>
+    createCompare16Scene(
+      container,
+      (c) => createStack3DScene(c, STACK_ITEMS),
+      (c) => createStackScene(c, STACK_ITEMS),
+      'stacks'
+    ),
   cards: [createStepCard, createCodeCard(PSEUDOCODE)],
   steps: [
     {

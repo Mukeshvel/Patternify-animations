@@ -1,4 +1,6 @@
 import { createStackScene } from './_scene.js';
+import { createStack3DScene } from './_stack3d.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 import { createCodeCard, createFactsCard, createStepCard } from '../../ui/cards.js';
 
 const BRACKETS = { round: '(', square: '[' };
@@ -33,7 +35,13 @@ const makeFacts = (readCount, note) => ({
 export const balancedBracketsLesson = {
   id: 'balanced-brackets',
   title: 'Balanced Brackets',
-  createScene: (container) => createStackScene(container, BRACKETS),
+  createScene: (container) =>
+    createCompare16Scene(
+      container,
+      (c) => createStack3DScene(c, BRACKETS),
+      (c) => createStackScene(c, BRACKETS),
+      'balanced-brackets'
+    ),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('Reading along')],
   steps: [
     {

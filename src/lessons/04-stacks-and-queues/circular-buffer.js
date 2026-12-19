@@ -1,5 +1,7 @@
-import { createArrayCellsScene } from './_scene.js';
 import { createCodeCard, createFactsCard, createStepCard } from '../../ui/cards.js';
+import { createArrayCellsScene } from './_scene.js';
+import { createArrayCells3DScene } from './_stack3d.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 
 const BUFFER_VALUES = { a: 'A', b: 'B', c: 'C', d: 'D', e: 'E', f: 'F', g: 'G' };
 const EMPTY = null;
@@ -36,7 +38,13 @@ const makeFacts = (items, head, tail, note) => ({
 export const circularBufferLesson = {
   id: 'circular-buffer',
   title: 'Circular Buffer',
-  createScene: (container) => createArrayCellsScene(container, { values: BUFFER_VALUES, cells: 6, markers: ['head', 'tail'] }),
+  createScene: (container) =>
+    createCompare16Scene(
+      container,
+      (c) => createArrayCells3DScene(c, { values: BUFFER_VALUES, cells: 6, markers: ['head', 'tail'] }),
+      (c) => createArrayCellsScene(c, { values: BUFFER_VALUES, cells: 6, markers: ['head', 'tail'] }),
+      'circular-buffer'
+    ),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('The buffer')],
   steps: [
     {

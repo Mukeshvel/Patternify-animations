@@ -1,5 +1,7 @@
 import { SCENE_DEFS, defaultIso } from '../../engine/iso.js';
 import { createStage } from '../../engine/stage.js';
+import { createQueue3DScene } from './_stack3d.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 import {
   blockMarkup,
   centerPivot,
@@ -346,7 +348,13 @@ front():
 export const queuesLesson = {
   id: 'queues',
   title: 'Queues',
-  createScene: (container) => createQueueScene(container, QUEUE_ITEMS),
+  createScene: (container) =>
+    createCompare16Scene(
+      container,
+      (c) => createQueue3DScene(c, QUEUE_ITEMS),
+      (c) => createQueueScene(c, QUEUE_ITEMS),
+      'queues'
+    ),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createOrderCard],
   steps: [
     {
