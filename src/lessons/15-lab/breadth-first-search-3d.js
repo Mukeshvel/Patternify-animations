@@ -32,6 +32,10 @@ export function createBFS3DScene(container, { nodes, edges }) {
   const queueSlots = [];
   const redrawQueue = [];
   let focusBadge;
+  const targetBadgePos = new THREE.Vector3(0, 4.16, 0);
+  let waypointQueue = [];
+  let showFocusBadge = false;
+  let tourTimer = 0;
 
   const studio = createStudio3D(container, {
     legend: [
@@ -75,6 +79,30 @@ export function createBFS3DScene(container, { nodes, edges }) {
           e.mat.color.copy(e.targetColor);
         }
       }
+      if (focusBadge) {
+        focusBadge.visible = showFocusBadge;
+        if (showFocusBadge) {
+          if (reduced) {
+            if (waypointQueue.length) {
+              targetBadgePos.copy(waypointQueue[waypointQueue.length - 1]);
+              waypointQueue = [];
+            }
+            focusBadge.position.copy(targetBadgePos);
+          } else {
+            if (waypointQueue.length && focusBadge.position.distanceTo(targetBadgePos) < 0.08) {
+              targetBadgePos.copy(waypointQueue.shift());
+            }
+            if (focusBadge.position.distanceTo(targetBadgePos) > 0.004) {
+              const speed = waypointQueue.length > 0 ? 11 : 8;
+              focusBadge.position.lerp(targetBadgePos, 1 - Math.exp(-speed * dt));
+              anim = true;
+            } else if (waypointQueue.length) {
+              targetBadgePos.copy(waypointQueue.shift());
+              anim = true;
+            }
+          }
+        }
+      }
       return anim;
     },
   });
@@ -113,7 +141,6 @@ export function createBFS3DScene(container, { nodes, edges }) {
     edgeMeshes.set(`${u}-${v}`, { cyl, mat, targetColor: new THREE.Color(0x64748b) });
   });
 
-  // Distance badges (0, 1, 2)
   const distTex = {};
   [0, 1, 2].forEach((d) => {
     const canvas = document.createElement('canvas');
@@ -183,7 +210,6 @@ export function createBFS3DScene(container, { nodes, edges }) {
     decal.position.set(0, 0, 0.41);
     g.add(decal);
 
-    // Distance pill sprite attached to top-right of node
     const dSpriteMat = track(new THREE.SpriteMaterial({ map: distTex[0], transparent: true, depthWrite: false }));
     const dSprite = new THREE.Sprite(dSpriteMat);
     dSprite.position.set(0.55, 0.52, 0.2);
@@ -196,7 +222,7 @@ export function createBFS3DScene(container, { nodes, edges }) {
     nodeMeshes.set(id, { id, label: cfg.label, role: 'neutral', bodyMat, capMat });
   });
 
-  focusBadge = createPointerBadge3D(studio, redrawQueue, { label: 'focus', color: 0xf59e0b, width: 1.15, stemLen: 0.22 });
+  focusBadge = createPointerBadge3D(studio, redrawQueue, { label: 'visit', color: 0xf59e0b, width: 1.15, stemLen: 0.22 });
   focusBadge.visible = false;
 
   // Side Queue (FIFO) Acrylic Rack
@@ -268,81 +294,121 @@ export function createBFS3DScene(container, { nodes, edges }) {
   studio.compile();
 
   return {
-    show(state = {}, { animate = true, intro = false } = {}) {
+    show(state = {}, { animate = true } = {}) {
+      window.clearTimeout(tourTimer);
+      waypointQueue = [];
       const { found = [], lit = [], marks = {}, hot = [], cold = [], say = null, tour = [] } = state;
       const foundSet = new Set(found);
       const litSet = new Set(lit);
       const hotSet = new Set(hot);
       const coldSet = new Set(cold);
 
-      nodeMeshes.forEach((n, id) => {
-        if (id === 'a' && (foundSet.has('a') || litSet.has('a'))) n.role = 'start';
-        else if (foundSet.has(id)) n.role = 'found';
-        else if (litSet.has(id)) n.role = 'lit';
-        else n.role = 'neutral';
+      let lastFocusId = null;
 
-        if (intro || !animate) {
-          const pal = PALETTES[n.role];
-          n.bodyMat.color.copy(pal.body);
-          n.capMat.color.copy(pal.cap);
-        }
+      const applyState = (activeStepIdx) => {
+        // Determine which tour nodes/edges have been revealed so far
+        const revealedTour = tour.slice(0, activeStepIdx + 1);
+        const hiddenFuture = new Set(tour.slice(activeStepIdx + 1).map((t) => t.to));
+        const hiddenEdges = new Set(tour.slice(activeStepIdx + 1).filter((t) => t.from).map((t) => `${t.from}-${t.to}`));
 
-        const db = distBadges.get(id);
-        if (db) {
-          const d = marks[id];
-          if (d !== undefined && distTex[d]) {
-            db.sprite.visible = true;
-            db.mat.map = distTex[d];
-            db.mat.needsUpdate = true;
-          } else {
-            db.sprite.visible = false;
+        nodeMeshes.forEach((n, id) => {
+          const isHidden = hiddenFuture.has(id);
+          if (id === 'a' && (foundSet.has('a') || litSet.has('a'))) n.role = 'start';
+          else if (!isHidden && foundSet.has(id)) n.role = 'found';
+          else if (!isHidden && litSet.has(id)) n.role = 'lit';
+          else n.role = 'neutral';
+
+          if (!animate) {
+            const pal = PALETTES[n.role];
+            n.bodyMat.color.copy(pal.body);
+            n.capMat.color.copy(pal.cap);
           }
-        }
-      });
 
-      edgeMeshes.forEach((e, key) => {
-        if (hotSet.has(key)) e.targetColor.setHex(0x7c3aed);
-        else if (coldSet.has(key)) e.targetColor.setHex(0xcbd5e1);
-        else e.targetColor.setHex(0x64748b);
-        if (intro || !animate) e.mat.color.copy(e.targetColor);
-      });
-
-      const focusId = say?.at || (tour.length ? tour[0].to : null);
-      if (focusId && NODE_POS[focusId]) {
-        focusBadge.visible = true;
-        focusBadge.position.set(NODE_POS[focusId].x, NODE_POS[focusId].y + 0.56, NODE_POS[focusId].z);
-      } else {
-        focusBadge.visible = false;
-      }
-
-      const qLabels = lit.map((id) => nodes[id]?.label || id.toUpperCase());
-      queueSlots.forEach((slot, i) => {
-        if (i < qLabels.length) {
-          slot.group.visible = true;
-          const ch = qLabels[i];
-          if (slot.texMap[ch]) {
-            slot.decalMat.map = slot.texMap[ch];
-            slot.decalMat.needsUpdate = true;
+          const db = distBadges.get(id);
+          if (db) {
+            const d = !isHidden ? marks[id] : undefined;
+            if (d !== undefined && distTex[d]) {
+              db.sprite.visible = true;
+              db.mat.map = distTex[d];
+              db.mat.needsUpdate = true;
+            } else {
+              db.sprite.visible = false;
+            }
           }
+        });
+
+        edgeMeshes.forEach((e, key) => {
+          if (hotSet.has(key) && !hiddenEdges.has(key)) e.targetColor.setHex(0x7c3aed);
+          else if (coldSet.has(key)) e.targetColor.setHex(0xcbd5e1);
+          else e.targetColor.setHex(0x64748b);
+          if (!animate) e.mat.color.copy(e.targetColor);
+        });
+
+        const currentTourItem = revealedTour.length ? revealedTour[revealedTour.length - 1] : null;
+        const focusId = currentTourItem ? currentTourItem.to : say?.at || null;
+        if (focusId && NODE_POS[focusId]) {
+          showFocusBadge = true;
+          const pts = [];
+          if (currentTourItem?.from && lastFocusId && lastFocusId !== currentTourItem.from && NODE_POS[currentTourItem.from]) {
+            const pFrom = NODE_POS[currentTourItem.from];
+            pts.push(new THREE.Vector3(pFrom.x, pFrom.y + 0.56, pFrom.z));
+          }
+          const pTo = NODE_POS[focusId];
+          pts.push(new THREE.Vector3(pTo.x, pTo.y + 0.56, pTo.z));
+          targetBadgePos.copy(pts[0]);
+          waypointQueue = pts.slice(1);
+          lastFocusId = focusId;
         } else {
-          slot.group.visible = false;
+          showFocusBadge = false;
+          waypointQueue = [];
+          lastFocusId = null;
         }
-      });
 
-      const qText = qLabels.length ? `[${qLabels.join(', ')}]` : 'empty';
-      const msg = say?.text || `Queue: ${qText}`;
-      const distText = Object.keys(marks).length
-        ? Object.entries(marks)
-            .map(([k, d]) => `${k.toUpperCase()}:${d}`)
-            .join(' ')
-        : 'start at A';
-      studio.setReadout(
-        `<span><strong style="color:#0284C7;">${msg}</strong></span>`,
-        `<span>visited = <strong style="color:#059669;">${found.length}/6</strong></span><span style="color:#CBD5E1;">·</span><span>${distText}</span>`
-      );
+        const visibleLit = lit.filter((id) => !hiddenFuture.has(id));
+        const qLabels = visibleLit.map((id) => nodes[id]?.label || id.toUpperCase());
+        queueSlots.forEach((slot, i) => {
+          if (i < qLabels.length) {
+            slot.group.visible = true;
+            const ch = qLabels[i];
+            if (slot.texMap[ch]) {
+              slot.decalMat.map = slot.texMap[ch];
+              slot.decalMat.needsUpdate = true;
+            }
+          } else {
+            slot.group.visible = false;
+          }
+        });
 
-      studio.requestRender();
+        const qText = qLabels.length ? `[${qLabels.join(', ')}]` : 'empty';
+        const msg = say?.text || `Queue: ${qText}`;
+        const distText = Object.keys(marks)
+          .filter((k) => !hiddenFuture.has(k))
+          .map((k) => `${k.toUpperCase()}:${marks[k]}`)
+          .join(' ');
+        studio.setReadout(
+          `<span><strong style="color:#0284C7;">${msg}</strong></span>`,
+          `<span>visited = <strong style="color:#059669;">${found.length}/6</strong></span><span style="color:#CBD5E1;">·</span><span>${distText || 'start at A'}</span>`
+        );
+        studio.requestRender();
+      };
+
+      if (tour.length > 1 && animate) {
+        let idx = 0;
+        const stepTour = () => {
+          applyState(idx);
+          if (idx < tour.length - 1) {
+            idx++;
+            tourTimer = window.setTimeout(stepTour, 1150);
+          }
+        };
+        stepTour();
+      } else {
+        applyState(Math.max(0, tour.length - 1));
+      }
     },
-    destroy: studio.dispose,
+    destroy() {
+      window.clearTimeout(tourTimer);
+      studio.dispose();
+    },
   };
 }
