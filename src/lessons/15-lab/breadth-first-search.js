@@ -1,5 +1,10 @@
 import { createCodeCard, createFactsCard, createStepCard } from '../../ui/cards.js';
+import { createVersionedScene } from './_versioned.js';
 import { createBFS3DScene } from './breadth-first-search-3d.js';
+import { createBFS3DScene as createBfsV2 } from './versions/v2/breadth-first-search-3d.js';
+import { createBFS3DScene as createBfsV3 } from './versions/v3/breadth-first-search-3d.js';
+import { labBreadthFirstSearchLesson as bfsV4 } from './versions/v4/breadth-first-search.js';
+import { labBreadthFirstSearchLesson as bfsV5 } from './versions/v5/breadth-first-search.js';
 
 const NODES = {
   a: { label: 'A', at: [0, 8] },
@@ -51,7 +56,14 @@ const makeFacts = (queue, finished, note) => ({
 export const labBreadthFirstSearchLesson = {
   id: 'lab-breadth-first-search',
   title: 'Breadth-First Search',
-  createScene: (container) => createBFS3DScene(container, { nodes: NODES, edges: EDGES }),
+  createScene: (container) =>
+    createVersionedScene(container, {
+      1: (c) => createBFS3DScene(c, { nodes: NODES, edges: EDGES }),
+      2: (c) => createBfsV2(c, { nodes: NODES, edges: EDGES }),
+      3: (c) => createBfsV3(c, { nodes: NODES, edges: EDGES }),
+      4: bfsV4.createScene,
+      5: bfsV5.createScene,
+    }),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('Waiting their turn')],
   steps: [
     {

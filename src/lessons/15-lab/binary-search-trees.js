@@ -1,5 +1,10 @@
 import { createCodeCard, createFactsCard, createStepCard } from '../../ui/cards.js';
+import { createVersionedScene } from './_versioned.js';
 import { createBST3DScene } from './binary-search-trees-3d.js';
+import { createBST3DScene as createBstV2 } from './versions/v2/binary-search-trees-3d.js';
+import { createBST3DScene as createBstV3 } from './versions/v3/binary-search-trees-3d.js';
+import { labBinarySearchTreesLesson as bstV4 } from './versions/v4/binary-search-trees.js';
+import { labBinarySearchTreesLesson as bstV5 } from './versions/v5/binary-search-trees.js';
 
 const SPREAD = [220, 110, 68.75];
 const LABELS = {
@@ -44,7 +49,14 @@ const makeFacts = (looked, total, note) => ({
 export const labBinarySearchTreesLesson = {
   id: 'lab-binary-search-trees',
   title: 'Binary Search Trees',
-  createScene: (container) => createBST3DScene(container, { labels: LABELS }),
+  createScene: (container) =>
+    createVersionedScene(container, {
+      1: (c) => createBST3DScene(c, { labels: LABELS }),
+      2: (c) => createBstV2(c, { labels: LABELS }),
+      3: (c) => createBstV3(c, { labels: LABELS }),
+      4: bstV4.createScene,
+      5: bstV5.createScene,
+    }),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('Work done')],
   steps: [
     {

@@ -1,5 +1,10 @@
 import { createCodeCard, createFactsCard, createStepCard } from '../../ui/cards.js';
+import { createVersionedScene } from './_versioned.js';
 import { createReversingList3DScene } from './reversing-a-list-3d.js';
+import { createReversingList3DScene as createRevV2 } from './versions/v2/reversing-a-list-3d.js';
+import { createReversingList3DScene as createRevV3 } from './versions/v3/reversing-a-list-3d.js';
+import { labReversingAListLesson as revV4 } from './versions/v4/reversing-a-list.js';
+import { labReversingAListLesson as revV5 } from './versions/v5/reversing-a-list.js';
 
 const SCENE_CFG = {
   labels: { a: '12', b: '20', c: '27', d: '33' },
@@ -32,7 +37,14 @@ const makeFacts = (turned, todo, note) => ({
 export const labReversingAListLesson = {
   id: 'lab-reversing-a-list',
   title: 'Reversing a List',
-  createScene: (container) => createReversingList3DScene(container, SCENE_CFG.labels),
+  createScene: (container) =>
+    createVersionedScene(container, {
+      1: (c) => createReversingList3DScene(c, SCENE_CFG.labels),
+      2: (c) => createRevV2(c, SCENE_CFG.labels),
+      3: (c) => createRevV3(c, SCENE_CFG.labels),
+      4: revV4.createScene,
+      5: revV5.createScene,
+    }),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('Two halves')],
   steps: [
     {

@@ -1,5 +1,10 @@
 import { createCodeCard, createStepCard } from '../../ui/cards.js';
+import { createVersionedScene } from './_versioned.js';
 import { createStacks3DScene } from './stacks-3d.js';
+import { createStacks3DScene as createStacksV2 } from './versions/v2/stacks-3d.js';
+import { createStacks3DScene as createStacksV3 } from './versions/v3/stacks-3d.js';
+import { labStacksLesson as stacksV4 } from './versions/v4/stacks.js';
+import { labStacksLesson as stacksV5 } from './versions/v5/stacks.js';
 
 const STACK_ITEMS = {
   b10: '10',
@@ -30,7 +35,14 @@ empty():
 export const labStacksLesson = {
   id: 'lab-stacks',
   title: 'Stacks',
-  createScene: (container) => createStacks3DScene(container, STACK_ITEMS),
+  createScene: (container) =>
+    createVersionedScene(container, {
+      1: (c) => createStacks3DScene(c, STACK_ITEMS),
+      2: (c) => createStacksV2(c, STACK_ITEMS),
+      3: (c) => createStacksV3(c, STACK_ITEMS),
+      4: stacksV4.createScene,
+      5: stacksV5.createScene,
+    }),
   cards: [createStepCard, createCodeCard(PSEUDOCODE)],
   steps: [
     {

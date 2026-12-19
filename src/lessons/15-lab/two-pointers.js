@@ -1,5 +1,10 @@
 import { createCodeCard, createFactsCard, createStepCard } from '../../ui/cards.js';
+import { createVersionedScene } from './_versioned.js';
 import { createTwoPointers3DScene } from './two-pointers-3d.js';
+import { createTwoPointers3DScene as createTpV2 } from './versions/v2/two-pointers-3d.js';
+import { createTwoPointers3DScene as createTpV3 } from './versions/v3/two-pointers-3d.js';
+import { labTwoPointersLesson as tpV4 } from './versions/v4/two-pointers.js';
+import { labTwoPointersLesson as tpV5 } from './versions/v5/two-pointers.js';
 
 const STAGE_VIEW = [0, 0, 680, 420];
 const STAGE_ORIGIN = [105, 232];
@@ -203,7 +208,14 @@ const makeFacts = (looks, note) => ({
 export const labTwoPointersLesson = {
   id: 'lab-two-pointers',
   title: 'Two Pointers',
-  createScene: (container) => createTwoPointers3DScene(container, { values: VALUES, target: TARGET }),
+  createScene: (container) =>
+    createVersionedScene(container, {
+      1: (c) => createTwoPointers3DScene(c, { values: VALUES, target: TARGET }),
+      2: (c) => createTpV2(c, { values: VALUES, target: TARGET }),
+      3: (c) => createTpV3(c, { values: VALUES, target: TARGET }),
+      4: tpV4.createScene,
+      5: tpV5.createScene,
+    }),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('How many looks')],
   steps: [
     {

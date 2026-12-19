@@ -1,5 +1,10 @@
 import { createCodeCard, createFactsCard, createStepCard } from '../../ui/cards.js';
+import { createVersionedScene } from './_versioned.js';
 import { createSlidingWindow3DScene } from './sliding-window-3d/viewport.js';
+import { createSlidingWindow3DScene as createSwV2 } from './versions/v2/sliding-window-3d/viewport.js';
+import { createSlidingWindow3DScene as createSwV3 } from './versions/v3/sliding-window-3d/viewport.js';
+import { createSlidingWindow3DScene as createSwV4 } from './versions/v4/sliding-window-3d/viewport.js';
+import { labSlidingWindowLesson as swV5 } from './versions/v5/sliding-window.js';
 
 const PSEUDOCODE = `
 best_run(a, k):
@@ -31,7 +36,14 @@ const makeFacts = (sums, note) => {
 export const labSlidingWindowLesson = {
   id: 'lab-sliding-window',
   title: 'Sliding Window',
-  createScene: createSlidingWindow3DScene,
+  createScene: (container) =>
+    createVersionedScene(container, {
+      1: createSlidingWindow3DScene,
+      2: createSwV2,
+      3: createSwV3,
+      4: createSwV4,
+      5: swV5.createScene,
+    }),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('Window sums')],
   steps: [
     {
