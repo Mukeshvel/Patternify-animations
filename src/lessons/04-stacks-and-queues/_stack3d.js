@@ -24,6 +24,73 @@ const DECK_Y = 0.58;
 const BAY_H = 0.055;
 const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
+function addFeedArrow(studio, p0, p1, colorHex = 0x475569, { doubleEnded = false, curvedArc = 0 } = {}) {
+  const { scene, track } = studio;
+  const g = new THREE.Group();
+  const mat = track(new THREE.MeshStandardMaterial({ color: colorHex, metalness: 0.45, roughness: 0.35 }));
+  const dir = p1.clone().sub(p0);
+  const len = dir.length();
+  if (len < 0.05) return g;
+
+  if (curvedArc > 0.05) {
+    const mid = p0.clone().add(p1).multiplyScalar(0.5);
+    mid.y += curvedArc;
+    const curve = new THREE.QuadraticBezierCurve3(p0, mid, p1);
+    g.add(new THREE.Mesh(track(new THREE.TubeGeometry(curve, 24, 0.04, 10, false)), mat));
+    const tan = curve.getTangent(1).normalize();
+    const cone = new THREE.Mesh(track(new THREE.ConeGeometry(0.11, 0.24, 14)), mat);
+    cone.position.copy(p1);
+    cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tan);
+    g.add(cone);
+  } else {
+    const unit = dir.clone().normalize();
+    const trim = doubleEnded ? 0.42 : 0.22;
+    const shaftLen = Math.max(0.05, len - trim);
+    const shaft = new THREE.Mesh(track(new THREE.CylinderGeometry(0.04, 0.04, shaftLen, 10)), mat);
+    shaft.position.copy(p0).addScaledVector(unit, len / 2 + (doubleEnded ? 0 : -0.1));
+    shaft.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), unit);
+    g.add(shaft);
+
+    const cone1 = new THREE.Mesh(track(new THREE.ConeGeometry(0.11, 0.24, 14)), mat);
+    cone1.position.copy(p1).addScaledVector(unit, -0.11);
+    cone1.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), unit);
+    g.add(cone1);
+
+    if (doubleEnded) {
+      const cone0 = new THREE.Mesh(track(new THREE.ConeGeometry(0.11, 0.24, 14)), mat);
+      cone0.position.copy(p0).addScaledVector(unit, 0.11);
+      cone0.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), unit.clone().negate());
+      g.add(cone0);
+    }
+  }
+  scene.add(g);
+  return g;
+}
+
+function addTrayPad(studio, redrawQueue, x, z, label, { w = 2.25, d = 2.1, maxAniso = 4 } = {}) {
+  const { scene, track } = studio;
+  const pad = new THREE.Mesh(
+    track(createChamferedRectGeometry(w, 0.14, d, 0.14, 0.02)),
+    track(new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.4, roughness: 0.45 }))
+  );
+  pad.position.set(x, DECK_Y - 0.06, z);
+  pad.receiveShadow = true;
+  scene.add(pad);
+
+  if (label) {
+    const lbl = createLabelTexture(label, '#94A3B8', { maxAniso, mono: true });
+    track(lbl.texture);
+    redrawQueue.push(lbl.redraw);
+    const plane = new THREE.Mesh(
+      track(new THREE.PlaneGeometry(1.15, 0.36)),
+      track(new THREE.MeshBasicMaterial({ map: lbl.texture, transparent: true, depthWrite: false }))
+    );
+    plane.rotation.x = -Math.PI / 2;
+    plane.position.set(x, DECK_Y + 0.015, z + d / 2 + 0.28);
+    scene.add(plane);
+  }
+}
+
 function makeBlock(studio, redrawQueue, label, { w = 1.55, h = 0.68, d = 1.38, maxAniso = 4 } = {}) {
   const { track, _ceramic } = studio;
   const grp = new THREE.Group();
@@ -44,18 +111,14 @@ function makeBlock(studio, redrawQueue, label, { w = 1.55, h = 0.68, d = 1.38, m
   const capMat = track(new THREE.MeshStandardMaterial({ color: pal.cap.clone(), metalness: 0.22, roughness: 0.34, transparent: true, opacity: 1 }));
   const collarMat = track(new THREE.MeshStandardMaterial({ color: pal.collar.clone(), metalness: 0.48, roughness: 0.36, transparent: true, opacity: 1 }));
 
-  const collarGeo = track(createChamferedRectGeometry(w + 0.08, BAY_H, d + 0.08, 0.1, 0.01));
-  const bodyGeo = track(createChamferedRectGeometry(w, h, d, 0.12, 0.024));
-  const capGeo = track(createChamferedRectGeometry(w - 0.14, 0.044, d - 0.14, 0.08, 0.012));
-
-  grp.add(new THREE.Mesh(collarGeo, collarMat));
-  const body = new THREE.Mesh(bodyGeo, bodyMat);
+  grp.add(new THREE.Mesh(track(createChamferedRectGeometry(w + 0.08, BAY_H, d + 0.08, 0.1, 0.01)), collarMat));
+  const body = new THREE.Mesh(track(createChamferedRectGeometry(w, h, d, 0.12, 0.024)), bodyMat);
   body.position.y = BAY_H;
   body.castShadow = true;
   body.receiveShadow = true;
   grp.add(body);
 
-  const cap = new THREE.Mesh(capGeo, capMat);
+  const cap = new THREE.Mesh(track(createChamferedRectGeometry(w - 0.14, 0.044, d - 0.14, 0.08, 0.012)), capMat);
   cap.position.y = BAY_H + h - 0.008;
   grp.add(cap);
 
@@ -66,7 +129,7 @@ function makeBlock(studio, redrawQueue, label, { w = 1.55, h = 0.68, d = 1.38, m
   track(tLbl.texture);
   redrawQueue.push(fLbl.redraw, tLbl.redraw);
 
-  const decalW = Math.min(w * 0.72, 0.95);
+  const decalW = Math.min(w * 0.74, 0.95);
   const decalH = Math.min(h * 0.74, 0.56);
   const fDecal = new THREE.Mesh(
     track(new THREE.PlaneGeometry(decalW, decalH)),
@@ -76,7 +139,7 @@ function makeBlock(studio, redrawQueue, label, { w = 1.55, h = 0.68, d = 1.38, m
   grp.add(fDecal);
 
   const tDecal = new THREE.Mesh(
-    track(new THREE.PlaneGeometry(decalW, Math.min(d * 0.68, 0.85))),
+    track(new THREE.PlaneGeometry(decalW, Math.min(d * 0.72, 0.85))),
     track(new THREE.MeshBasicMaterial({ map: tLbl.texture, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }))
   );
   tDecal.rotation.x = -Math.PI / 2;
@@ -93,6 +156,7 @@ function makeBlock(studio, redrawQueue, label, { w = 1.55, h = 0.68, d = 1.38, m
     targetPos: new THREE.Vector3(),
     startPos: new THREE.Vector3(),
     moveT: 1,
+    delay: 0,
     arcH: 0,
     visible: false,
     faded: false,
@@ -102,14 +166,17 @@ function makeBlock(studio, redrawQueue, label, { w = 1.55, h = 0.68, d = 1.38, m
 
 function animateBlockMap(blockMap, dt, reduced) {
   let anim = false;
-  const lambda = reduced ? 100 : 10;
+  const lambda = reduced ? 100 : 8.5;
   const alpha = reduced ? 1 : 1 - Math.exp(-lambda * dt);
 
   for (const b of blockMap.values()) {
     b.grp.visible = b.visible;
     if (!b.visible) continue;
 
-    if (reduced || b.moveT >= 1) {
+    if (b.delay > 0 && !reduced) {
+      b.delay = Math.max(0, b.delay - dt);
+      anim = true;
+    } else if (reduced || b.moveT >= 1) {
       if (b.grp.position.distanceTo(b.targetPos) > 0.004 && !reduced) {
         b.grp.position.lerp(b.targetPos, alpha);
         anim = true;
@@ -118,7 +185,7 @@ function animateBlockMap(blockMap, dt, reduced) {
         b.moveT = 1;
       }
     } else {
-      b.moveT = Math.min(1, b.moveT + dt * 1.55);
+      b.moveT = Math.min(1, b.moveT + dt * 1.15);
       const e = easeInOut(b.moveT);
       b.grp.position.lerpVectors(b.startPos, b.targetPos, e);
       b.grp.position.y += Math.sin(e * Math.PI) * b.arcH;
@@ -142,9 +209,7 @@ function animateBlockMap(blockMap, dt, reduced) {
       Math.abs(b.bodyMat.color.g - pal.body.g) +
       Math.abs(b.bodyMat.color.b - pal.body.b);
     if (diff > 0.004) {
-      b.bodyMat.color.lerp(pal.body, alpha);
-      b.capMat.color.lerp(pal.cap, alpha);
-      b.collarMat.color.lerp(pal.collar, alpha);
+      nLerp(b, pal, alpha);
       anim = true;
     } else {
       b.bodyMat.color.copy(pal.body);
@@ -153,6 +218,12 @@ function animateBlockMap(blockMap, dt, reduced) {
     }
   }
   return anim;
+}
+
+function nLerp(b, pal, alpha) {
+  b.bodyMat.color.lerp(pal.body, alpha);
+  b.capMat.color.lerp(pal.cap, alpha);
+  b.collarMat.color.lerp(pal.collar, alpha);
 }
 
 function initStudioWithPedestal(container, opts, pedOpts = { width: 13.0, depth: 5.2 }) {
@@ -183,7 +254,36 @@ function initStudioWithPedestal(container, opts, pedOpts = { width: 13.0, depth:
   return studio;
 }
 
-// 1. Stack & Balanced Brackets (and Monotonic Stack with variable widths)
+function scheduleBlockMove(b, targetPos, { animate, intro, delay = 0, arcH = 0.4, dropEnter = false }) {
+  const wasVis = b.visible;
+  b.visible = true;
+  if (intro || !animate) {
+    b.targetPos.copy(targetPos);
+    b.startPos.copy(targetPos);
+    b.grp.position.copy(targetPos);
+    b.moveT = 1;
+    b.delay = 0;
+    const pal = PALETTES[b.role] || PALETTES.base;
+    b.bodyMat.color.copy(pal.body);
+    b.capMat.color.copy(pal.cap);
+    b.collarMat.color.copy(pal.collar);
+  } else if (!wasVis && dropEnter) {
+    b.startPos.set(targetPos.x, targetPos.y + 1.85, targetPos.z);
+    b.targetPos.copy(targetPos);
+    b.grp.position.copy(b.startPos);
+    b.moveT = 0;
+    b.delay = delay;
+    b.arcH = 0;
+  } else if (!wasVis || b.targetPos.distanceTo(targetPos) > 0.05) {
+    b.startPos.copy(wasVis ? b.grp.position : targetPos.clone().add(new THREE.Vector3(0, 1.4, 0)));
+    b.targetPos.copy(targetPos);
+    b.moveT = 0;
+    b.delay = delay;
+    b.arcH = arcH;
+  }
+}
+
+// 1. Stack, Balanced Brackets & Monotonic Stack
 export function createStack3DScene(container, labelsById, { monotonic = false } = {}) {
   const ids = Object.keys(labelsById);
   const blockMap = new Map();
@@ -196,35 +296,31 @@ export function createStack3DScene(container, labelsById, { monotonic = false } 
     container,
     {
       legend: [
-        { color: '#10B981', label: 'Inbox / Push' },
-        { color: '#D946EF', label: 'Top' },
+        { color: '#10B981', label: 'Push (+)' },
+        { color: '#D946EF', label: 'Top of stack' },
         { color: '#0EA5E9', label: 'Stacked' },
-        { color: '#F43F5E', label: 'Popped' },
+        { color: '#F43F5E', label: 'Pop (−)' },
       ],
-      minVisibleW: 13.8,
-      minVisibleH: 8.2,
+      minVisibleW: 14.2,
+      minVisibleH: 8.6,
       cameraTarget: new THREE.Vector3(0, 1.85, 0),
-      ariaLabel: 'Interactive 3D stack visualization',
+      ariaLabel: 'Interactive 3D LIFO stack visualization',
       onFontsReady: () => redrawQueue.forEach((fn) => fn()),
       onStepFrame: (dt, reduced) => animateBlockMap(blockMap, dt, reduced),
     },
-    { width: 12.6, depth: 5.0, deckColor: 0xe0e7ff }
+    { width: 13.0, depth: 5.2, deckColor: 0xe0e7ff }
   );
 
   if (!studio) return { show() {}, destroy() {} };
   const { scene, maxAniso, track } = studio;
 
-  // Inbox pad (left), Stack glass sleeve (center), Outbox pad (right)
-  const padGeo = track(createChamferedRectGeometry(2.3, 0.14, 2.1, 0.14, 0.02));
-  const padMat = track(new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.4, roughness: 0.45 }));
-  [-3.6, 0, 3.6].forEach((x) => {
-    const pad = new THREE.Mesh(padGeo, padMat);
-    pad.position.set(x, DECK_Y - 0.06, 0);
-    pad.receiveShadow = true;
-    scene.add(pad);
-  });
+  addTrayPad(studio, redrawQueue, -3.75, 0, 'INPUT', { maxAniso });
+  addTrayPad(studio, redrawQueue, 0, 0, monotonic ? 'WAITING STACK' : 'STACK', { maxAniso });
+  addTrayPad(studio, redrawQueue, 3.75, 0, monotonic ? 'ANSWERED' : 'OUTPUT', { maxAniso });
 
-  // Translucent glass sleeve around center stack
+  addFeedArrow(studio, new THREE.Vector3(-2.45, DECK_Y + 0.25, 0), new THREE.Vector3(-1.25, DECK_Y + 0.25, 0), 0x10b981);
+  addFeedArrow(studio, new THREE.Vector3(1.25, DECK_Y + 0.25, 0), new THREE.Vector3(2.45, DECK_Y + 0.25, 0), 0xf43f5e);
+
   const sleeveH = 3.5;
   const sleeve = new THREE.Mesh(
     track(new THREE.BoxGeometry(2.15, sleeveH, 1.95)),
@@ -242,8 +338,9 @@ export function createStack3DScene(container, labelsById, { monotonic = false } 
 
   ids.forEach((id) => {
     const raw = Number(labelsById[id]);
-    const w = monotonic && Number.isFinite(raw) ? 0.9 + (raw / 8) * 1.1 : 1.58;
-    const b = makeBlock(studio, redrawQueue, labelsById[id], { w, h: 0.66, d: 1.38, maxAniso });
+    const w = monotonic && Number.isFinite(raw) ? 0.86 + (raw / 8) * 1.15 : 1.58;
+    const d = monotonic && Number.isFinite(raw) ? 0.86 + (raw / 8) * 1.05 : 1.38;
+    const b = makeBlock(studio, redrawQueue, labelsById[id], { w, h: 0.66, d, maxAniso });
     b.grp.visible = false;
     scene.add(b.grp);
     blockMap.set(id, b);
@@ -262,17 +359,21 @@ export function createStack3DScene(container, labelsById, { monotonic = false } 
 
   return {
     show(state = {}, { animate = true, intro = false } = {}) {
-      const { stack = [], inbox = null, out = null, peek = false } = state;
+      const { stack = [], inbox = null, out = [], peek = false } = state;
+      const outArr = Array.isArray(out) ? out : out ? [out] : [];
 
       const targets = new Map();
       stack.forEach((id, i) => {
         targets.set(id, {
           pos: new THREE.Vector3(0, DECK_Y + i * STEP_Y, 0),
           role: i === stack.length - 1 ? (peek ? 'peek' : 'top') : 'base',
+          idx: i,
         });
       });
-      if (inbox) targets.set(inbox, { pos: new THREE.Vector3(-3.6, DECK_Y, 0), role: 'inbox' });
-      if (out) targets.set(out, { pos: new THREE.Vector3(3.6, DECK_Y, 0), role: 'out' });
+      if (inbox) targets.set(inbox, { pos: new THREE.Vector3(-3.75, DECK_Y, 0), role: 'inbox', idx: 0 });
+      outArr.forEach((id, i) => {
+        targets.set(id, { pos: new THREE.Vector3(3.75, DECK_Y + i * STEP_Y, 0), role: 'out', idx: i });
+      });
 
       blockMap.forEach((b, id) => {
         const t = targets.get(id);
@@ -280,46 +381,25 @@ export function createStack3DScene(container, labelsById, { monotonic = false } 
           b.visible = false;
           return;
         }
-        const wasVis = b.visible;
-        b.visible = true;
         b.role = t.role;
-        if (intro || !animate || !wasVis) {
-          b.targetPos.copy(t.pos);
-          b.startPos.copy(t.pos);
-          b.grp.position.copy(t.pos);
-          b.moveT = 1;
-          const pal = PALETTES[b.role];
-          b.bodyMat.color.copy(pal.body);
-          b.capMat.color.copy(pal.cap);
-          b.collarMat.color.copy(pal.collar);
-        } else if (b.targetPos.distanceTo(t.pos) > 0.05) {
-          b.startPos.copy(b.grp.position);
-          b.targetPos.copy(t.pos);
-          b.moveT = 0;
-          b.arcH = Math.abs(b.startPos.x - t.pos.x) > 0.5 ? 2.1 : 0.25;
-        }
+        const movingAcross = b.visible && Math.abs(b.grp.position.x - t.pos.x) > 0.5;
+        scheduleBlockMove(b, t.pos, {
+          animate,
+          intro,
+          delay: !b.visible ? t.idx * 0.14 : 0,
+          arcH: movingAcross ? 2.15 : 0.22,
+          dropEnter: true,
+        });
       });
 
-      if (inbox) {
-        pushBadge.visible = true;
-        pushBadge.position.set(-3.6, DECK_Y + 1.45, 0);
-      } else {
-        pushBadge.visible = false;
-      }
+      pushBadge.visible = Boolean(inbox);
+      if (inbox) pushBadge.position.set(-3.75, DECK_Y + 1.48, 0);
 
-      if (stack.length > 0) {
-        topBadge.visible = true;
-        topBadge.position.set(0, DECK_Y + (stack.length - 1) * STEP_Y + 1.45, 0);
-      } else {
-        topBadge.visible = false;
-      }
+      topBadge.visible = stack.length > 0;
+      if (stack.length > 0) topBadge.position.set(0, DECK_Y + (stack.length - 1) * STEP_Y + 1.48, 0);
 
-      if (out) {
-        popBadge.visible = true;
-        popBadge.position.set(3.6, DECK_Y + 1.45, 0);
-      } else {
-        popBadge.visible = false;
-      }
+      popBadge.visible = outArr.length > 0;
+      if (outArr.length > 0) popBadge.position.set(3.75, DECK_Y + (outArr.length - 1) * STEP_Y + 1.48, 0);
 
       const topVal = stack.length ? labelsById[stack[stack.length - 1]] : '–';
       studio.setReadout(
@@ -334,14 +414,14 @@ export function createStack3DScene(container, labelsById, { monotonic = false } 
   };
 }
 
-// 2. Queues & Deques
+// 2. Queues (FIFO: INPUT on left -> QUEUE [rear..front] -> OUTPUT on right) & Deques (BACK on left <-> DEQUE <-> FRONT on right)
 export function createQueue3DScene(container, labelsById, { deque = false } = {}) {
   const ids = Object.keys(labelsById);
   const blockMap = new Map();
   const redrawQueue = [];
   let frontBadge;
   let backBadge;
-  let inboxBadge;
+  let inBadge;
   let outBadge;
 
   const studio = initStudioWithPedestal(
@@ -349,70 +429,89 @@ export function createQueue3DScene(container, labelsById, { deque = false } = {}
     {
       legend: deque
         ? [
-            { color: '#10B981', label: 'Front' },
+            { color: '#10B981', label: 'Back' },
             { color: '#0EA5E9', label: 'In deque' },
-            { color: '#8B5CF6', label: 'Back' },
-            { color: '#F43F5E', label: 'Removed' },
+            { color: '#D946EF', label: 'Front' },
+            { color: '#F43F5E', label: 'Popped' },
           ]
         : [
-            { color: '#10B981', label: 'Inbox / Enqueue' },
-            { color: '#0EA5E9', label: 'In queue' },
+            { color: '#10B981', label: 'Input / Enqueue' },
+            { color: '#0EA5E9', label: 'Waiting' },
             { color: '#D946EF', label: 'Front (next)' },
             { color: '#F43F5E', label: 'Dequeued' },
           ],
-      minVisibleW: 15.2,
-      minVisibleH: 8.6,
+      minVisibleW: 16.2,
+      minVisibleH: 8.8,
       cameraTarget: new THREE.Vector3(0, 1.2, 0),
       ariaLabel: deque ? 'Interactive 3D deque visualization' : 'Interactive 3D FIFO queue visualization',
       onFontsReady: () => redrawQueue.forEach((fn) => fn()),
       onStepFrame: (dt, reduced) => animateBlockMap(blockMap, dt, reduced),
     },
-    { width: 14.4, depth: 5.4, deckColor: 0xdbeafe }
+    { width: 15.2, depth: 5.4, deckColor: 0xdbeafe }
   );
 
   if (!studio) return { show() {}, destroy() {} };
   const { scene, maxAniso } = studio;
 
+  const LEFT_TRAY_X = -5.65;
+  const RIGHT_TRAY_X = 5.65;
+  addTrayPad(studio, redrawQueue, LEFT_TRAY_X, 0, deque ? 'BACK' : 'INPUT', { w: 2.0, d: 2.0, maxAniso });
+  addTrayPad(studio, redrawQueue, 0, 0, deque ? 'DEQUE' : 'QUEUE', { w: 7.4, d: 2.35, maxAniso });
+  addTrayPad(studio, redrawQueue, RIGHT_TRAY_X, 0, deque ? 'FRONT' : 'OUTPUT', { w: 2.0, d: 2.0, maxAniso });
+
+  addFeedArrow(studio, new THREE.Vector3(-4.5, DECK_Y + 0.25, 0), new THREE.Vector3(-3.8, DECK_Y + 0.25, 0), 0x10b981, {
+    doubleEnded: deque,
+  });
+  addFeedArrow(studio, new THREE.Vector3(3.8, DECK_Y + 0.25, 0), new THREE.Vector3(4.5, DECK_Y + 0.25, 0), 0xf43f5e, {
+    doubleEnded: deque,
+  });
+
   ids.forEach((id) => {
-    const b = makeBlock(studio, redrawQueue, labelsById[id], { w: 1.42, h: 0.72, d: 1.32, maxAniso });
+    const b = makeBlock(studio, redrawQueue, labelsById[id], { w: 1.38, h: 0.72, d: 1.32, maxAniso });
     b.grp.visible = false;
     scene.add(b.grp);
     blockMap.set(id, b);
   });
 
-  frontBadge = createPointerBadge3D(studio, redrawQueue, { label: 'front', color: 0xa21caf, width: 1.05, mono: true, stemLen: 0.28 });
-  backBadge = createPointerBadge3D(studio, redrawQueue, { label: 'back', color: 0x0284c7, width: 1.0, mono: true, stemLen: 0.28 });
-  inboxBadge = createPointerBadge3D(studio, redrawQueue, { label: 'in', color: 0x059669, width: 0.85, mono: true, stemLen: 0.24 });
+  frontBadge = createPointerBadge3D(studio, redrawQueue, { label: 'front', color: 0xa21caf, width: 1.02, mono: true, stemLen: 0.28 });
+  backBadge = createPointerBadge3D(studio, redrawQueue, { label: deque ? 'back' : 'rear', color: 0x059669, width: 0.98, mono: true, stemLen: 0.28 });
+  inBadge = createPointerBadge3D(studio, redrawQueue, { label: 'in', color: 0x059669, width: 0.85, mono: true, stemLen: 0.24 });
   outBadge = createPointerBadge3D(studio, redrawQueue, { label: 'out', color: 0xe11d48, width: 0.9, mono: true, stemLen: 0.24 });
   frontBadge.visible = false;
   backBadge.visible = false;
-  inboxBadge.visible = false;
+  inBadge.visible = false;
   outBadge.visible = false;
 
   studio.compile();
 
+  const SLOT_STEP = 1.68;
+
   return {
     show(state = {}, { animate = true, intro = false } = {}) {
-      const { line = [], inbox = null, out = null, front = null, back = null, peek = false } = state;
-      const pitch = 2.05;
-      const cx = ((line.length - 1) / 2) * pitch;
-
+      const { line = [], start = 0, inbox = null, out = null, front = null, back = null, peek = false } = state;
       const targets = new Map();
-      // In 2D queues/deques, index 0 is the back (left) or front (right) depending on lesson; keep consistent left->right order
-      line.forEach((id, i) => {
-        const x = i * pitch - cx;
-        let role = 'base';
-        if (!deque && i === 0) role = peek ? 'peek' : 'top';
-        if (deque && i === 0) role = 'peek';
-        if (deque && i === line.length - 1) role = 'inbox';
-        targets.set(id, { pos: new THREE.Vector3(x, DECK_Y, 0), role });
-      });
 
-      if (inbox) targets.set(inbox, { pos: new THREE.Vector3(cx + 2.6, DECK_Y, -1.45), role: 'inbox' });
-      const outId = out || front || back;
-      if (outId) {
-        const sideX = front ? cx + 2.5 : -(cx + 2.5);
-        targets.set(outId, { pos: new THREE.Vector3(sideX, DECK_Y, 1.45), role: 'out' });
+      if (deque) {
+        // Fixed 4-5 slot track matching 2D deques: index 0 is BACK (left), higher indices move toward FRONT (right)
+        line.forEach((id, i) => {
+          const slot = start + i;
+          const x = (slot - 2) * SLOT_STEP;
+          let role = 'base';
+          if (i === 0) role = 'inbox';
+          if (i === line.length - 1) role = 'top';
+          targets.set(id, { pos: new THREE.Vector3(x, DECK_Y, 0), role, order: i });
+        });
+        if (back) targets.set(back, { pos: new THREE.Vector3(LEFT_TRAY_X, DECK_Y, 0), role: 'out', order: 0 });
+        if (front) targets.set(front, { pos: new THREE.Vector3(RIGHT_TRAY_X, DECK_Y, 0), role: 'out', order: 0 });
+      } else {
+        // FIFO Queue matching 2D: line[0] is FRONT (rightmost), rear grows leftward toward INPUT!
+        line.forEach((id, i) => {
+          const x = 2.6 - i * SLOT_STEP;
+          const role = i === 0 ? (peek ? 'peek' : 'top') : 'base';
+          targets.set(id, { pos: new THREE.Vector3(x, DECK_Y, 0), role, order: i });
+        });
+        if (inbox) targets.set(inbox, { pos: new THREE.Vector3(LEFT_TRAY_X, DECK_Y, 0), role: 'inbox', order: 0 });
+        if (out) targets.set(out, { pos: new THREE.Vector3(RIGHT_TRAY_X, DECK_Y, 0), role: 'out', order: 0 });
       }
 
       blockMap.forEach((b, id) => {
@@ -421,52 +520,38 @@ export function createQueue3DScene(container, labelsById, { deque = false } = {}
           b.visible = false;
           return;
         }
-        const wasVis = b.visible;
-        b.visible = true;
         b.role = t.role;
-        if (intro || !animate || !wasVis) {
-          b.targetPos.copy(t.pos);
-          b.startPos.copy(t.pos);
-          b.grp.position.copy(t.pos);
-          b.moveT = 1;
-          const pal = PALETTES[b.role];
-          b.bodyMat.color.copy(pal.body);
-          b.capMat.color.copy(pal.cap);
-          b.collarMat.color.copy(pal.collar);
-        } else if (b.targetPos.distanceTo(t.pos) > 0.05) {
-          b.startPos.copy(b.grp.position);
-          b.targetPos.copy(t.pos);
-          b.moveT = 0;
-          b.arcH = Math.abs(b.startPos.z - t.pos.z) > 0.2 ? 0.95 : 0.2;
-        }
+        const movingAcross = b.visible && Math.abs(b.grp.position.x - t.pos.x) > 2.1;
+        const slidingInLane = b.visible && Math.abs(b.grp.position.x - t.pos.x) > 0.2 && !movingAcross;
+        scheduleBlockMove(b, t.pos, {
+          animate,
+          intro,
+          delay: !b.visible ? t.order * 0.14 : slidingInLane ? 0.28 + t.order * 0.1 : 0,
+          arcH: movingAcross ? 1.55 : 0.12,
+          dropEnter: true,
+        });
       });
 
       if (line.length > 0) {
-        const fPos = targets.get(deque ? line[line.length - 1] : line[0]).pos;
-        const bPos = targets.get(deque ? line[0] : line[line.length - 1]).pos;
+        const frontId = deque ? line[line.length - 1] : line[0];
+        const backId = deque ? line[0] : line[line.length - 1];
+        const fp = targets.get(frontId).pos;
+        const bp = targets.get(backId).pos;
         frontBadge.visible = true;
-        frontBadge.position.set(fPos.x, fPos.y + 1.55, fPos.z);
+        frontBadge.position.set(fp.x, fp.y + 1.55, 0);
         backBadge.visible = line.length > 1;
-        backBadge.position.set(bPos.x, bPos.y + 1.55, bPos.z);
+        backBadge.position.set(bp.x, bp.y + 1.55, 0);
       } else {
         frontBadge.visible = false;
         backBadge.visible = false;
       }
 
-      if (inbox) {
-        inboxBadge.visible = true;
-        inboxBadge.position.set(cx + 2.6, DECK_Y + 1.45, -1.45);
-      } else {
-        inboxBadge.visible = false;
-      }
+      inBadge.visible = Boolean(inbox);
+      if (inbox) inBadge.position.set(LEFT_TRAY_X, DECK_Y + 1.48, 0);
 
-      if (outId) {
-        const sideX = front ? cx + 2.5 : -(cx + 2.5);
-        outBadge.visible = true;
-        outBadge.position.set(sideX, DECK_Y + 1.45, 1.45);
-      } else {
-        outBadge.visible = false;
-      }
+      const outX = back ? LEFT_TRAY_X : out || front ? RIGHT_TRAY_X : null;
+      outBadge.visible = outX !== null;
+      if (outX !== null) outBadge.position.set(outX, DECK_Y + 1.48, 0);
 
       studio.setReadout(
         `<span>size = <strong>${line.length}</strong></span>`,
@@ -521,7 +606,6 @@ export function createArrayCells3DScene(container, { values, cells = 6, markers 
   if (!studio) return { show() {}, destroy() {} };
   const { scene, maxAniso, track } = studio;
 
-  // Render empty cell pads + bold dark index numerals 0..cells-1
   const cellGeo = track(createChamferedRectGeometry(1.62, 0.12, 1.62, 0.1, 0.02));
   const cellMat = track(new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.35, roughness: 0.45 }));
 
@@ -544,7 +628,17 @@ export function createArrayCells3DScene(container, { values, cells = 6, markers 
     scene.add(idxPlane);
   }
 
-  // Sliding window translucent frame for Monotonic Queue
+  // Wrap-around arrow from last cell back to cell 0 for Circular Buffer
+  if (!isWindow) {
+    addFeedArrow(
+      studio,
+      new THREE.Vector3(slotX(cells - 1), DECK_Y + 0.95, -1.15),
+      new THREE.Vector3(slotX(0), DECK_Y + 0.95, -1.15),
+      0x6d28d9,
+      { curvedArc: 1.15 }
+    );
+  }
+
   if (isWindow) {
     winFrame = new THREE.LineSegments(
       track(new THREE.EdgesGeometry(new THREE.BoxGeometry(PITCH * 3 - 0.18, 1.25, 1.95))),
@@ -582,13 +676,14 @@ export function createArrayCells3DScene(container, { values, cells = 6, markers 
       const foundSet = new Set(found);
 
       const targets = new Map();
+      let enterOrder = 0;
       row.forEach((id, i) => {
         if (!id) return;
         let role = 'base';
         if (foundSet.has(id)) role = 'found';
         else if (dimSet.has(id)) role = 'dim';
         else if (litSet.has(id)) role = 'lit';
-        targets.set(id, { pos: new THREE.Vector3(slotX(i), DECK_Y, 0), role, faded: dimSet.has(id) });
+        targets.set(id, { pos: new THREE.Vector3(slotX(i), DECK_Y, 0), role, faded: dimSet.has(id), order: enterOrder++ });
       });
 
       blockMap.forEach((b, id) => {
@@ -597,21 +692,15 @@ export function createArrayCells3DScene(container, { values, cells = 6, markers 
           b.visible = false;
           return;
         }
-        const wasVis = b.visible;
-        b.visible = true;
         b.role = t.role;
         b.faded = t.faded;
-        if (intro || !animate || !wasVis) {
-          b.targetPos.copy(t.pos);
-          b.startPos.copy(t.pos);
-          b.grp.position.copy(t.pos);
-          b.moveT = 1;
-        } else if (b.targetPos.distanceTo(t.pos) > 0.05) {
-          b.startPos.copy(b.grp.position);
-          b.targetPos.copy(t.pos);
-          b.moveT = 0;
-          b.arcH = 0.25;
-        }
+        scheduleBlockMove(b, t.pos, {
+          animate,
+          intro,
+          delay: !b.visible ? t.order * 0.14 : 0,
+          arcH: 0.25,
+          dropEnter: true,
+        });
       });
 
       if (headBadge && marks.head !== undefined) {
@@ -623,7 +712,6 @@ export function createArrayCells3DScene(container, { values, cells = 6, markers 
 
       if (tailBadge && marks.tail !== undefined) {
         tailBadge.visible = true;
-        // Staggered higher than headBadge so head === tail never overlaps!
         tailBadge.position.set(slotX(marks.tail), DECK_Y + 2.25, 0.25);
       } else if (tailBadge) {
         tailBadge.visible = false;
