@@ -9,11 +9,11 @@ import {
 } from './_studio3d.js';
 
 const PALETTES = {
-  neutral: { body: new THREE.Color('#BAE6FD'), cap: new THREE.Color('#0284C7') },
-  root: { body: new THREE.Color('#DDD6FE'), cap: new THREE.Color('#7C3AED') },
-  walk: { body: new THREE.Color('#FDE68A'), cap: new THREE.Color('#D97706') },
-  found: { body: new THREE.Color('#A7F3D0'), cap: new THREE.Color('#059669') },
-  tour: { body: new THREE.Color('#C4B5FD'), cap: new THREE.Color('#6D28D9') },
+  neutral: { body: new THREE.Color('#0EA5E9'), cap: new THREE.Color('#0284C7') },
+  root: { body: new THREE.Color('#8B5CF6'), cap: new THREE.Color('#6D28D9') },
+  walk: { body: new THREE.Color('#F59E0B'), cap: new THREE.Color('#B45309') },
+  found: { body: new THREE.Color('#10B981'), cap: new THREE.Color('#047857') },
+  tour: { body: new THREE.Color('#6366F1'), cap: new THREE.Color('#4338CA') },
 };
 
 function pathToPos(path, spread = [3.2, 1.75, 1.05]) {
@@ -102,7 +102,7 @@ export function createBST3DScene(container, { labels }) {
 
   const baseTop = new THREE.Mesh(
     track(new THREE.CylinderGeometry(5.4, 5.45, 0.14, 48)),
-    track(new THREE.MeshStandardMaterial({ color: 0xd9dfe6, metalness: 0.18, roughness: 0.72 }))
+    track(new THREE.MeshStandardMaterial({ color: 0xc7d2fe, metalness: 0.2, roughness: 0.64 }))
   );
   baseTop.scale.set(1, 1, 0.41);
   baseTop.position.y = 0.34;
@@ -176,7 +176,7 @@ export function createBST3DScene(container, { labels }) {
       cap.position.y = 0.35;
       g.add(cap);
 
-      const lbl = createLabelTexture(labels[id] ?? id, '#1A202C', { fontSize: 138, maxAniso });
+      const lbl = createLabelTexture(labels[id] ?? id, '#FFFFFF', { fontSize: 138, maxAniso });
       dTrack(lbl.texture);
       redrawQueue.push(lbl.redraw);
       const decal = new THREE.Mesh(

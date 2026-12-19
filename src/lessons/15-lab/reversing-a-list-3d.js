@@ -17,11 +17,11 @@ const DECK_TOP_Y = 0.6;
 const BAY_PAD_H = 0.055;
 
 const PALETTES = {
-  neutral: { body: new THREE.Color('#E5E9F0'), cap: new THREE.Color('#CFD6E0'), collar: new THREE.Color('#97A3B2') },
-  reversed: { body: new THREE.Color('#DCD2F2'), cap: new THREE.Color('#7C60B5'), collar: new THREE.Color('#5E4496') },
-  cur: { body: new THREE.Color('#FDE68A'), cap: new THREE.Color('#D97706'), collar: new THREE.Color('#B45309') },
-  prev: { body: new THREE.Color('#BAE6FD'), cap: new THREE.Color('#0284C7'), collar: new THREE.Color('#0369A1') },
-  next: { body: new THREE.Color('#FBCFE8'), cap: new THREE.Color('#DB2777'), collar: new THREE.Color('#9D174D') },
+  neutral: { body: new THREE.Color('#0EA5E9'), cap: new THREE.Color('#0284C7'), collar: new THREE.Color('#0369A1') },
+  reversed: { body: new THREE.Color('#8B5CF6'), cap: new THREE.Color('#6D28D9'), collar: new THREE.Color('#4C1D95') },
+  cur: { body: new THREE.Color('#F59E0B'), cap: new THREE.Color('#B45309'), collar: new THREE.Color('#78350F') },
+  prev: { body: new THREE.Color('#14B8A6'), cap: new THREE.Color('#0F766E'), collar: new THREE.Color('#115E59') },
+  next: { body: new THREE.Color('#EC4899'), cap: new THREE.Color('#BE185D'), collar: new THREE.Color('#831843') },
 };
 
 export function createReversingList3DScene(container, labels) {
@@ -180,8 +180,8 @@ export function createReversingList3DScene(container, labels) {
     grp.add(cap);
 
     const val = labels[key];
-    const fLbl = createLabelTexture(val, '#1A202C', { maxAniso });
-    const tLbl = createLabelTexture(val, '#1E2430', { borderTick: true, maxAniso });
+    const fLbl = createLabelTexture(val, '#FFFFFF', { maxAniso });
+    const tLbl = createLabelTexture(val, '#FFFFFF', { borderTick: true, maxAniso });
     track(fLbl.texture);
     track(tLbl.texture);
     redrawQueue.push(fLbl.redraw, tLbl.redraw);

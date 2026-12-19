@@ -16,11 +16,11 @@ const DECK_TOP_Y = 0.6;
 const BAY_PAD_H = 0.055;
 
 const PALETTES = {
-  neutral: { body: new THREE.Color('#E5E9F0'), cap: new THREE.Color('#CFD6E0'), collar: new THREE.Color('#97A3B2'), lightText: false },
-  left: { body: new THREE.Color('#BAE6FD'), cap: new THREE.Color('#0284C7'), collar: new THREE.Color('#0369A1'), lightText: false },
-  right: { body: new THREE.Color('#FBCFE8'), cap: new THREE.Color('#DB2777'), collar: new THREE.Color('#9D174D'), lightText: false },
-  found: { body: new THREE.Color('#A7F3D0'), cap: new THREE.Color('#059669'), collar: new THREE.Color('#047857'), lightText: false },
-  out: { body: new THREE.Color('#CBD5E1'), cap: new THREE.Color('#94A3B8'), collar: new THREE.Color('#64748B'), lightText: false },
+  neutral: { body: new THREE.Color('#6366F1'), cap: new THREE.Color('#4338CA'), collar: new THREE.Color('#312E81') },
+  left: { body: new THREE.Color('#0EA5E9'), cap: new THREE.Color('#0284C7'), collar: new THREE.Color('#0369A1') },
+  right: { body: new THREE.Color('#EC4899'), cap: new THREE.Color('#BE185D'), collar: new THREE.Color('#9D174D') },
+  found: { body: new THREE.Color('#10B981'), cap: new THREE.Color('#047857'), collar: new THREE.Color('#065F46') },
+  out: { body: new THREE.Color('#64748B'), cap: new THREE.Color('#475569'), collar: new THREE.Color('#334155') },
 };
 
 export function createTwoPointers3DScene(container, { values, target }) {
@@ -232,8 +232,8 @@ export function createTwoPointers3DScene(container, { values, target }) {
     cap.castShadow = true;
     grp.add(cap);
 
-    const fLbl = createLabelTexture(val, '#1A202C', { maxAniso });
-    const tLbl = createLabelTexture(val, '#1E2430', { borderTick: true, maxAniso });
+    const fLbl = createLabelTexture(val, '#FFFFFF', { maxAniso });
+    const tLbl = createLabelTexture(val, '#FFFFFF', { borderTick: true, maxAniso });
     track(fLbl.texture);
     track(tLbl.texture);
     redrawQueue.push(fLbl.redraw, tLbl.redraw);

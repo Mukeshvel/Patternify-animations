@@ -17,11 +17,11 @@ const INBOX_X = -3.4;
 const OUTBOX_X = 3.4;
 
 const PALETTES = {
-  base: { body: new THREE.Color('#BAE6FD'), cap: new THREE.Color('#38BDF8') },
-  top: { body: new THREE.Color('#F5D0FE'), cap: new THREE.Color('#C026D3') },
-  peek: { body: new THREE.Color('#DDD6FE'), cap: new THREE.Color('#7C3AED') },
-  out: { body: new THREE.Color('#FECDD3'), cap: new THREE.Color('#E11D48') },
-  inbox: { body: new THREE.Color('#BBF7D0'), cap: new THREE.Color('#16A34A') },
+  base: { body: new THREE.Color('#0EA5E9'), cap: new THREE.Color('#0284C7') },
+  top: { body: new THREE.Color('#D946EF'), cap: new THREE.Color('#A21CAF') },
+  peek: { body: new THREE.Color('#8B5CF6'), cap: new THREE.Color('#6D28D9') },
+  out: { body: new THREE.Color('#F43F5E'), cap: new THREE.Color('#BE123C') },
+  inbox: { body: new THREE.Color('#10B981'), cap: new THREE.Color('#059669') },
 };
 
 export function createStacks3DScene(container, items) {
@@ -105,26 +105,27 @@ export function createStacks3DScene(container, items) {
   scene.add(shadowPlane);
 
   const darkMat = track(new THREE.MeshStandardMaterial({ color: 0x262d38, metalness: 0.72, roughness: 0.34, roughnessMap: metal.roughness }));
-  const deckMat = track(new THREE.MeshStandardMaterial({ color: 0xd9dfe6, metalness: 0.18, roughness: 0.72 }));
-
-  const makePedestal = (x, w, d) => {
+  const makePedestal = (x, w, d, deckHex) => {
     const plinth = new THREE.Mesh(track(createChamferedRectGeometry(w, 0.34, d, 0.12, 0.02)), darkMat);
     plinth.position.set(x, 0.06, 0);
     plinth.castShadow = true;
     plinth.receiveShadow = true;
     scene.add(plinth);
 
-    const top = new THREE.Mesh(track(createChamferedRectGeometry(w - 0.14, 0.16, d - 0.14, 0.08, 0.015)), deckMat);
+    const top = new THREE.Mesh(
+      track(createChamferedRectGeometry(w - 0.14, 0.16, d - 0.14, 0.08, 0.015)),
+      track(new THREE.MeshStandardMaterial({ color: deckHex, metalness: 0.22, roughness: 0.6 }))
+    );
     top.position.set(x, 0.4, 0);
     top.castShadow = true;
     top.receiveShadow = true;
     scene.add(top);
   };
 
-  // Center stack pedestal + left/right trays
-  makePedestal(0, 2.8, 2.6);
-  makePedestal(INBOX_X, 2.3, 2.2);
-  makePedestal(OUTBOX_X, 2.3, 2.2);
+  // Center stack pedestal + left/right trays (color-coded)
+  makePedestal(0, 2.8, 2.6, 0xc4b5fd);
+  makePedestal(INBOX_X, 2.3, 2.2, 0xa7f3d0);
+  makePedestal(OUTBOX_X, 2.3, 2.2, 0xfecdd3);
 
   // Translucent purple acrylic stack chute
   const chuteW = 2.08;
@@ -189,7 +190,7 @@ export function createStacks3DScene(container, items) {
     cap.position.y = BLOCK_H - 0.01;
     grp.add(cap);
 
-    const fLbl = createLabelTexture(label, '#1A202C', { fontSize: 130, maxAniso });
+    const fLbl = createLabelTexture(label, '#FFFFFF', { fontSize: 130, maxAniso });
     track(fLbl.texture);
     redrawQueue.push(fLbl.redraw);
     const frontDecal = new THREE.Mesh(
@@ -225,10 +226,10 @@ export function createStacks3DScene(container, items) {
     track(lbl.texture);
     redrawQueue.push(lbl.redraw);
     const face = new THREE.Mesh(
-      track(new THREE.PlaneGeometry(1.05, 0.4)),
+      track(new THREE.PlaneGeometry(1.08, 0.42)),
       track(new THREE.MeshBasicMaterial({ map: lbl.texture, transparent: true, depthWrite: false }))
     );
-    face.position.set(0, 0, 0.18);
+    face.position.set(0, 0, 0.19);
     g.add(face);
     g.visible = false;
     scene.add(g);

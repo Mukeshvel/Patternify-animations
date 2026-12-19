@@ -18,10 +18,10 @@ const NODE_POS = {
 };
 
 const PALETTES = {
-  neutral: { body: new THREE.Color('#E5E9F0'), cap: new THREE.Color('#94A3B8') },
-  lit: { body: new THREE.Color('#BAE6FD'), cap: new THREE.Color('#0284C7') },
-  found: { body: new THREE.Color('#A7F3D0'), cap: new THREE.Color('#059669') },
-  start: { body: new THREE.Color('#DDD6FE'), cap: new THREE.Color('#7C3AED') },
+  neutral: { body: new THREE.Color('#64748B'), cap: new THREE.Color('#475569') },
+  lit: { body: new THREE.Color('#0EA5E9'), cap: new THREE.Color('#0284C7') },
+  found: { body: new THREE.Color('#10B981'), cap: new THREE.Color('#047857') },
+  start: { body: new THREE.Color('#8B5CF6'), cap: new THREE.Color('#6D28D9') },
 };
 
 export function createBFS3DScene(container, { nodes, edges }) {
@@ -86,7 +86,7 @@ export function createBFS3DScene(container, { nodes, edges }) {
   scene.add(shadowPlane);
 
   const darkMat = track(new THREE.MeshStandardMaterial({ color: 0x262d38, metalness: 0.72, roughness: 0.34, roughnessMap: metal.roughness }));
-  const deckMat = track(new THREE.MeshStandardMaterial({ color: 0xd9dfe6, metalness: 0.18, roughness: 0.72 }));
+  const deckMat = track(new THREE.MeshStandardMaterial({ color: 0xc7d2fe, metalness: 0.2, roughness: 0.64 }));
 
   // Graph pedestal (left)
   const gPlinth = new THREE.Mesh(track(createChamferedRectGeometry(6.4, 0.3, 2.8, 0.16, 0.02)), darkMat);
@@ -142,7 +142,7 @@ export function createBFS3DScene(container, { nodes, edges }) {
     cap.position.y = 0.35;
     g.add(cap);
 
-    const lbl = createLabelTexture(cfg.label, '#1A202C', { fontSize: 144, maxAniso });
+    const lbl = createLabelTexture(cfg.label, '#FFFFFF', { fontSize: 144, maxAniso });
     track(lbl.texture);
     redrawQueue.push(lbl.redraw);
     const decal = new THREE.Mesh(
@@ -209,7 +209,7 @@ export function createBFS3DScene(container, { nodes, edges }) {
 
     const mesh = new THREE.Mesh(
       track(createChamferedRectGeometry(0.82, 0.72, 0.82, 0.06, 0.02)),
-      track(new THREE.MeshPhysicalMaterial({ color: 0xbae6fd, metalness: 0.14, roughness: 0.36, clearcoat: 0.2 }))
+      track(new THREE.MeshPhysicalMaterial({ color: 0x0ea5e9, metalness: 0.16, roughness: 0.34, clearcoat: 0.25 }))
     );
     mesh.position.y = -0.36;
     mesh.castShadow = true;
@@ -217,7 +217,7 @@ export function createBFS3DScene(container, { nodes, edges }) {
 
     const texMap = {};
     ['A', 'B', 'C', 'D', 'E', 'F'].forEach((ch) => {
-      const l = createLabelTexture(ch, '#0F172A', { fontSize: 136, maxAniso });
+      const l = createLabelTexture(ch, '#FFFFFF', { fontSize: 136, maxAniso });
       track(l.texture);
       redrawQueue.push(l.redraw);
       texMap[ch] = l.texture;
