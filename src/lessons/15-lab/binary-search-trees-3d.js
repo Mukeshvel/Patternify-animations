@@ -5,6 +5,7 @@ import {
   createChamferedRectGeometry,
   createContactShadowTexture,
   createLabelTexture,
+  createPointerBadge3D,
   createStudio3D,
 } from './_studio3d.js';
 
@@ -13,16 +14,16 @@ const PALETTES = {
   root: { body: new THREE.Color('#8B5CF6'), cap: new THREE.Color('#6D28D9') },
   walk: { body: new THREE.Color('#F59E0B'), cap: new THREE.Color('#B45309') },
   found: { body: new THREE.Color('#10B981'), cap: new THREE.Color('#047857') },
-  tour: { body: new THREE.Color('#6366F1'), cap: new THREE.Color('#4338CA') },
+  tour: { body: new THREE.Color('#EC4899'), cap: new THREE.Color('#BE185D') },
 };
 
-function pathToPos(path, spread = [3.2, 1.75, 1.05]) {
-  let x = 0;
-  let y = 3.85;
+function pathToPos(path, centerShiftX = 0, spread = [2.8, 1.55, 0.95]) {
+  let x = centerShiftX;
+  let y = 4.05;
   for (let i = 0; i < path.length; i++) {
     const step = spread[i] ?? 0.85;
     x += path[i] === 'L' ? -step : step;
-    y -= 1.05;
+    y -= 1.0;
   }
   return new THREE.Vector3(x, y, 0);
 }
@@ -30,19 +31,23 @@ function pathToPos(path, spread = [3.2, 1.75, 1.05]) {
 export function createBST3DScene(container, { labels }) {
   const dynamicGroup = new THREE.Group();
   const nodeEntries = [];
+  const edgeEntries = [];
   const redrawQueue = [];
   let dynamicDisposables = [];
+  let walkBadge;
+  let walkTimer = 0;
+  let tourTimer = 0;
 
   const studio = createStudio3D(container, {
     legend: [
-      { color: '#7C3AED', label: 'Root' },
-      { color: '#D97706', label: 'Compare path' },
-      { color: '#059669', label: 'Found / Inserted' },
-      { color: '#0284C7', label: 'Tree node' },
+      { color: '#8B5CF6', label: 'Root' },
+      { color: '#F59E0B', label: 'Compare path' },
+      { color: '#10B981', label: 'Found / Inserted' },
+      { color: '#EC4899', label: 'In-order visit' },
     ],
     minVisibleW: 14.5,
-    minVisibleH: 7.8,
-    cameraTarget: new THREE.Vector3(0, 2.0, 0),
+    minVisibleH: 8.2,
+    cameraTarget: new THREE.Vector3(0, 2.2, 0),
     ariaLabel: 'Interactive 3D binary search tree visualization',
     onFontsReady: () => redrawQueue.forEach((fn) => fn()),
     onStepFrame: (dt, reduced) => {
@@ -62,6 +67,18 @@ export function createBST3DScene(container, { labels }) {
         } else {
           n.bodyMat.color.copy(pal.body);
           n.capMat.color.copy(pal.cap);
+        }
+      }
+      for (const e of edgeEntries) {
+        const diff =
+          Math.abs(e.mat.color.r - e.targetColor.r) +
+          Math.abs(e.mat.color.g - e.targetColor.g) +
+          Math.abs(e.mat.color.b - e.targetColor.b);
+        if (diff > 0.004) {
+          e.mat.color.lerp(e.targetColor, alpha);
+          anim = true;
+        } else {
+          e.mat.color.copy(e.targetColor);
         }
       }
       return anim;
@@ -89,10 +106,9 @@ export function createBST3DScene(container, { labels }) {
   shadowPlane.position.y = 0.002;
   scene.add(shadowPlane);
 
-  // Rounded studio pedestal
   const baseDark = new THREE.Mesh(
-    track(new THREE.CylinderGeometry(5.6, 5.8, 0.28, 48)),
-    track(new THREE.MeshStandardMaterial({ color: 0x262d38, metalness: 0.72, roughness: 0.34, roughnessMap: metal.roughness }))
+    track(new THREE.CylinderGeometry(5.8, 6.0, 0.28, 48)),
+    track(new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.65, roughness: 0.36, roughnessMap: metal.roughness }))
   );
   baseDark.scale.set(1, 1, 0.42);
   baseDark.position.y = 0.14;
@@ -101,8 +117,8 @@ export function createBST3DScene(container, { labels }) {
   scene.add(baseDark);
 
   const baseTop = new THREE.Mesh(
-    track(new THREE.CylinderGeometry(5.4, 5.45, 0.14, 48)),
-    track(new THREE.MeshStandardMaterial({ color: 0xc7d2fe, metalness: 0.2, roughness: 0.64 }))
+    track(new THREE.CylinderGeometry(5.6, 5.65, 0.14, 48)),
+    track(new THREE.MeshStandardMaterial({ color: 0xc7d2fe, metalness: 0.2, roughness: 0.58 }))
   );
   baseTop.scale.set(1, 1, 0.41);
   baseTop.position.y = 0.34;
@@ -111,11 +127,15 @@ export function createBST3DScene(container, { labels }) {
 
   scene.add(dynamicGroup);
 
+  walkBadge = createPointerBadge3D(studio, redrawQueue, { label: 'step', color: 0xf59e0b, width: 1.1, stemLen: 0.24 });
+  walkBadge.visible = false;
+
   const clearDynamic = () => {
     while (dynamicGroup.children.length) dynamicGroup.remove(dynamicGroup.children[0]);
     dynamicDisposables.forEach((d) => d.dispose());
     dynamicDisposables = [];
     nodeEntries.length = 0;
+    edgeEntries.length = 0;
   };
 
   let lastTreeSig = '';
@@ -130,28 +150,33 @@ export function createBST3DScene(container, { labels }) {
     };
 
     const entries = Object.entries(treeMap);
+    // Center skewed trees (like k10..k40 all-R) cleanly over the pedestal
+    const allRight = entries.length > 1 && entries.every(([, p]) => !p.includes('L'));
+    const centerShiftX = allRight ? -2.4 : 0;
+
     const posByPath = new Map();
-    entries.forEach(([id, path]) => posByPath.set(path, pathToPos(path)));
+    const idByPath = new Map();
+    entries.forEach(([id, path]) => {
+      posByPath.set(path, pathToPos(path, centerShiftX));
+      idByPath.set(path, id);
+    });
 
-    const strutMat = dTrack(new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.6, roughness: 0.32 }));
-    const hotStrutMat = dTrack(new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.45, roughness: 0.3 }));
-
-    // Edges
-    entries.forEach(([, path]) => {
+    entries.forEach(([id, path]) => {
       if (!path) return;
       const parentPath = path.slice(0, -1);
       const p0 = posByPath.get(parentPath);
       const p1 = posByPath.get(path);
       if (!p0 || !p1) return;
       const dist = p0.distanceTo(p1);
-      const cyl = new THREE.Mesh(dTrack(new THREE.CylinderGeometry(0.06, 0.06, dist, 12)), strutMat);
+      const mat = dTrack(new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.55, roughness: 0.34 }));
+      const cyl = new THREE.Mesh(dTrack(new THREE.CylinderGeometry(0.065, 0.065, dist, 12)), mat);
       cyl.position.copy(p0).add(p1).multiplyScalar(0.5);
       cyl.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), p1.clone().sub(p0).normalize());
       cyl.castShadow = true;
       dynamicGroup.add(cyl);
+      edgeEntries.push({ parentId: idByPath.get(parentPath), childId: id, mat, targetColor: new THREE.Color(0x64748b) });
     });
 
-    // Nodes
     entries.forEach(([id, path]) => {
       const pos = posByPath.get(path);
       const g = new THREE.Group();
@@ -170,13 +195,13 @@ export function createBST3DScene(container, { labels }) {
       );
       const capMat = dTrack(new THREE.MeshStandardMaterial({ color: PALETTES.neutral.cap.clone(), metalness: 0.22, roughness: 0.35 }));
 
-      const body = new THREE.Mesh(dTrack(createChamferedRectGeometry(1.02, 0.72, 0.78, 0.08, 0.02)), bodyMat);
+      const body = new THREE.Mesh(dTrack(createChamferedRectGeometry(1.02, 0.72, 0.78, 0.1, 0.024)), bodyMat);
       body.position.y = -0.36;
       body.castShadow = true;
       body.receiveShadow = true;
       g.add(body);
 
-      const cap = new THREE.Mesh(dTrack(createChamferedRectGeometry(0.9, 0.04, 0.66, 0.06, 0.01)), capMat);
+      const cap = new THREE.Mesh(dTrack(createChamferedRectGeometry(0.9, 0.04, 0.66, 0.08, 0.01)), capMat);
       cap.position.y = 0.35;
       g.add(cap);
 
@@ -185,35 +210,43 @@ export function createBST3DScene(container, { labels }) {
       redrawQueue.push(lbl.redraw);
       const decal = new THREE.Mesh(
         dTrack(new THREE.PlaneGeometry(0.72, 0.56)),
-        dTrack(new THREE.MeshBasicMaterial({ map: lbl.texture, transparent: true, depthWrite: false }))
+        dTrack(new THREE.MeshBasicMaterial({ map: lbl.texture, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }))
       );
-      decal.position.set(0, 0, 0.41);
+      decal.position.set(0, 0, 0.42);
       g.add(decal);
 
-      nodeEntries.push({ id, path, role: path === '' ? 'root' : 'neutral', bodyMat, capMat, hotStrutMat });
+      nodeEntries.push({ id, path, pos, role: path === '' ? 'root' : 'neutral', bodyMat, capMat });
     });
 
-    // Ghost miss slot
     if (ghostPath) {
       const pPos = posByPath.get(ghostPath.slice(0, -1));
-      const gPos = pathToPos(ghostPath);
+      const gPos = pathToPos(ghostPath, centerShiftX);
       if (pPos) {
         const dist = pPos.distanceTo(gPos);
         const cyl = new THREE.Mesh(
-          dTrack(new THREE.CylinderGeometry(0.045, 0.045, dist, 10)),
-          dTrack(new THREE.MeshBasicMaterial({ color: 0xe11d48, transparent: true, opacity: 0.45 }))
+          dTrack(new THREE.CylinderGeometry(0.05, 0.05, dist, 10)),
+          dTrack(new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.65 }))
         );
         cyl.position.copy(pPos).add(gPos).multiplyScalar(0.5);
         cyl.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), gPos.clone().sub(pPos).normalize());
         dynamicGroup.add(cyl);
       }
-      const ghostGeo = dTrack(createChamferedRectGeometry(0.98, 0.68, 0.74, 0.08, 0.02));
+      const ghostGeo = dTrack(createChamferedRectGeometry(0.98, 0.68, 0.74, 0.1, 0.02));
       const ghost = new THREE.LineSegments(
         dTrack(new THREE.EdgesGeometry(ghostGeo)),
-        dTrack(new THREE.LineBasicMaterial({ color: 0xe11d48, transparent: true, opacity: 0.8 }))
+        dTrack(new THREE.LineBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.9 }))
       );
       ghost.position.copy(gPos).add(new THREE.Vector3(0, -0.34, 0));
       dynamicGroup.add(ghost);
+
+      const qLbl = createLabelTexture('?', '#F43F5E', { fontSize: 150, maxAniso });
+      dTrack(qLbl.texture);
+      const qDecal = new THREE.Mesh(
+        dTrack(new THREE.PlaneGeometry(0.64, 0.54)),
+        dTrack(new THREE.MeshBasicMaterial({ map: qLbl.texture, transparent: true, depthWrite: false }))
+      );
+      qDecal.position.copy(gPos).add(new THREE.Vector3(0, 0, 0.42));
+      dynamicGroup.add(qDecal);
     }
   };
 
@@ -221,35 +254,102 @@ export function createBST3DScene(container, { labels }) {
 
   return {
     show(state = {}, { animate = true, intro = false } = {}) {
-      const { tree = {}, walk = [], found = [], lit = [], ghost = null, tour = null, notes = [] } = state;
+      window.clearTimeout(walkTimer);
+      window.clearTimeout(tourTimer);
+      const { tree = {}, walk = [], found = [], lit = [], ghost = null, tour = null, notes = [], levels = false } = state;
       buildTree(tree, ghost);
 
-      const walkSet = new Set(walk);
-      const foundSet = new Set([...found, ...lit]);
-      nodeEntries.forEach((n) => {
-        if (foundSet.has(n.id)) n.role = 'found';
-        else if (walkSet.has(n.id)) n.role = 'walk';
-        else if (tour === 'in') n.role = 'tour';
-        else if (n.path === '') n.role = 'root';
-        else n.role = 'neutral';
+      const applyRoles = (activeWalkCount, activeTourId = null) => {
+        const activeWalk = walk.slice(0, activeWalkCount);
+        const walkSet = new Set(activeWalk);
+        const foundSet = new Set(activeWalkCount >= walk.length ? [...found, ...lit] : []);
 
-        if (intro || !animate) {
-          const pal = PALETTES[n.role];
-          n.bodyMat.color.copy(pal.body);
-          n.capMat.color.copy(pal.cap);
+        nodeEntries.forEach((n) => {
+          if (activeTourId === n.id) n.role = 'tour';
+          else if (foundSet.has(n.id)) n.role = 'found';
+          else if (walkSet.has(n.id)) n.role = 'walk';
+          else if (n.path === '') n.role = 'root';
+          else n.role = 'neutral';
+
+          if (intro || !animate) {
+            const pal = PALETTES[n.role];
+            n.bodyMat.color.copy(pal.body);
+            n.capMat.color.copy(pal.cap);
+          }
+        });
+
+        edgeEntries.forEach((e) => {
+          const inWalk = walkSet.has(e.parentId) && (walkSet.has(e.childId) || foundSet.has(e.childId));
+          e.targetColor.setHex(inWalk ? 0xf59e0b : 0x64748b);
+          if (intro || !animate) e.mat.color.copy(e.targetColor);
+        });
+
+        const focusId = activeTourId || (activeWalk.length ? activeWalk[activeWalk.length - 1] : null);
+        const focusNode = nodeEntries.find((n) => n.id === focusId);
+        if (focusNode) {
+          walkBadge.visible = true;
+          walkBadge.position.set(focusNode.pos.x, focusNode.pos.y + 0.56, focusNode.pos.z);
+        } else {
+          walkBadge.visible = false;
         }
-      });
+        studio.requestRender();
+      };
 
-      const lastNote = notes.length ? notes[notes.length - 1] : tour === 'in' ? '20 30 40 45 50 60 70 80' : 'left < node < right';
-      const nodeCount = Object.keys(tree).length;
-      studio.setReadout(
-        `<span style="color:#5E4496;">${lastNote}</span>`,
-        `<span>nodes = <strong>${nodeCount}</strong></span><span style="color:#CBD5E1;">·</span><span>visited = <strong style="color:#D97706;">${walk.length || '–'}</strong></span>`
-      );
+      if (tour === 'in') {
+        // Compute in-order sequence from tree
+        const byPath = new Map(nodeEntries.map((n) => [n.path, n.id]));
+        const order = [];
+        const dfs = (p) => {
+          if (!byPath.has(p)) return;
+          dfs(`${p}L`);
+          order.push(byPath.get(p));
+          dfs(`${p}R`);
+        };
+        dfs('');
 
-      studio.requestRender();
+        let idx = 0;
+        const stepTour = () => {
+          if (idx >= order.length) return;
+          applyRoles(0, order[idx]);
+          studio.setReadout(
+            `<span style="color:#BE185D;">In-order: ${order.slice(0, idx + 1).map((id) => labels[id]).join(' → ')}</span>`,
+            `<span>sorted = <strong>${idx + 1}/${order.length}</strong></span><span style="color:#CBD5E1;">·</span><span>left → node → right</span>`
+          );
+          idx++;
+          tourTimer = window.setTimeout(stepTour, 520);
+        };
+        stepTour();
+      } else if (walk.length > 1 && animate && !intro) {
+        let stepCount = 1;
+        const advanceWalk = () => {
+          applyRoles(stepCount);
+          const noteText = notes[stepCount - 1] || notes[notes.length - 1] || 'Comparing…';
+          studio.setReadout(
+            `<span style="color:#5E4496;">${noteText}</span>`,
+            `<span>nodes = <strong>${Object.keys(tree).length}</strong></span><span style="color:#CBD5E1;">·</span><span>visited = <strong style="color:#D97706;">${stepCount}</strong></span>`
+          );
+          if (stepCount < walk.length) {
+            stepCount++;
+            walkTimer = window.setTimeout(advanceWalk, 620);
+          }
+        };
+        advanceWalk();
+      } else {
+        applyRoles(walk.length);
+        const lastNote = notes.length
+          ? notes[notes.length - 1]
+          : levels
+            ? 'Skewed chain: O(n) height = 4'
+            : 'left < node < right';
+        studio.setReadout(
+          `<span style="color:#5E4496;">${lastNote}</span>`,
+          `<span>nodes = <strong>${Object.keys(tree).length}</strong></span><span style="color:#CBD5E1;">·</span><span>visited = <strong style="color:#D97706;">${walk.length || '–'}</strong></span>`
+        );
+      }
     },
     destroy() {
+      window.clearTimeout(walkTimer);
+      window.clearTimeout(tourTimer);
       clearDynamic();
       studio.dispose();
     },

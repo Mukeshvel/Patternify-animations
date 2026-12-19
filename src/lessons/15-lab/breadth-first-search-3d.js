@@ -4,6 +4,7 @@ import {
   createChamferedRectGeometry,
   createContactShadowTexture,
   createLabelTexture,
+  createPointerBadge3D,
   createStudio3D,
   createStudioPedestal,
 } from './_studio3d.js';
@@ -27,18 +28,20 @@ const PALETTES = {
 export function createBFS3DScene(container, { nodes, edges }) {
   const nodeMeshes = new Map();
   const edgeMeshes = new Map();
+  const distBadges = new Map();
   const queueSlots = [];
   const redrawQueue = [];
+  let focusBadge;
 
   const studio = createStudio3D(container, {
     legend: [
-      { color: '#7C3AED', label: 'Start (A)' },
-      { color: '#0284C7', label: 'In queue' },
-      { color: '#059669', label: 'Visited' },
+      { color: '#8B5CF6', label: 'Start (A)' },
+      { color: '#0EA5E9', label: 'In queue' },
+      { color: '#10B981', label: 'Visited' },
     ],
-    minVisibleW: 15.0,
-    minVisibleH: 7.8,
-    cameraTarget: new THREE.Vector3(0.4, 2.0, 0),
+    minVisibleW: 15.2,
+    minVisibleH: 8.2,
+    cameraTarget: new THREE.Vector3(0.4, 2.05, 0),
     ariaLabel: 'Interactive 3D breadth-first search graph and FIFO queue visualization',
     onFontsReady: () => redrawQueue.forEach((fn) => fn()),
     onStepFrame: (dt, reduced) => {
@@ -97,7 +100,6 @@ export function createBFS3DScene(container, { nodes, edges }) {
 
   createStudioPedestal(studio, { width: 6.4, depth: 2.8, x: -1.6, deckColor: 0xc7d2fe, plinthColor: 0x334155 });
 
-  // Edges
   edges.forEach(([u, v]) => {
     const p0 = NODE_POS[u];
     const p1 = NODE_POS[v];
@@ -111,7 +113,39 @@ export function createBFS3DScene(container, { nodes, edges }) {
     edgeMeshes.set(`${u}-${v}`, { cyl, mat, targetColor: new THREE.Color(0x64748b) });
   });
 
-  // Graph nodes
+  // Distance badges (0, 1, 2)
+  const distTex = {};
+  [0, 1, 2].forEach((d) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 128;
+    const ctx = canvas.getContext('2d');
+    const draw = () => {
+      ctx.clearRect(0, 0, 128, 128);
+      ctx.fillStyle = d === 0 ? '#6D28D9' : d === 1 ? '#0284C7' : '#059669';
+      ctx.beginPath();
+      ctx.arc(64, 64, 52, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = 8;
+      ctx.stroke();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '800 66px "IBM Plex Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(d), 64, 68);
+    };
+    draw();
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    track(tex);
+    redrawQueue.push(() => {
+      draw();
+      tex.needsUpdate = true;
+    });
+    distTex[d] = tex;
+  });
+
   Object.entries(nodes).forEach(([id, cfg]) => {
     const g = new THREE.Group();
     g.position.copy(NODE_POS[id]);
@@ -144,13 +178,26 @@ export function createBFS3DScene(container, { nodes, edges }) {
     redrawQueue.push(lbl.redraw);
     const decal = new THREE.Mesh(
       track(new THREE.PlaneGeometry(0.68, 0.56)),
-      track(new THREE.MeshBasicMaterial({ map: lbl.texture, transparent: true, depthWrite: false }))
+      track(new THREE.MeshBasicMaterial({ map: lbl.texture, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }))
     );
     decal.position.set(0, 0, 0.41);
     g.add(decal);
 
+    // Distance pill sprite attached to top-right of node
+    const dSpriteMat = track(new THREE.SpriteMaterial({ map: distTex[0], transparent: true, depthWrite: false }));
+    const dSprite = new THREE.Sprite(dSpriteMat);
+    dSprite.position.set(0.55, 0.52, 0.2);
+    dSprite.scale.set(0.52, 0.52, 1);
+    dSprite.renderOrder = 16;
+    dSprite.visible = false;
+    g.add(dSprite);
+    distBadges.set(id, { sprite: dSprite, mat: dSpriteMat });
+
     nodeMeshes.set(id, { id, label: cfg.label, role: 'neutral', bodyMat, capMat });
   });
+
+  focusBadge = createPointerBadge3D(studio, redrawQueue, { label: 'focus', color: 0xf59e0b, width: 1.15, stemLen: 0.22 });
+  focusBadge.visible = false;
 
   // Side Queue (FIFO) Acrylic Rack
   const qX = 3.6;
@@ -190,17 +237,14 @@ export function createBFS3DScene(container, { nodes, edges }) {
   qHeader.position.set(qX, 2.08, 0);
   scene.add(qHeader);
 
-  // 3 queue item slots inside rack
   for (let i = 0; i < 3; i++) {
     const g = new THREE.Group();
     g.position.set(qX - 1.0 + i * 1.0, 0.88, 0);
     g.visible = false;
     scene.add(g);
 
-    const mesh = new THREE.Mesh(
-      track(createChamferedRectGeometry(0.82, 0.72, 0.82, 0.06, 0.02)),
-      track(new THREE.MeshPhysicalMaterial({ color: 0x0ea5e9, metalness: 0.16, roughness: 0.34, clearcoat: 0.25 }))
-    );
+    const meshMat = track(new THREE.MeshPhysicalMaterial({ color: i === 0 ? 0xf59e0b : 0x0ea5e9, metalness: 0.16, roughness: 0.34, clearcoat: 0.25 }));
+    const mesh = new THREE.Mesh(track(createChamferedRectGeometry(0.82, 0.72, 0.82, 0.06, 0.02)), meshMat);
     mesh.position.y = -0.36;
     mesh.castShadow = true;
     g.add(mesh);
@@ -213,7 +257,7 @@ export function createBFS3DScene(container, { nodes, edges }) {
       texMap[ch] = l.texture;
     });
 
-    const decalMat = track(new THREE.MeshBasicMaterial({ map: texMap.A, transparent: true, depthWrite: false }));
+    const decalMat = track(new THREE.MeshBasicMaterial({ map: texMap.A, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
     const decal = new THREE.Mesh(track(new THREE.PlaneGeometry(0.62, 0.52)), decalMat);
     decal.position.set(0, 0, 0.43);
     g.add(decal);
@@ -225,7 +269,7 @@ export function createBFS3DScene(container, { nodes, edges }) {
 
   return {
     show(state = {}, { animate = true, intro = false } = {}) {
-      const { found = [], lit = [], marks = {}, hot = [], cold = [] } = state;
+      const { found = [], lit = [], marks = {}, hot = [], cold = [], say = null, tour = [] } = state;
       const foundSet = new Set(found);
       const litSet = new Set(lit);
       const hotSet = new Set(hot);
@@ -242,6 +286,18 @@ export function createBFS3DScene(container, { nodes, edges }) {
           n.bodyMat.color.copy(pal.body);
           n.capMat.color.copy(pal.cap);
         }
+
+        const db = distBadges.get(id);
+        if (db) {
+          const d = marks[id];
+          if (d !== undefined && distTex[d]) {
+            db.sprite.visible = true;
+            db.mat.map = distTex[d];
+            db.mat.needsUpdate = true;
+          } else {
+            db.sprite.visible = false;
+          }
+        }
       });
 
       edgeMeshes.forEach((e, key) => {
@@ -251,7 +307,14 @@ export function createBFS3DScene(container, { nodes, edges }) {
         if (intro || !animate) e.mat.color.copy(e.targetColor);
       });
 
-      // Update FIFO queue rack (lit nodes represent queued frontier)
+      const focusId = say?.at || (tour.length ? tour[0].to : null);
+      if (focusId && NODE_POS[focusId]) {
+        focusBadge.visible = true;
+        focusBadge.position.set(NODE_POS[focusId].x, NODE_POS[focusId].y + 0.56, NODE_POS[focusId].z);
+      } else {
+        focusBadge.visible = false;
+      }
+
       const qLabels = lit.map((id) => nodes[id]?.label || id.toUpperCase());
       queueSlots.forEach((slot, i) => {
         if (i < qLabels.length) {
@@ -267,13 +330,14 @@ export function createBFS3DScene(container, { nodes, edges }) {
       });
 
       const qText = qLabels.length ? `[${qLabels.join(', ')}]` : 'empty';
+      const msg = say?.text || `Queue: ${qText}`;
       const distText = Object.keys(marks).length
         ? Object.entries(marks)
             .map(([k, d]) => `${k.toUpperCase()}:${d}`)
             .join(' ')
         : 'start at A';
       studio.setReadout(
-        `<span>Queue: <strong style="color:#0284C7;">${qText}</strong></span>`,
+        `<span><strong style="color:#0284C7;">${msg}</strong></span>`,
         `<span>visited = <strong style="color:#059669;">${found.length}/6</strong></span><span style="color:#CBD5E1;">·</span><span>${distText}</span>`
       );
 
