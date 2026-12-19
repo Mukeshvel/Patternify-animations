@@ -47,7 +47,7 @@ export const linkedListsLesson = {
   createScene: (container) =>
     createCompare16Scene(
       container,
-      (c) => createLinkedList3DScene(c, VALUES),
+      (c) => createLinkedList3DScene(c, VALUES, { addrs: ADDRS }),
       (c) => createLinkedListScene(c, VALUES),
       'linked-lists'
     ),

@@ -7,7 +7,7 @@ export function createCompare16Scene(container, create3D, create2D, lessonId = n
       <div data-c16-3d class="system-view__stage" style="position:relative;flex:1;margin:0;min-height:0;min-width:0;"></div>
       <div data-c16-2d class="system-view__stage" style="position:relative;flex:1;margin:0;min-height:0;min-width:0;display:none;border-radius:10px;overflow:hidden;border:1px solid rgba(15,23,42,0.08);background:var(--stage,#f8fafc);"></div>
     </div>
-    <div data-c16-bar style="position:absolute;top:12px;left:12px;z-index:20;display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:10px;border:1px solid rgba(15,23,42,0.12);background:rgba(255,255,255,0.92);backdrop-filter:blur(8px);box-shadow:0 6px 20px -8px rgba(15,23,42,0.18);font-family:var(--font-sans,system-ui,sans-serif);">
+    <div data-c16-bar style="position:absolute;top:12px;right:12px;z-index:20;display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:10px;border:1px solid rgba(15,23,42,0.12);background:rgba(255,255,255,0.92);backdrop-filter:blur(8px);box-shadow:0 6px 20px -8px rgba(15,23,42,0.18);font-family:var(--font-sans,system-ui,sans-serif);">
       ${['3D', 'Both', '2D']
         .map(
           (m) =>
