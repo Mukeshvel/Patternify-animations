@@ -32,9 +32,12 @@ export function createBST3DScene(container, { labels }) {
   const dynamicGroup = new THREE.Group();
   const nodeEntries = [];
   const edgeEntries = [];
+  const orderBadges = new Map();
   const redrawQueue = [];
   let dynamicDisposables = [];
   let walkBadge;
+  const targetBadgePos = new THREE.Vector3(0, 4.6, 0);
+  let showWalkBadge = false;
   let walkTimer = 0;
   let tourTimer = 0;
 
@@ -81,6 +84,16 @@ export function createBST3DScene(container, { labels }) {
           e.mat.color.copy(e.targetColor);
         }
       }
+      if (walkBadge) {
+        walkBadge.visible = showWalkBadge;
+        if (showWalkBadge) {
+          if (reduced) walkBadge.position.copy(targetBadgePos);
+          else if (walkBadge.position.distanceTo(targetBadgePos) > 0.004) {
+            walkBadge.position.lerp(targetBadgePos, 1 - Math.exp(-9 * dt));
+            anim = true;
+          }
+        }
+      }
       return anim;
     },
   });
@@ -125,9 +138,42 @@ export function createBST3DScene(container, { labels }) {
   baseTop.receiveShadow = true;
   scene.add(baseTop);
 
+  // Pre-generate numbered 1..8 step-order badge textures
+  const numTex = {};
+  for (let n = 1; n <= 8; n++) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 128;
+    const ctx = canvas.getContext('2d');
+    const draw = () => {
+      ctx.clearRect(0, 0, 128, 128);
+      ctx.fillStyle = '#6D28D9';
+      ctx.beginPath();
+      ctx.arc(64, 64, 52, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = 8;
+      ctx.stroke();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '800 66px "IBM Plex Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(n), 64, 68);
+    };
+    draw();
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    track(tex);
+    redrawQueue.push(() => {
+      draw();
+      tex.needsUpdate = true;
+    });
+    numTex[n] = tex;
+  }
+
   scene.add(dynamicGroup);
 
-  walkBadge = createPointerBadge3D(studio, redrawQueue, { label: 'step', color: 0xf59e0b, width: 1.1, stemLen: 0.24 });
+  walkBadge = createPointerBadge3D(studio, redrawQueue, { label: 'visit', color: 0xf59e0b, width: 1.15, stemLen: 0.24 });
   walkBadge.visible = false;
 
   const clearDynamic = () => {
@@ -136,21 +182,23 @@ export function createBST3DScene(container, { labels }) {
     dynamicDisposables = [];
     nodeEntries.length = 0;
     edgeEntries.length = 0;
+    orderBadges.clear();
   };
 
   let lastTreeSig = '';
+  let ghostPosVec = null;
   const buildTree = (treeMap, ghostPath) => {
     const sig = `${JSON.stringify(treeMap)}|${ghostPath || ''}`;
     if (sig === lastTreeSig) return;
     lastTreeSig = sig;
     clearDynamic();
+    ghostPosVec = null;
     const dTrack = (d) => {
       dynamicDisposables.push(d);
       return d;
     };
 
     const entries = Object.entries(treeMap);
-    // Center skewed trees (like k10..k40 all-R) cleanly over the pedestal
     const allRight = entries.length > 1 && entries.every(([, p]) => !p.includes('L'));
     const centerShiftX = allRight ? -2.4 : 0;
 
@@ -215,12 +263,23 @@ export function createBST3DScene(container, { labels }) {
       decal.position.set(0, 0, 0.42);
       g.add(decal);
 
+      // Step-order number sprite (1..8)
+      const nMat = dTrack(new THREE.SpriteMaterial({ map: numTex[1], transparent: true, depthWrite: false }));
+      const nSprite = new THREE.Sprite(nMat);
+      nSprite.position.set(0.56, 0.48, 0.2);
+      nSprite.scale.set(0.52, 0.52, 1);
+      nSprite.renderOrder = 16;
+      nSprite.visible = false;
+      g.add(nSprite);
+      orderBadges.set(id, { sprite: nSprite, mat: nMat });
+
       nodeEntries.push({ id, path, pos, role: path === '' ? 'root' : 'neutral', bodyMat, capMat });
     });
 
     if (ghostPath) {
       const pPos = posByPath.get(ghostPath.slice(0, -1));
       const gPos = pathToPos(ghostPath, centerShiftX);
+      ghostPosVec = gPos;
       if (pPos) {
         const dist = pPos.distanceTo(gPos);
         const cyl = new THREE.Mesh(
@@ -253,50 +312,73 @@ export function createBST3DScene(container, { labels }) {
   studio.compile();
 
   return {
-    show(state = {}, { animate = true, intro = false } = {}) {
+    show(state = {}, { animate = true } = {}) {
       window.clearTimeout(walkTimer);
       window.clearTimeout(tourTimer);
       const { tree = {}, walk = [], found = [], lit = [], ghost = null, tour = null, notes = [], levels = false } = state;
       buildTree(tree, ghost);
 
-      const applyRoles = (activeWalkCount, activeTourId = null) => {
+      const applyRoles = (activeWalkCount, tourVisited = [], pointAtGhost = false) => {
         const activeWalk = walk.slice(0, activeWalkCount);
         const walkSet = new Set(activeWalk);
         const foundSet = new Set(activeWalkCount >= walk.length ? [...found, ...lit] : []);
+        const tourSet = new Set(tourVisited);
+        const activeTourId = tourVisited.length ? tourVisited[tourVisited.length - 1] : null;
 
         nodeEntries.forEach((n) => {
           if (activeTourId === n.id) n.role = 'tour';
+          else if (tourSet.has(n.id)) n.role = 'found';
           else if (foundSet.has(n.id)) n.role = 'found';
           else if (walkSet.has(n.id)) n.role = 'walk';
           else if (n.path === '') n.role = 'root';
           else n.role = 'neutral';
 
-          if (intro || !animate) {
+          if (!animate) {
             const pal = PALETTES[n.role];
             n.bodyMat.color.copy(pal.body);
             n.capMat.color.copy(pal.cap);
+          }
+
+          const ob = orderBadges.get(n.id);
+          if (ob) {
+            const num = tourVisited.length
+              ? tourVisited.indexOf(n.id) + 1
+              : activeWalk.includes(n.id)
+                ? activeWalk.indexOf(n.id) + 1
+                : 0;
+            if (num > 0 && numTex[num]) {
+              ob.sprite.visible = true;
+              ob.mat.map = numTex[num];
+              ob.mat.needsUpdate = true;
+            } else {
+              ob.sprite.visible = false;
+            }
           }
         });
 
         edgeEntries.forEach((e) => {
           const inWalk = walkSet.has(e.parentId) && (walkSet.has(e.childId) || foundSet.has(e.childId));
           e.targetColor.setHex(inWalk ? 0xf59e0b : 0x64748b);
-          if (intro || !animate) e.mat.color.copy(e.targetColor);
+          if (!animate) e.mat.color.copy(e.targetColor);
         });
 
-        const focusId = activeTourId || (activeWalk.length ? activeWalk[activeWalk.length - 1] : null);
-        const focusNode = nodeEntries.find((n) => n.id === focusId);
-        if (focusNode) {
-          walkBadge.visible = true;
-          walkBadge.position.set(focusNode.pos.x, focusNode.pos.y + 0.56, focusNode.pos.z);
+        if (pointAtGhost && ghostPosVec) {
+          showWalkBadge = true;
+          targetBadgePos.set(ghostPosVec.x, ghostPosVec.y + 0.56, ghostPosVec.z);
         } else {
-          walkBadge.visible = false;
+          const focusId = activeTourId || (activeWalk.length ? activeWalk[activeWalk.length - 1] : null);
+          const focusNode = nodeEntries.find((n) => n.id === focusId);
+          if (focusNode) {
+            showWalkBadge = true;
+            targetBadgePos.set(focusNode.pos.x, focusNode.pos.y + 0.56, focusNode.pos.z);
+          } else {
+            showWalkBadge = false;
+          }
         }
         studio.requestRender();
       };
 
       if (tour === 'in') {
-        // Compute in-order sequence from tree
         const byPath = new Map(nodeEntries.map((n) => [n.path, n.id]));
         const order = [];
         const dfs = (p) => {
@@ -310,32 +392,35 @@ export function createBST3DScene(container, { labels }) {
         let idx = 0;
         const stepTour = () => {
           if (idx >= order.length) return;
-          applyRoles(0, order[idx]);
+          const visited = order.slice(0, idx + 1);
+          applyRoles(0, visited);
           studio.setReadout(
-            `<span style="color:#BE185D;">In-order: ${order.slice(0, idx + 1).map((id) => labels[id]).join(' → ')}</span>`,
+            `<span style="color:#BE185D;">In-order: ${visited.map((id) => labels[id]).join(' → ')}</span>`,
             `<span>sorted = <strong>${idx + 1}/${order.length}</strong></span><span style="color:#CBD5E1;">·</span><span>left → node → right</span>`
           );
           idx++;
-          tourTimer = window.setTimeout(stepTour, 520);
+          tourTimer = window.setTimeout(stepTour, 950);
         };
         stepTour();
-      } else if (walk.length > 1 && animate && !intro) {
+      } else if (walk.length > 0 && animate) {
         let stepCount = 1;
+        const totalSteps = ghost ? walk.length + 1 : walk.length;
         const advanceWalk = () => {
-          applyRoles(stepCount);
+          const atGhost = Boolean(ghost) && stepCount > walk.length;
+          applyRoles(Math.min(stepCount, walk.length), [], atGhost);
           const noteText = notes[stepCount - 1] || notes[notes.length - 1] || 'Comparing…';
           studio.setReadout(
             `<span style="color:#5E4496;">${noteText}</span>`,
-            `<span>nodes = <strong>${Object.keys(tree).length}</strong></span><span style="color:#CBD5E1;">·</span><span>visited = <strong style="color:#D97706;">${stepCount}</strong></span>`
+            `<span>nodes = <strong>${Object.keys(tree).length}</strong></span><span style="color:#CBD5E1;">·</span><span>step = <strong style="color:#D97706;">${stepCount}/${totalSteps}</strong></span>`
           );
-          if (stepCount < walk.length) {
+          if (stepCount < totalSteps) {
             stepCount++;
-            walkTimer = window.setTimeout(advanceWalk, 620);
+            walkTimer = window.setTimeout(advanceWalk, 1250);
           }
         };
         advanceWalk();
       } else {
-        applyRoles(walk.length);
+        applyRoles(walk.length, [], Boolean(ghost));
         const lastNote = notes.length
           ? notes[notes.length - 1]
           : levels
