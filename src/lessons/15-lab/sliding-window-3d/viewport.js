@@ -269,6 +269,11 @@ export function createSlidingWindow3DScene(container) {
   let camTargetZoom = 1.0;
 
   function updateHud(stepData) {
+    if (!stepData) {
+      formulaEl.innerHTML = `<span style="color:#4A5568;">[4, 2, 7, 1, 8, 3, 6]</span>`;
+      metaEl.innerHTML = `<span>Window size = <strong style="color:#1A202C;">3</strong></span><span style="color:#CBD5E1;">·</span><span>Advance to Step 2</span>`;
+      return;
+    }
     if (stepData.previousSum === null) {
       formulaEl.innerHTML = `
         <span style="color:#5E4496;">${stepData.elements[0]}</span>
@@ -301,12 +306,14 @@ export function createSlidingWindow3DScene(container) {
   }
 
   function applyStepTargets(stepData, { instant = false } = {}) {
-    assembly.enclosureGroup.visible = true;
-    targetEnclosureX = getWindowCenterX(stepData.startIndex);
-    if (instant) {
-      currentEnclosureX = targetEnclosureX;
-      enclosureVelocity = 0;
-      assembly.enclosureGroup.position.x = currentEnclosureX;
+    assembly.enclosureGroup.visible = Boolean(stepData);
+    if (stepData) {
+      targetEnclosureX = getWindowCenterX(stepData.startIndex);
+      if (instant) {
+        currentEnclosureX = targetEnclosureX;
+        enclosureVelocity = 0;
+        assembly.enclosureGroup.position.x = currentEnclosureX;
+      }
     }
 
     assembly.blocks.forEach((b) => {
@@ -375,7 +382,7 @@ export function createSlidingWindow3DScene(container) {
     const clampDt = Math.min(dt, 0.05);
     const reduced = prefersReducedMotion();
 
-    const dx = targetEnclosureX - currentEnclosureX;
+    const dx = assembly.enclosureGroup.visible ? targetEnclosureX - currentEnclosureX : 0;
     if (reduced) {
       if (Math.abs(dx) > 0.0001) {
         currentEnclosureX = targetEnclosureX;
@@ -618,14 +625,14 @@ export function createSlidingWindow3DScene(container) {
     });
   }
 
-  applyStepTargets(WINDOW_STEPS[0], { instant: true });
+  applyStepTargets(null, { instant: true });
 
   return {
     show(state = {}, { animate = true, intro = false } = {}) {
       window.clearTimeout(sequenceTimer);
       const frames = state?.frames || [];
       if (!frames.length) {
-        applyStepTargets(WINDOW_STEPS[0], { instant: intro || !animate });
+        applyStepTargets(null, { instant: intro || !animate });
         return;
       }
 

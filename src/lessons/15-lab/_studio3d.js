@@ -386,7 +386,7 @@ export function createIndexStripTexture(labels, pitch, plateWidth, maxAniso = 4)
         ctx.stroke();
       }
       ctx.fillStyle = '#0F172A';
-      ctx.font = `700 88px ${MONO_STACK}`;
+      ctx.font = `800 116px ${MONO_STACK}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(String(lbl), cx, h * 0.54);
