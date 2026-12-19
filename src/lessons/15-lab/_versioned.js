@@ -3,7 +3,8 @@ const VERSION_META = {
   2: 'Saturated 3D blocks',
   3: 'Initial 3D studio',
   4: '3D Sliding Window + 2D SVG',
-  5: 'Original 2D SVG isometric',
+  5: 'Enhanced 2D SVG (bevels + AO)',
+  6: 'Early Lab 15 2D SVG (first version)',
 };
 
 export function createVersionedScene(container, factories) {
@@ -12,7 +13,7 @@ export function createVersionedScene(container, factories) {
     <div data-v-stage class="system-view__stage" style="position:absolute;inset:0;margin:0;"></div>
     <div data-v-bar style="position:absolute;top:12px;left:12px;z-index:20;display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:10px;border:1px solid rgba(15,23,42,0.12);background:rgba(255,255,255,0.92);backdrop-filter:blur(8px);box-shadow:0 6px 20px -8px rgba(15,23,42,0.18);font-family:var(--font-sans,system-ui,sans-serif);">
       <span style="padding:0 6px;font-size:10.5px;font-weight:700;letter-spacing:0.04em;color:#64748B;text-transform:uppercase;">Ver</span>
-      ${[1, 2, 3, 4, 5]
+      ${[1, 2, 3, 4, 5, 6]
         .map(
           (v) =>
             `<button type="button" data-v-btn="${v}" title="v${v}: ${VERSION_META[v]}" style="border:0;border-radius:7px;min-width:26px;height:24px;padding:0 7px;font-family:var(--font-mono,ui-monospace,monospace);font-size:11.5px;font-weight:700;cursor:pointer;transition:all 0.15s ease;">${v}</button>`

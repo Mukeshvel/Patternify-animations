@@ -5,6 +5,7 @@ import { createBFS3DScene as createBfsV2 } from './versions/v2/breadth-first-sea
 import { createBFS3DScene as createBfsV3 } from './versions/v3/breadth-first-search-3d.js';
 import { labBreadthFirstSearchLesson as bfsV4 } from './versions/v4/breadth-first-search.js';
 import { labBreadthFirstSearchLesson as bfsV5 } from './versions/v5/breadth-first-search.js';
+import { labBreadthFirstSearchLesson as bfsV6 } from './versions/v6/breadth-first-search.js';
 
 const NODES = {
   a: { label: 'A', at: [0, 8] },
@@ -63,6 +64,7 @@ export const labBreadthFirstSearchLesson = {
       3: (c) => createBfsV3(c, { nodes: NODES, edges: EDGES }),
       4: bfsV4.createScene,
       5: bfsV5.createScene,
+      6: bfsV6.createScene,
     }),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('Waiting their turn')],
   steps: [

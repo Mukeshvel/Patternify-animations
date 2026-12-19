@@ -5,6 +5,7 @@ import { createBST3DScene as createBstV2 } from './versions/v2/binary-search-tre
 import { createBST3DScene as createBstV3 } from './versions/v3/binary-search-trees-3d.js';
 import { labBinarySearchTreesLesson as bstV4 } from './versions/v4/binary-search-trees.js';
 import { labBinarySearchTreesLesson as bstV5 } from './versions/v5/binary-search-trees.js';
+import { labBinarySearchTreesLesson as bstV6 } from './versions/v6/binary-search-trees.js';
 
 const SPREAD = [220, 110, 68.75];
 const LABELS = {
@@ -56,6 +57,7 @@ export const labBinarySearchTreesLesson = {
       3: (c) => createBstV3(c, { labels: LABELS }),
       4: bstV4.createScene,
       5: bstV5.createScene,
+      6: bstV6.createScene,
     }),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('Work done')],
   steps: [
