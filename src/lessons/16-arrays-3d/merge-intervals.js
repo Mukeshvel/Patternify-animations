@@ -4,41 +4,52 @@ import { ARRAY3D_PALETTES } from './_array3d.js';
 import { createCompare16Scene } from './_compare16.js';
 import { mergeIntervalsLesson } from '../02-arrays-and-strings/merge-intervals.js';
 
-const SLOTS = 8;
-const PITCH = 1.45;
+const ROWS = 4;
+const COLS = 8;
+const PITCH = 1.48;
+const CELL_SIZE = 1.16;
 
 function createMergeIntervals3DScene(container) {
   const redrawQueue = [];
-  const bars = new Map();
+  const cells = new Map();
 
   const studio = createStudio3D(container, {
     legend: [
-      { color: '#6366F1', label: 'Interval A/B/C' },
+      { color: '#6366F1', label: 'Interval A/C' },
+      { color: '#8B5CF6', label: 'Interval B' },
       { color: '#0EA5E9', label: 'Comparing' },
       { color: '#10B981', label: 'Merged output' },
     ],
-    minVisibleW: 14.5,
-    minVisibleH: 9.2,
-    cameraTarget: new THREE.Vector3(0, 1.0, 0),
-    ariaLabel: 'Interactive 3D merge intervals timeline visualization',
+    minVisibleW: 14.8,
+    minVisibleH: 9.6,
+    cameraTarget: new THREE.Vector3(0, 0.9, 0.2),
+    ariaLabel: 'Interactive 3D merge intervals 4x8 cell grid visualization',
     onFontsReady: () => redrawQueue.forEach((fn) => fn()),
     onStepFrame: (dt, reduced) => {
       let anim = false;
       const lambda = reduced ? 100 : 10.5;
       const alpha = reduced ? 1 : 1 - Math.exp(-lambda * dt);
-      for (const b of bars.values()) {
-        b.mesh.visible = b.visible;
-        if (!b.visible) continue;
-        const pal = ARRAY3D_PALETTES[b.role];
+      for (const c of cells.values()) {
+        c.grp.visible = c.visible;
+        if (!c.visible) continue;
+        const pal = ARRAY3D_PALETTES[c.role];
         const diff =
-          Math.abs(b.mat.color.r - pal.body.r) +
-          Math.abs(b.mat.color.g - pal.body.g) +
-          Math.abs(b.mat.color.b - pal.body.b);
+          Math.abs(c.bodyMat.color.r - pal.body.r) +
+          Math.abs(c.bodyMat.color.g - pal.body.g) +
+          Math.abs(c.bodyMat.color.b - pal.body.b);
         if (diff > 0.004) {
-          b.mat.color.lerp(pal.body, alpha);
+          c.bodyMat.color.lerp(pal.body, alpha);
+          c.capMat.color.lerp(pal.cap, alpha);
           anim = true;
         } else {
-          b.mat.color.copy(pal.body);
+          c.bodyMat.color.copy(pal.body);
+          c.capMat.color.copy(pal.cap);
+        }
+        const ty = c.lifted ? 0.8 : 0.62;
+        if (reduced) c.grp.position.y = ty;
+        else if (Math.abs(ty - c.grp.position.y) > 0.002) {
+          c.grp.position.y = THREE.MathUtils.damp(c.grp.position.y, ty, 12, dt);
+          anim = true;
         }
       }
       return anim;
@@ -54,8 +65,8 @@ function createMergeIntervals3DScene(container) {
   track(ceramic.roughness);
   track(contactTex);
 
-  const platformW = SLOTS * PITCH + 1.4;
-  const platformD = 6.2;
+  const platformW = COLS * PITCH + 1.4;
+  const platformD = ROWS * PITCH + 1.8;
 
   const shadow = new THREE.Mesh(
     track(new THREE.PlaneGeometry(platformW + 3.5, platformD + 3)),
@@ -68,62 +79,99 @@ function createMergeIntervals3DScene(container) {
   createStudioPedestal(studio, { width: platformW, depth: platformD, deckColor: 0xc7d2fe, plinthColor: 0x334155 });
 
   const idxTex = createIndexStripTexture(
-    Array.from({ length: SLOTS }, (_, i) => i),
+    Array.from({ length: COLS }, (_, i) => i),
     PITCH,
-    SLOTS * PITCH + 0.2,
+    COLS * PITCH + 0.2,
     maxAniso
   );
   track(idxTex.texture);
   redrawQueue.push(idxTex.redraw);
+
   const idxPlate = new THREE.Mesh(
-    track(new THREE.BoxGeometry(SLOTS * PITCH + 0.2, 0.016, 0.54)),
-    track(new THREE.MeshStandardMaterial({ map: idxTex.texture, roughness: 0.42, metalness: 0.22 }))
+    track(new THREE.BoxGeometry(COLS * PITCH + 0.2, 0.02, 0.6)),
+    track(new THREE.MeshStandardMaterial({ map: idxTex.texture, roughness: 0.38, metalness: 0.18 }))
   );
-  idxPlate.position.set(0, 0.608, 2.75);
+  idxPlate.position.set(0, 0.612, platformD / 2 - 0.55);
   scene.add(idxPlate);
 
-  const slotX = (i) => (i - (SLOTS - 1) / 2) * PITCH;
-  const rowZ = (r) => (r - 1.5) * 1.25;
+  const frontApron = new THREE.Mesh(
+    track(new THREE.PlaneGeometry(COLS * PITCH + 0.2, 0.28)),
+    track(new THREE.MeshBasicMaterial({ map: idxTex.texture, polygonOffset: true, polygonOffsetFactor: -1 }))
+  );
+  frontApron.position.set(0, 0.24, platformD / 2 + 0.03);
+  scene.add(frontApron);
 
-  const makeIntervalBar = (id, row, start, end, label, defaultRole) => {
-    const w = (end - start + 1) * PITCH - 0.22;
-    const cx = (slotX(start) + slotX(end)) / 2;
-    const mat = track(
-      new THREE.MeshPhysicalMaterial({
-        color: ARRAY3D_PALETTES[defaultRole].body.clone(),
-        map: ceramic.albedo,
-        roughnessMap: ceramic.roughness,
-        metalness: 0.14,
-        roughness: 0.38,
-        clearcoat: 0.25,
-      })
-    );
-    const mesh = new THREE.Mesh(track(createChamferedRectGeometry(w, 0.68, 0.92, 0.1, 0.025)), mat);
-    mesh.position.set(cx, 0.62, rowZ(row));
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
+  const slotX = (c) => (c - (COLS - 1) / 2) * PITCH;
+  const slotZ = (r) => (r - (ROWS - 1) / 2) * PITCH - 0.3;
 
-    const lbl = createLabelTexture(label, '#FFFFFF', { fontSize: 108, maxAniso });
-    track(lbl.texture);
-    redrawQueue.push(lbl.redraw);
-    const topDecal = new THREE.Mesh(
-      track(new THREE.PlaneGeometry(Math.min(w * 0.8, 1.4), 0.72)),
-      track(new THREE.MeshBasicMaterial({ map: lbl.texture, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }))
-    );
-    topDecal.rotation.x = -Math.PI / 2;
-    topDecal.position.set(0, 0.69, 0);
-    mesh.add(topDecal);
+  // Visible recessed cell slots for every (r, c) so empty slots (like column 5) are clearly visible!
+  const slotGeo = track(new THREE.PlaneGeometry(CELL_SIZE + 0.08, CELL_SIZE + 0.08));
+  const slotMat = track(new THREE.MeshBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.32, depthWrite: false }));
+  const slotEdgeGeo = track(new THREE.EdgesGeometry(track(new THREE.BoxGeometry(CELL_SIZE + 0.08, 0.01, CELL_SIZE + 0.08))));
+  const slotEdgeMat = track(new THREE.LineBasicMaterial({ color: 0x64748b, transparent: true, opacity: 0.5 }));
 
-    scene.add(mesh);
-    bars.set(id, { mesh, mat, role: defaultRole, visible: false });
-  };
+  const labelsToCreate = ['A', 'B', 'C', '1', '2'];
+  const texByLabel = {};
+  labelsToCreate.forEach((ch) => {
+    const l = createLabelTexture(ch, '#FFFFFF', { fontSize: 138, borderTick: true, maxAniso });
+    track(l.texture);
+    redrawQueue.push(l.redraw);
+    texByLabel[ch] = l.texture;
+  });
 
-  makeIntervalBar('A', 0, 0, 2, '[0–2]', 'indigo');
-  makeIntervalBar('B', 1, 1, 4, '[1–4]', 'violet');
-  makeIntervalBar('C', 2, 6, 7, '[6–7]', 'indigo');
-  makeIntervalBar('M1a', 3, 0, 2, '0–2', 'emerald');
-  makeIntervalBar('M1b', 3, 0, 4, '0–4', 'emerald');
-  makeIntervalBar('M2', 3, 6, 7, '6–7', 'emerald');
+  const bodyGeo = track(createChamferedRectGeometry(CELL_SIZE, 0.56, CELL_SIZE, 0.1, 0.02));
+  const capGeo = track(createChamferedRectGeometry(CELL_SIZE - 0.12, 0.04, CELL_SIZE - 0.12, 0.08, 0.01));
+
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const id = `${r},${c}`;
+      const x = slotX(c);
+      const z = slotZ(r);
+
+      const pad = new THREE.Mesh(slotGeo, slotMat);
+      pad.rotation.x = -Math.PI / 2;
+      pad.position.set(x, 0.605, z);
+      scene.add(pad);
+
+      const edge = new THREE.LineSegments(slotEdgeGeo, slotEdgeMat);
+      edge.position.set(x, 0.608, z);
+      scene.add(edge);
+
+      const grp = new THREE.Group();
+      grp.position.set(x, 0.62, z);
+      grp.visible = false;
+      scene.add(grp);
+
+      const bodyMat = track(
+        new THREE.MeshPhysicalMaterial({
+          color: ARRAY3D_PALETTES.indigo.body.clone(),
+          map: ceramic.albedo,
+          roughnessMap: ceramic.roughness,
+          metalness: 0.14,
+          roughness: 0.38,
+          clearcoat: 0.22,
+        })
+      );
+      const capMat = track(new THREE.MeshStandardMaterial({ color: ARRAY3D_PALETTES.indigo.cap.clone(), metalness: 0.22, roughness: 0.34 }));
+
+      const body = new THREE.Mesh(bodyGeo, bodyMat);
+      body.castShadow = true;
+      body.receiveShadow = true;
+      grp.add(body);
+
+      const cap = new THREE.Mesh(capGeo, capMat);
+      cap.position.y = 0.55;
+      grp.add(cap);
+
+      const decalMat = track(new THREE.MeshBasicMaterial({ map: texByLabel.A, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+      const topDecal = new THREE.Mesh(track(new THREE.PlaneGeometry(0.8, 0.8)), decalMat);
+      topDecal.rotation.x = -Math.PI / 2;
+      topDecal.position.set(0, 0.6, 0);
+      grp.add(topDecal);
+
+      cells.set(id, { id, r, c, grp, bodyMat, capMat, decalMat, role: 'indigo', visible: false, lifted: false });
+    }
+  }
 
   studio.compile();
 
@@ -131,33 +179,53 @@ function createMergeIntervals3DScene(container) {
     show(state = {}, { animate = true, intro = false } = {}) {
       const { values = {}, lit = [], found = [], say = null } = state;
       const litSet = new Set(lit);
+      const foundSet = new Set(found);
 
+      cells.forEach((cell, id) => {
+        const lbl = values[id];
+        if (!lbl) {
+          cell.visible = false;
+          return;
+        }
+        cell.visible = true;
+        if (texByLabel[lbl]) {
+          cell.decalMat.map = texByLabel[lbl];
+          cell.decalMat.needsUpdate = true;
+        }
+
+        if (foundSet.has(id)) {
+          cell.role = 'teal';
+          cell.lifted = true;
+        } else if (litSet.has(id)) {
+          cell.role = 'sky';
+          cell.lifted = true;
+        } else if (cell.r === 3) {
+          cell.role = 'emerald';
+          cell.lifted = false;
+        } else if (cell.r === 1) {
+          cell.role = 'violet';
+          cell.lifted = false;
+        } else {
+          cell.role = 'indigo';
+          cell.lifted = false;
+        }
+
+        if (intro || !animate) {
+          const pal = ARRAY3D_PALETTES[cell.role];
+          cell.bodyMat.color.copy(pal.body);
+          cell.capMat.color.copy(pal.cap);
+          cell.grp.position.y = cell.lifted ? 0.8 : 0.62;
+        }
+      });
+
+      const hasM2 = Boolean(values['3,6']);
       const hasM1b = Boolean(values['3,4']);
       const hasM1a = !hasM1b && Boolean(values['3,0']);
-      const hasM2 = Boolean(values['3,6']);
+      const outStr = hasM2 ? '0–4, 6–7' : hasM1b ? '0–4' : hasM1a ? '0–2' : 'none yet';
 
-      bars.get('A').visible = true;
-      bars.get('B').visible = true;
-      bars.get('C').visible = true;
-      bars.get('M1a').visible = hasM1a;
-      bars.get('M1b').visible = hasM1b;
-      bars.get('M2').visible = hasM2;
-
-      bars.get('A').role = litSet.has('0,0') || litSet.has('0,1') ? 'sky' : 'indigo';
-      bars.get('B').role = litSet.has('1,1') || litSet.has('1,2') ? 'sky' : 'violet';
-      bars.get('C').role = litSet.has('2,6') ? 'sky' : 'indigo';
-      bars.get('M1a').role = 'emerald';
-      bars.get('M1b').role = found.length ? 'teal' : 'emerald';
-      bars.get('M2').role = found.length ? 'teal' : 'emerald';
-
-      if (intro || !animate) {
-        for (const b of bars.values()) b.mat.color.copy(ARRAY3D_PALETTES[b.role].body);
-      }
-
-      const outStr = hasM2 ? '[0–4], [6–7]' : hasM1b ? '[0–4]' : hasM1a ? '[0–2]' : 'none yet';
       studio.setReadout(
         `<span style="color:#5E4496;">${say?.text || `Merged: ${outStr}`}</span>`,
-        `<span>input = <strong>3 intervals</strong></span><span style="color:#CBD5E1;">·</span><span>output = <strong style="color:#059669;">${outStr}</strong></span>`
+        `<span>grid = <strong>4×8</strong></span><span style="color:#CBD5E1;">·</span><span>output = <strong style="color:#059669;">${outStr}</strong></span>`
       );
       studio.requestRender();
     },

@@ -54,11 +54,19 @@ export function createTrackWithIndices(studio, redrawQueue, { count, pitch = 1.6
   track(idxTex.texture);
   redrawQueue.push(idxTex.redraw);
   const plate = new THREE.Mesh(
-    track(new THREE.BoxGeometry(indexPlateW, 0.016, 0.54)),
-    track(new THREE.MeshStandardMaterial({ map: idxTex.texture, roughness: 0.42, metalness: 0.22 }))
+    track(new THREE.BoxGeometry(indexPlateW, 0.02, 0.62)),
+    track(new THREE.MeshStandardMaterial({ map: idxTex.texture, roughness: 0.38, metalness: 0.18 }))
   );
-  plate.position.set(0, 0.608, z + 1.18);
+  plate.position.set(0, 0.612, z + 1.15);
   scene.add(plate);
+
+  // Front vertical apron index strip so indices are crisp from low angles too
+  const frontStrip = new THREE.Mesh(
+    track(new THREE.PlaneGeometry(indexPlateW, 0.28)),
+    track(new THREE.MeshBasicMaterial({ map: idxTex.texture, polygonOffset: true, polygonOffsetFactor: -1 }))
+  );
+  frontStrip.position.set(0, 0.24, z + platformD / 2 + 0.03);
+  scene.add(frontStrip);
 
   return {
     slotX: (i) => (i - (count - 1) / 2) * pitch,
@@ -254,6 +262,100 @@ export function createDynamicBlockPool(studio, redrawQueue, items, { blockW = 1.
           b.delayLeft = 0;
         }
       }
+    },
+  };
+}
+
+export function createAcrylicWindow3D(studio, { z = 0, baseY = 0.62, height = 1.85, depth = 1.62 } = {}) {
+  const { scene, track } = studio;
+  const g = new THREE.Group();
+  g.position.set(0, baseY, z);
+  g.visible = false;
+  scene.add(g);
+
+  const wallMat = track(
+    new THREE.MeshPhysicalMaterial({
+      color: 0x7c3aed,
+      metalness: 0.04,
+      roughness: 0.08,
+      clearcoat: 1.0,
+      transparent: true,
+      opacity: 0.22,
+      depthWrite: false,
+    })
+  );
+  const edgeMat = track(new THREE.LineBasicMaterial({ color: 0x5b21b6, transparent: true, opacity: 0.78 }));
+
+  const boxGeo = track(new THREE.BoxGeometry(1, height, depth));
+  const boxMesh = new THREE.Mesh(boxGeo, wallMat);
+  boxMesh.position.y = height / 2;
+  boxMesh.renderOrder = 10;
+  g.add(boxMesh);
+
+  const edgeMesh = new THREE.LineSegments(track(new THREE.EdgesGeometry(boxGeo)), edgeMat);
+  edgeMesh.position.y = height / 2;
+  edgeMesh.renderOrder = 11;
+  g.add(edgeMesh);
+
+  let curX = 0;
+  let curW = 1;
+  let targetX = 0;
+  let targetW = 1;
+  let velX = 0;
+  let velW = 0;
+  let active = false;
+
+  return {
+    setSpan(x0, x1, { instant = false } = {}) {
+      if (x0 === null || x1 === null) {
+        active = false;
+        g.visible = false;
+        return;
+      }
+      active = true;
+      g.visible = true;
+      targetX = (x0 + x1) / 2;
+      targetW = Math.max(0.5, x1 - x0);
+      if (instant) {
+        curX = targetX;
+        curW = targetW;
+        velX = 0;
+        velW = 0;
+        g.position.x = curX;
+        g.scale.x = curW;
+      }
+    },
+    step(dt, reduced) {
+      if (!active) return false;
+      if (reduced) {
+        curX = targetX;
+        curW = targetW;
+        g.position.x = curX;
+        g.scale.x = curW;
+        return false;
+      }
+      let anim = false;
+      const k = 140;
+      const d = 22.5;
+      if (Math.abs(targetX - curX) > 0.002 || Math.abs(velX) > 0.002) {
+        velX += ((targetX - curX) * k - velX * d) * dt;
+        curX += velX * dt;
+        anim = true;
+      } else {
+        curX = targetX;
+        velX = 0;
+      }
+      if (Math.abs(targetW - curW) > 0.002 || Math.abs(velW) > 0.002) {
+        velW += ((targetW - curW) * k - velW * d) * dt;
+        curW += velW * dt;
+        anim = true;
+      } else {
+        curW = targetW;
+        velW = 0;
+      }
+      g.position.x = curX;
+      g.scale.x = curW;
+      return anim;
     },
   };
 }

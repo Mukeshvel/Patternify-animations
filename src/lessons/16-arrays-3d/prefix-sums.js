@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { createStudio3D } from '../15-lab/_studio3d.js';
-import { createDynamicBlockPool, createTrackWithIndices } from './_array3d.js';
+import { createPointerBadge3D, createStudio3D } from '../15-lab/_studio3d.js';
+import { createAcrylicWindow3D, createDynamicBlockPool, createTrackWithIndices } from './_array3d.js';
 import { createCompare16Scene } from './_compare16.js';
 import { prefixSumsLesson } from '../02-arrays-and-strings/prefix-sums.js';
 
@@ -15,6 +15,9 @@ const ITEMS = {
 function createPrefixSums3DScene(container) {
   const redrawQueue = [];
   let pool;
+  let queryWindow;
+  let endBadge;
+  let beforeBadge;
 
   const studio = createStudio3D(container, {
     legend: [
@@ -25,10 +28,14 @@ function createPrefixSums3DScene(container) {
     ],
     minVisibleW: 15.0,
     minVisibleH: 9.2,
-    cameraTarget: new THREE.Vector3(0, 1.0, 0),
+    cameraTarget: new THREE.Vector3(0, 1.1, 0),
     ariaLabel: 'Interactive 3D prefix sums dual-row visualization',
     onFontsReady: () => redrawQueue.forEach((fn) => fn()),
-    onStepFrame: (dt, reduced) => (pool ? pool.step(dt, reduced) : false),
+    onStepFrame: (dt, reduced) => {
+      let anim = pool ? pool.step(dt, reduced) : false;
+      if (queryWindow && queryWindow.step(dt, reduced)) anim = true;
+      return anim;
+    },
   });
 
   if (!studio) return { show() {}, destroy() {} };
@@ -40,7 +47,15 @@ function createPrefixSums3DScene(container) {
     heightFn: (lbl) => 0.56 + Math.min(Number(lbl), 23) * 0.055,
   });
 
+  queryWindow = createAcrylicWindow3D(studio, { z: 2.0, baseY: 0.62, height: 1.65, depth: 1.56 });
+  endBadge = createPointerBadge3D(studio, redrawQueue, { label: 'total[j]', color: 0x0d9488, width: 1.38, mono: true, stemLen: 0.28 });
+  beforeBadge = createPointerBadge3D(studio, redrawQueue, { label: 'total[i−1]', color: 0xea580c, width: 1.52, mono: true, stemLen: 0.28 });
+  endBadge.visible = false;
+  beforeBadge.visible = false;
+
   studio.compile();
+
+  let prevTotals = 0;
 
   return {
     show(state = {}, { animate = true, intro = false } = {}) {
@@ -57,20 +72,44 @@ function createPrefixSums3DScene(container) {
         });
       });
 
+      if (query) {
+        queryWindow.setSpan(frontTrack.slotX(qStart) - 0.78, frontTrack.slotX(qEnd) + 0.78, { instant: intro || !animate });
+      } else {
+        queryWindow.setSpan(null, null);
+      }
+
       for (let i = 0; i < totals; i++) {
         let role = 'sky';
         if (query) {
           if (i === qEnd) role = 'teal';
           else if (qStart > 0 && i === qStart - 1) role = 'amber';
         }
+        const isFresh = i >= prevTotals;
         layout.set(`t${i}`, {
           pos: new THREE.Vector3(backTrack.slotX(i), backTrack.deckY + (role === 'teal' || role === 'amber' ? 0.14 : 0), -2.0),
           role,
-          arcH: 0.9,
+          dropFromY: isFresh ? backTrack.deckY + 1.8 : undefined,
+          delay: isFresh ? i * 0.14 : 0,
+          dur: 0.38,
         });
       }
 
+      if (totals > 0 && query) {
+        endBadge.visible = true;
+        endBadge.position.set(backTrack.slotX(qEnd), backTrack.deckY + 0.7 + TOTALS[qEnd] * 0.055 + 0.25, -2.0);
+        if (qStart > 0) {
+          beforeBadge.visible = true;
+          beforeBadge.position.set(backTrack.slotX(qStart - 1), backTrack.deckY + 0.7 + TOTALS[qStart - 1] * 0.055 + 0.25, -2.0);
+        } else {
+          beforeBadge.visible = false;
+        }
+      } else {
+        endBadge.visible = false;
+        beforeBadge.visible = false;
+      }
+
       pool.applyLayout(layout, { instant: intro || !animate });
+      prevTotals = totals;
 
       const formula = say || (totals ? 'Prefix totals built (6)' : `Values: [${VALUES.join(', ')}]`);
       studio.setReadout(
