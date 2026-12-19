@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import {
-  createBrushedMetalMaps,
   createCeramicMaps,
   createChamferedRectGeometry,
   createContactShadowTexture,
   createLabelTexture,
+  createPointerBadge3D,
   createStudio3D,
+  createStudioPedestal,
 } from './_studio3d.js';
 
 const NODE_KEYS = ['a', 'b', 'c', 'd'];
@@ -42,13 +43,15 @@ export function createReversingList3DScene(container, labels) {
   const cursorVel = { prev: 0, cur: 0, next: 0, head: 0 };
   const cursorBadges = {};
   let archGroup;
+  let archTargetScale = 0;
+  let archCurScale = 0;
 
   const studio = createStudio3D(container, {
     legend: [
-      { color: '#0284C7', label: 'prev' },
-      { color: '#D97706', label: 'cur' },
-      { color: '#DB2777', label: 'next' },
-      { color: '#7C60B5', label: 'Reversed' },
+      { color: '#14B8A6', label: 'prev' },
+      { color: '#F59E0B', label: 'cur' },
+      { color: '#EC4899', label: 'next' },
+      { color: '#8B5CF6', label: 'Reversed' },
     ],
     minVisibleW: 16.5,
     ariaLabel: 'Interactive 3D linked list pointer reversal visualization',
@@ -56,6 +59,7 @@ export function createReversingList3DScene(container, labels) {
     onStepFrame: (dt, reduced) => {
       let anim = false;
 
+      // 1. Spring-glide cursor badges
       for (const k of ['prev', 'cur', 'next', 'head']) {
         const badge = cursorBadges[k];
         if (!badge) continue;
@@ -77,8 +81,53 @@ export function createReversingList3DScene(container, labels) {
         badge.position.x = cursorPos[k];
       }
 
+      // 2. Smoothly rotate & recolor link arrows
       const lambda = reduced ? 100 : 10.5;
       const alpha = reduced ? 1 : 1 - Math.exp(-lambda * dt);
+      for (const lnk of links) {
+        if (reduced) {
+          lnk.curRot = lnk.targetRot;
+          lnk.rotVel = 0;
+          lnk.mat.color.copy(lnk.targetColor);
+        } else {
+          const dr = lnk.targetRot - lnk.curRot;
+          if (Math.abs(dr) > 0.002 || Math.abs(lnk.rotVel) > 0.002) {
+            lnk.rotVel += (dr * 110 - lnk.rotVel * 18) * dt;
+            lnk.curRot += lnk.rotVel * dt;
+            anim = true;
+          } else {
+            lnk.curRot = lnk.targetRot;
+            lnk.rotVel = 0;
+          }
+          const cDiff =
+            Math.abs(lnk.mat.color.r - lnk.targetColor.r) +
+            Math.abs(lnk.mat.color.g - lnk.targetColor.g) +
+            Math.abs(lnk.mat.color.b - lnk.targetColor.b);
+          if (cDiff > 0.004) {
+            lnk.mat.color.lerp(lnk.targetColor, alpha);
+            anim = true;
+          } else {
+            lnk.mat.color.copy(lnk.targetColor);
+          }
+        }
+        lnk.group.rotation.y = lnk.curRot;
+      }
+
+      // 3. Smoothly scale arched reversal arrow
+      if (archGroup) {
+        if (reduced) {
+          archCurScale = archTargetScale;
+        } else if (Math.abs(archTargetScale - archCurScale) > 0.005) {
+          archCurScale = THREE.MathUtils.damp(archCurScale, archTargetScale, 12, dt);
+          anim = true;
+        } else {
+          archCurScale = archTargetScale;
+        }
+        archGroup.visible = archCurScale > 0.02;
+        archGroup.scale.setScalar(Math.max(0.01, archCurScale));
+      }
+
+      // 4. Smoothly damp node colors
       for (const n of nodes) {
         const pal = PALETTES[n.role];
         const diff =
@@ -105,11 +154,8 @@ export function createReversingList3DScene(container, labels) {
   }
 
   const { scene, maxAniso, track } = studio;
-  const metal = createBrushedMetalMaps(maxAniso);
   const ceramic = createCeramicMaps(maxAniso);
   const contactTex = createContactShadowTexture();
-  track(metal.roughness);
-  track(metal.bump);
   track(ceramic.albedo);
   track(ceramic.roughness);
   track(contactTex);
@@ -119,32 +165,16 @@ export function createReversingList3DScene(container, labels) {
 
   const shadowPlane = new THREE.Mesh(
     track(new THREE.PlaneGeometry(platformW + 4, platformD + 3.5)),
-    track(new THREE.MeshBasicMaterial({ map: contactTex, transparent: true, opacity: 0.7, depthWrite: false }))
+    track(new THREE.MeshBasicMaterial({ map: contactTex, transparent: true, opacity: 0.68, depthWrite: false }))
   );
   shadowPlane.rotation.x = -Math.PI / 2;
   shadowPlane.position.y = 0.002;
   scene.add(shadowPlane);
 
-  const plinth = new THREE.Mesh(
-    track(createChamferedRectGeometry(platformW, 0.36, platformD, 0.14, 0.025)),
-    track(new THREE.MeshStandardMaterial({ color: 0x262d38, metalness: 0.72, roughness: 0.34, roughnessMap: metal.roughness }))
-  );
-  plinth.position.y = 0.06;
-  plinth.castShadow = true;
-  plinth.receiveShadow = true;
-  scene.add(plinth);
-
-  const deck = new THREE.Mesh(
-    track(createChamferedRectGeometry(platformW - 0.16, 0.17, platformD - 0.16, 0.1, 0.018)),
-    track(new THREE.MeshStandardMaterial({ color: 0xd9dfe6, metalness: 0.18, roughness: 0.72 }))
-  );
-  deck.position.y = 0.43;
-  deck.castShadow = true;
-  deck.receiveShadow = true;
-  scene.add(deck);
+  createStudioPedestal(studio, { width: platformW, depth: platformD, deckColor: 0xc7d2fe, plinthColor: 0x334155 });
 
   // Node blocks
-  const collarGeo = track(createChamferedRectGeometry(BLOCK_W + 0.14, BAY_PAD_H, BLOCK_D + 0.14, 0.04, 0.008));
+  const collarGeo = track(createChamferedRectGeometry(BLOCK_W + 0.14, BAY_PAD_H, BLOCK_D + 0.14, 0.1, 0.01));
   NODE_KEYS.forEach((key, idx) => {
     const grp = new THREE.Group();
     grp.position.set(slotX(idx), DECK_TOP_Y, 0);
@@ -156,25 +186,25 @@ export function createReversingList3DScene(container, labels) {
         color: pal.body.clone(),
         map: ceramic.albedo,
         roughnessMap: ceramic.roughness,
-        metalness: 0.12,
-        roughness: 0.42,
-        clearcoat: 0.2,
+        metalness: 0.14,
+        roughness: 0.4,
+        clearcoat: 0.24,
       })
     );
-    const capMat = track(new THREE.MeshStandardMaterial({ color: pal.cap.clone(), metalness: 0.22, roughness: 0.36 }));
-    const collarMat = track(new THREE.MeshStandardMaterial({ color: pal.collar.clone(), metalness: 0.5, roughness: 0.36 }));
+    const capMat = track(new THREE.MeshStandardMaterial({ color: pal.cap.clone(), metalness: 0.22, roughness: 0.34 }));
+    const collarMat = track(new THREE.MeshStandardMaterial({ color: pal.collar.clone(), metalness: 0.5, roughness: 0.34 }));
 
     const collar = new THREE.Mesh(collarGeo, collarMat);
     collar.castShadow = true;
     grp.add(collar);
 
-    const body = new THREE.Mesh(track(createChamferedRectGeometry(BLOCK_W, BLOCK_H, BLOCK_D, 0.04, 0.022)), bodyMat);
+    const body = new THREE.Mesh(track(createChamferedRectGeometry(BLOCK_W, BLOCK_H, BLOCK_D, 0.12, 0.03)), bodyMat);
     body.position.y = BAY_PAD_H;
     body.castShadow = true;
     body.receiveShadow = true;
     grp.add(body);
 
-    const cap = new THREE.Mesh(track(createChamferedRectGeometry(BLOCK_W - 0.12, 0.048, BLOCK_D - 0.12, 0.032, 0.01)), capMat);
+    const cap = new THREE.Mesh(track(createChamferedRectGeometry(BLOCK_W - 0.14, 0.05, BLOCK_D - 0.14, 0.08, 0.012)), capMat);
     cap.position.y = BAY_PAD_H + BLOCK_H - 0.008;
     cap.castShadow = true;
     grp.add(cap);
@@ -188,50 +218,52 @@ export function createReversingList3DScene(container, labels) {
 
     const frontDecal = new THREE.Mesh(
       track(new THREE.PlaneGeometry(0.84, 0.84)),
-      track(new THREE.MeshBasicMaterial({ map: fLbl.texture, transparent: true, depthWrite: false }))
+      track(new THREE.MeshBasicMaterial({ map: fLbl.texture, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }))
     );
-    frontDecal.position.set(0, BAY_PAD_H + BLOCK_H * 0.54, BLOCK_D / 2 + 0.025);
+    frontDecal.position.set(0, BAY_PAD_H + BLOCK_H * 0.54, BLOCK_D / 2 + 0.035);
+    frontDecal.renderOrder = 5;
     grp.add(frontDecal);
 
     const topDecal = new THREE.Mesh(
-      track(new THREE.PlaneGeometry(0.86, 0.86)),
-      track(new THREE.MeshBasicMaterial({ map: tLbl.texture, transparent: true, depthWrite: false }))
+      track(new THREE.PlaneGeometry(0.84, 0.84)),
+      track(new THREE.MeshBasicMaterial({ map: tLbl.texture, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }))
     );
     topDecal.rotation.x = -Math.PI / 2;
-    topDecal.position.set(0, BAY_PAD_H + BLOCK_H + 0.046, 0);
+    topDecal.position.set(0, BAY_PAD_H + BLOCK_H + 0.052, 0);
+    topDecal.renderOrder = 5;
     grp.add(topDecal);
 
     nodes.push({ key, idx, val, role: 'neutral', bodyMat, capMat, collarMat });
   });
 
-  // Metallic pointer arrows between adjacent nodes (and null cap before 'a')
+  // Metallic pointer arrows
   const makeLink = (xPos) => {
     const g = new THREE.Group();
     g.position.set(xPos, DECK_TOP_Y + BAY_PAD_H + BLOCK_H * 0.5, 0);
     const mat = track(new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.65, roughness: 0.28 }));
-    const shaft = new THREE.Mesh(track(new THREE.CylinderGeometry(0.065, 0.065, 0.96, 16)), mat);
+    const shaft = new THREE.Mesh(track(new THREE.CylinderGeometry(0.065, 0.065, 0.94, 16)), mat);
     shaft.rotation.z = Math.PI / 2;
     shaft.castShadow = true;
     g.add(shaft);
 
     const cone = new THREE.Mesh(track(new THREE.ConeGeometry(0.16, 0.28, 20)), mat);
     cone.rotation.z = -Math.PI / 2;
-    cone.position.x = 0.5;
+    cone.position.x = 0.48;
     cone.castShadow = true;
     g.add(cone);
 
     scene.add(g);
-    return { group: g, mat };
+    return { group: g, mat, curRot: 0, targetRot: 0, rotVel: 0, targetColor: new THREE.Color(0x64748b) };
   };
 
   for (let i = 0; i < NODE_KEYS.length - 1; i++) {
     links.push(makeLink((slotX(i) + slotX(i + 1)) / 2));
   }
-  const nullLink = makeLink(slotX(0) - PITCH * 0.55);
+  const nullLink = makeLink(slotX(0) - PITCH * 0.54);
   nullLink.group.rotation.y = Math.PI;
   nullLink.group.visible = false;
 
-  // Arched purple reversal indicator above active reversal
+  // Arched purple reversal arrow
   archGroup = new THREE.Group();
   const curve = new THREE.QuadraticBezierCurve3(
     new THREE.Vector3(0.9, 0, 0),
@@ -239,44 +271,27 @@ export function createReversingList3DScene(container, labels) {
     new THREE.Vector3(-0.9, 0, 0)
   );
   const archMat = track(new THREE.MeshStandardMaterial({ color: 0x7c3aed, metalness: 0.25, roughness: 0.3 }));
-  const archTube = new THREE.Mesh(track(new THREE.TubeGeometry(curve, 24, 0.06, 12, false)), archMat);
-  archGroup.add(archTube);
+  archGroup.add(new THREE.Mesh(track(new THREE.TubeGeometry(curve, 24, 0.06, 12, false)), archMat));
   const archTip = new THREE.Mesh(track(new THREE.ConeGeometry(0.15, 0.28, 16)), archMat);
   archTip.position.set(-0.9, 0, 0);
   archTip.rotation.z = Math.PI * 0.72;
   archGroup.add(archTip);
-  archGroup.position.set(0, DECK_TOP_Y + BAY_PAD_H + BLOCK_H + 0.25, 0);
+  archGroup.position.set(0, DECK_TOP_Y + BAY_PAD_H + BLOCK_H + 0.3, 0);
   archGroup.visible = false;
   scene.add(archGroup);
 
-  // Cursor badges
-  const makeCursorBadge = (label, hexColor, yOff) => {
-    const g = new THREE.Group();
-    g.position.set(0, yOff, 0);
-    const box = new THREE.Mesh(
-      track(createChamferedRectGeometry(0.92, 0.44, 0.34, 0.05, 0.015)),
-      track(new THREE.MeshPhysicalMaterial({ color: hexColor, metalness: 0.15, roughness: 0.3, clearcoat: 0.35 }))
-    );
-    box.castShadow = true;
-    g.add(box);
+  // Readable 3D cursor badges with downward arrows
+  cursorBadges.prev = createPointerBadge3D(studio, redrawQueue, { label: 'prev', color: 0x0f766e, width: 0.94, fontSize: 100, mono: true });
+  cursorBadges.prev.position.y = 2.02;
 
-    const lbl = createLabelTexture(label, '#FFFFFF', { fontSize: 96, mono: true, maxAniso });
-    track(lbl.texture);
-    redrawQueue.push(lbl.redraw);
-    const face = new THREE.Mesh(
-      track(new THREE.PlaneGeometry(0.76, 0.36)),
-      track(new THREE.MeshBasicMaterial({ map: lbl.texture, transparent: true, depthWrite: false }))
-    );
-    face.position.set(0, 0, 0.18);
-    g.add(face);
-    scene.add(g);
-    return g;
-  };
+  cursorBadges.cur = createPointerBadge3D(studio, redrawQueue, { label: 'cur', color: 0xd97706, width: 0.86, fontSize: 104, mono: true });
+  cursorBadges.cur.position.y = 2.02;
 
-  cursorBadges.prev = makeCursorBadge('prev', 0x0284c7, 2.38);
-  cursorBadges.cur = makeCursorBadge('cur', 0xd97706, 2.88);
-  cursorBadges.next = makeCursorBadge('next', 0xdb2777, 2.38);
-  cursorBadges.head = makeCursorBadge('head', 0x5e4496, 3.38);
+  cursorBadges.next = createPointerBadge3D(studio, redrawQueue, { label: 'next', color: 0xdb2777, width: 0.94, fontSize: 100, mono: true });
+  cursorBadges.next.position.y = 2.02;
+
+  cursorBadges.head = createPointerBadge3D(studio, redrawQueue, { label: 'head', color: 0x6d28d9, width: 1.15, fontSize: 100, mono: true, stemLen: 0.22 });
+  cursorBadges.head.position.set(0, 2.95, -0.45);
 
   studio.compile();
 
@@ -298,15 +313,20 @@ export function createReversingList3DScene(container, labels) {
         }
       }
 
-      // Update links based on next map
       for (let i = 0; i < links.length; i++) {
         const k = NODE_KEYS[i];
         const nxt = NODE_KEYS[i + 1];
         const isForward = next[k] === nxt;
         const isReversed = next[nxt] === k;
         links[i].group.visible = isForward || isReversed;
-        links[i].group.rotation.y = isReversed ? Math.PI : 0;
-        links[i].mat.color.setHex(isReversed ? 0x7c3aed : 0x64748b);
+        links[i].targetRot = isReversed ? Math.PI : 0;
+        links[i].targetColor.setHex(isReversed ? 0x7c3aed : 0x64748b);
+        if (intro || !animate) {
+          links[i].curRot = links[i].targetRot;
+          links[i].rotVel = 0;
+          links[i].group.rotation.y = links[i].curRot;
+          links[i].mat.color.copy(links[i].targetColor);
+        }
       }
 
       nullLink.group.visible = next.a === null;
@@ -314,13 +334,21 @@ export function createReversingList3DScene(container, labels) {
 
       if (fresh.length > 0) {
         const fIdx = NODE_KEYS.indexOf(fresh[0]);
-        archGroup.visible = true;
-        archGroup.position.x = fIdx > 0 ? (slotX(fIdx - 1) + slotX(fIdx)) / 2 : slotX(0) - 0.8;
+        archGroup.position.x = fIdx > 0 ? (slotX(fIdx - 1) + slotX(fIdx)) / 2 : slotX(0) - 0.85;
+        archTargetScale = 1;
+        if (intro || !animate) {
+          archCurScale = 1;
+          archGroup.visible = true;
+          archGroup.scale.setScalar(1);
+        }
       } else {
-        archGroup.visible = false;
+        archTargetScale = 0;
+        if (intro || !animate) {
+          archCurScale = 0;
+          archGroup.visible = false;
+        }
       }
 
-      // Color nodes
       nodes.forEach((n) => {
         const isRev = n.key === 'a' ? next.a === null : next[n.key] === NODE_KEYS[n.idx - 1];
         if (cursors.cur === n.key) n.role = 'cur';
@@ -340,8 +368,8 @@ export function createReversingList3DScene(container, labels) {
       const reversedCount = NODE_KEYS.filter((k, i) => (i === 0 ? next[k] === null : next[k] === NODE_KEYS[i - 1])).length;
       const headVal = labels[head] ?? '12';
       studio.setReadout(
-        `<span>head → <strong style="color:#5E4496;">${headVal}</strong></span> <span style="color:#CBD5E1;margin:0 4px;">·</span> <span>reversed = <strong style="color:#7C3AED;">${reversedCount}/4</strong></span>`,
-        `<span>prev: <strong style="color:#0284C7;">${cursors.prev ? labels[cursors.prev] ?? cursors.prev : '–'}</strong></span><span style="color:#CBD5E1;">·</span><span>cur: <strong style="color:#D97706;">${cursors.cur ? labels[cursors.cur] ?? cursors.cur : '–'}</strong></span><span style="color:#CBD5E1;">·</span><span>next: <strong style="color:#DB2777;">${cursors.next ? labels[cursors.next] ?? cursors.next : '–'}</strong></span>`
+        `<span>head → <strong style="color:#6D28D9;">${headVal}</strong></span> <span style="color:#CBD5E1;margin:0 4px;">·</span> <span>reversed = <strong style="color:#7C3AED;">${reversedCount}/4</strong></span>`,
+        `<span>prev: <strong style="color:#0F766E;">${cursors.prev ? labels[cursors.prev] ?? cursors.prev : '–'}</strong></span><span style="color:#CBD5E1;">·</span><span>cur: <strong style="color:#D97706;">${cursors.cur ? labels[cursors.cur] ?? cursors.cur : '–'}</strong></span><span style="color:#CBD5E1;">·</span><span>next: <strong style="color:#DB2777;">${cursors.next ? labels[cursors.next] ?? cursors.next : '–'}</strong></span>`
       );
 
       studio.requestRender();

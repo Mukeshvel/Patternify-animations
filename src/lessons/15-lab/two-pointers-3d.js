@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import {
-  createBrushedMetalMaps,
   createCeramicMaps,
   createChamferedRectGeometry,
   createContactShadowTexture,
   createIndexStripTexture,
   createLabelTexture,
+  createPointerBadge3D,
   createStudio3D,
+  createStudioPedestal,
 } from './_studio3d.js';
 
 const PITCH = 1.6;
@@ -120,11 +121,8 @@ export function createTwoPointers3DScene(container, { values, target }) {
   }
 
   const { scene, maxAniso, track } = studio;
-  const metal = createBrushedMetalMaps(maxAniso);
   const ceramic = createCeramicMaps(maxAniso);
   const contactTex = createContactShadowTexture();
-  track(metal.roughness);
-  track(metal.bump);
   track(ceramic.albedo);
   track(ceramic.roughness);
   track(contactTex);
@@ -132,24 +130,6 @@ export function createTwoPointers3DScene(container, { values, target }) {
   const platformW = count * PITCH + 1.4;
   const platformD = 3.6;
   const indexPlateW = count * PITCH + 0.2;
-
-  const darkAnodized = track(
-    new THREE.MeshStandardMaterial({
-      color: 0x262d38,
-      metalness: 0.72,
-      roughness: 0.34,
-      roughnessMap: metal.roughness,
-      bumpMap: metal.bump,
-      bumpScale: 0.008,
-    })
-  );
-  const deckMat = track(
-    new THREE.MeshStandardMaterial({
-      color: 0xd9dfe6,
-      metalness: 0.18,
-      roughness: 0.72,
-    })
-  );
 
   // Contact shadow
   const shadowPlane = new THREE.Mesh(
@@ -160,24 +140,7 @@ export function createTwoPointers3DScene(container, { values, target }) {
   shadowPlane.position.y = 0.002;
   scene.add(shadowPlane);
 
-  // Plinth & Deck
-  const plinth = new THREE.Mesh(
-    track(createChamferedRectGeometry(platformW, 0.36, platformD, 0.14, 0.025)),
-    darkAnodized
-  );
-  plinth.position.y = 0.06;
-  plinth.castShadow = true;
-  plinth.receiveShadow = true;
-  scene.add(plinth);
-
-  const deck = new THREE.Mesh(
-    track(createChamferedRectGeometry(platformW - 0.16, 0.17, platformD - 0.16, 0.1, 0.018)),
-    deckMat
-  );
-  deck.position.y = 0.43;
-  deck.castShadow = true;
-  deck.receiveShadow = true;
-  scene.add(deck);
+  createStudioPedestal(studio, { width: platformW, depth: platformD, deckColor: 0xc7d2fe, plinthColor: 0x334155 });
 
   const idxTex = createIndexStripTexture(
     values.map((_, i) => i),
@@ -256,48 +219,8 @@ export function createTwoPointers3DScene(container, { values, target }) {
     blocks.push({ idx, val, role: 'neutral', bodyMat, capMat, collarMat });
   });
 
-  // Floating 3D Pointer Badges (L & R)
-  const makePointerBadge = (label, hexColor) => {
-    const g = new THREE.Group();
-    const box = new THREE.Mesh(
-      track(createChamferedRectGeometry(0.76, 0.62, 0.36, 0.06, 0.02)),
-      track(new THREE.MeshPhysicalMaterial({ color: hexColor, metalness: 0.15, roughness: 0.3, clearcoat: 0.4 }))
-    );
-    box.position.y = 0.44;
-    box.castShadow = true;
-    g.add(box);
-
-    const lbl = createLabelTexture(label, '#FFFFFF', { fontSize: 150, mono: false, maxAniso });
-    track(lbl.texture);
-    redrawQueue.push(lbl.redraw);
-    const face = new THREE.Mesh(
-      track(new THREE.PlaneGeometry(0.56, 0.56)),
-      track(new THREE.MeshBasicMaterial({ map: lbl.texture, transparent: true, depthWrite: false }))
-    );
-    face.position.set(0, 0.44, 0.19);
-    g.add(face);
-
-    const stem = new THREE.Mesh(
-      track(new THREE.CylinderGeometry(0.055, 0.055, 0.24, 16)),
-      track(new THREE.MeshStandardMaterial({ color: hexColor, metalness: 0.3, roughness: 0.35 }))
-    );
-    stem.position.y = 0.14;
-    g.add(stem);
-
-    const tip = new THREE.Mesh(
-      track(new THREE.ConeGeometry(0.14, 0.2, 20)),
-      track(new THREE.MeshStandardMaterial({ color: hexColor, metalness: 0.3, roughness: 0.35 }))
-    );
-    tip.rotation.x = Math.PI;
-    tip.position.y = -0.02;
-    g.add(tip);
-
-    scene.add(g);
-    return g;
-  };
-
-  leftBadgeGroup = makePointerBadge('L', 0x0284c7);
-  rightBadgeGroup = makePointerBadge('R', 0xdb2777);
+  leftBadgeGroup = createPointerBadge3D(studio, redrawQueue, { label: 'L', color: 0x0284c7, width: 0.78, height: 0.54, fontSize: 130, stemLen: 0.28 });
+  rightBadgeGroup = createPointerBadge3D(studio, redrawQueue, { label: 'R', color: 0xdb2777, width: 0.78, height: 0.54, fontSize: 130, stemLen: 0.28 });
   leftBadgeGroup.visible = false;
   rightBadgeGroup.visible = false;
 

@@ -118,7 +118,11 @@ export function createBST3DScene(container, { labels }) {
     nodeEntries.length = 0;
   };
 
+  let lastTreeSig = '';
   const buildTree = (treeMap, ghostPath) => {
+    const sig = `${JSON.stringify(treeMap)}|${ghostPath || ''}`;
+    if (sig === lastTreeSig) return;
+    lastTreeSig = sig;
     clearDynamic();
     const dTrack = (d) => {
       dynamicDisposables.push(d);

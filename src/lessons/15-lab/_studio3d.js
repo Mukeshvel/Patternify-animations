@@ -36,19 +36,20 @@ export function seededRandom(seed) {
   };
 }
 
-export function createChamferedRectGeometry(width, height, depth, chamfer = 0.04, bevelThickness = 0.02) {
-  const hw = Math.max(0.02, width / 2 - chamfer);
-  const hd = Math.max(0.02, depth / 2 - chamfer);
+export function createChamferedRectGeometry(width, height, depth, chamfer = 0.08, bevelThickness = 0.028) {
+  const r = Math.min(chamfer, width * 0.22, depth * 0.22);
+  const hw = Math.max(0.02, width / 2 - r);
+  const hd = Math.max(0.02, depth / 2 - r);
   const shape = new THREE.Shape();
-  shape.moveTo(-hw, -hd - chamfer);
-  shape.lineTo(hw, -hd - chamfer);
-  shape.lineTo(hw + chamfer, -hd);
-  shape.lineTo(hw + chamfer, hd);
-  shape.lineTo(hw, hd + chamfer);
-  shape.lineTo(-hw, hd + chamfer);
-  shape.lineTo(-hw - chamfer, hd);
-  shape.lineTo(-hw - chamfer, -hd);
-  shape.closePath();
+  shape.moveTo(-hw, -hd - r);
+  shape.lineTo(hw, -hd - r);
+  shape.absarc(hw, -hd, r, -Math.PI / 2, 0, false);
+  shape.lineTo(hw + r, hd);
+  shape.absarc(hw, hd, r, 0, Math.PI / 2, false);
+  shape.lineTo(-hw, hd + r);
+  shape.absarc(-hw, hd, r, Math.PI / 2, Math.PI, false);
+  shape.lineTo(-hw - r, -hd);
+  shape.absarc(-hw, -hd, r, Math.PI, Math.PI * 1.5, false);
 
   const innerH = Math.max(0.01, height - bevelThickness * 2);
   const geom = new THREE.ExtrudeGeometry(shape, {
@@ -56,13 +57,131 @@ export function createChamferedRectGeometry(width, height, depth, chamfer = 0.04
     bevelEnabled: true,
     bevelThickness,
     bevelSize: bevelThickness * 0.85,
-    bevelSegments: 2,
-    curveSegments: 1,
+    bevelSegments: 4,
+    curveSegments: 5,
   });
   geom.rotateX(-Math.PI / 2);
   geom.translate(0, bevelThickness, 0);
   geom.computeVertexNormals();
   return geom;
+}
+
+export function createPointerBadge3D(
+  studio,
+  redrawQueue,
+  { label, color, width = 1.28, height = 0.64, withStem = true, stemLen = 0.26, mono = false }
+) {
+  const { scene, maxAniso, track } = studio;
+  const g = new THREE.Group();
+
+  const hexCss = `#${new THREE.Color(color).getHexString()}`;
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+
+  const drawBadge = () => {
+    ctx.clearRect(0, 0, 512, 256);
+    const pad = 18;
+    const rw = 512 - pad * 2;
+    const rh = 256 - pad * 2;
+    const r = 56;
+
+    // Soft drop shadow + glossy colored pill
+    ctx.save();
+    ctx.shadowColor = 'rgba(15, 23, 42, 0.28)';
+    ctx.shadowBlur = 16;
+    ctx.shadowOffsetY = 6;
+    ctx.fillStyle = hexCss;
+    ctx.beginPath();
+    ctx.roundRect(pad, pad, rw, rh, r);
+    ctx.fill();
+    ctx.restore();
+
+    // Subtle crisp white inner border
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.roundRect(pad + 3, pad + 3, rw - 6, rh - 6, r - 3);
+    ctx.stroke();
+
+    // Crisp bold white label
+    ctx.fillStyle = '#FFFFFF';
+    const str = String(label);
+    const px = str.length <= 2 ? 142 : str.length <= 4 ? 118 : 96;
+    ctx.font = `700 ${px}px ${mono ? MONO_STACK : SANS_STACK}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(str, 256, 132);
+  };
+
+  drawBadge();
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAniso;
+  track(tex);
+  redrawQueue.push(() => {
+    drawBadge();
+    tex.needsUpdate = true;
+  });
+
+  const spriteMat = track(
+    new THREE.SpriteMaterial({
+      map: tex,
+      transparent: true,
+      depthTest: true,
+      depthWrite: false,
+    })
+  );
+  const sprite = new THREE.Sprite(spriteMat);
+  const spriteY = withStem ? stemLen + height / 2 + 0.04 : height / 2;
+  sprite.position.set(0, spriteY, 0);
+  sprite.scale.set(width, height, 1);
+  sprite.renderOrder = 15;
+  g.add(sprite);
+
+  if (withStem) {
+    const stemMat = track(new THREE.MeshStandardMaterial({ color, metalness: 0.28, roughness: 0.34 }));
+    const stem = new THREE.Mesh(track(new THREE.CylinderGeometry(0.052, 0.052, stemLen, 16)), stemMat);
+    stem.position.y = stemLen / 2 + 0.04;
+    g.add(stem);
+
+    const tip = new THREE.Mesh(track(new THREE.ConeGeometry(0.14, 0.22, 20)), stemMat);
+    tip.rotation.x = Math.PI;
+    tip.position.y = -0.02;
+    g.add(tip);
+  }
+
+  scene.add(g);
+  return g;
+}
+
+export function createStudioPedestal(studio, { width, depth, x = 0, deckColor = 0xc7d2fe, plinthColor = 0x334155 }) {
+  const { scene, track } = studio;
+  const plinth = new THREE.Mesh(
+    track(createChamferedRectGeometry(width, 0.34, depth, 0.16, 0.03)),
+    track(new THREE.MeshStandardMaterial({ color: plinthColor, metalness: 0.58, roughness: 0.38 }))
+  );
+  plinth.position.set(x, 0.06, 0);
+  plinth.castShadow = true;
+  plinth.receiveShadow = true;
+  scene.add(plinth);
+
+  const trim = new THREE.Mesh(
+    track(createChamferedRectGeometry(width - 0.06, 0.04, depth - 0.06, 0.14, 0.01)),
+    track(new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.72, roughness: 0.26 }))
+  );
+  trim.position.set(x, 0.39, 0);
+  scene.add(trim);
+
+  const deck = new THREE.Mesh(
+    track(createChamferedRectGeometry(width - 0.14, 0.17, depth - 0.14, 0.14, 0.025)),
+    track(new THREE.MeshStandardMaterial({ color: deckColor, metalness: 0.18, roughness: 0.58 }))
+  );
+  deck.position.set(x, 0.42, 0);
+  deck.castShadow = true;
+  deck.receiveShadow = true;
+  scene.add(deck);
 }
 
 export function createBrushedMetalMaps(maxAniso) {

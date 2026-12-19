@@ -1,18 +1,19 @@
 import * as THREE from 'three';
 import {
-  createBrushedMetalMaps,
   createCeramicMaps,
   createChamferedRectGeometry,
   createContactShadowTexture,
   createLabelTexture,
+  createPointerBadge3D,
   createStudio3D,
+  createStudioPedestal,
 } from './_studio3d.js';
 
 const BLOCK_W = 1.65;
 const BLOCK_H = 0.68;
 const BLOCK_D = 1.45;
 const STACK_STEP_Y = 0.76;
-const DECK_Y = 0.56;
+const DECK_Y = 0.58;
 const INBOX_X = -3.4;
 const OUTBOX_X = 3.4;
 
@@ -24,6 +25,8 @@ const PALETTES = {
   inbox: { body: new THREE.Color('#10B981'), cap: new THREE.Color('#059669') },
 };
 
+const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+
 export function createStacks3DScene(container, items) {
   const blockMap = new Map();
   const redrawQueue = [];
@@ -33,14 +36,14 @@ export function createStacks3DScene(container, items) {
 
   const studio = createStudio3D(container, {
     legend: [
-      { color: '#16A34A', label: 'Push (+)' },
-      { color: '#C026D3', label: 'Top of stack' },
-      { color: '#38BDF8', label: 'Stacked' },
-      { color: '#E11D48', label: 'Pop (−)' },
+      { color: '#10B981', label: 'Push (+)' },
+      { color: '#D946EF', label: 'Top of stack' },
+      { color: '#0EA5E9', label: 'Stacked' },
+      { color: '#F43F5E', label: 'Pop (−)' },
     ],
     minVisibleW: 13.5,
     minVisibleH: 7.8,
-    cameraTarget: new THREE.Vector3(0, 1.85, 0.15),
+    cameraTarget: new THREE.Vector3(0, 1.95, 0.15),
     ariaLabel: 'Interactive 3D LIFO stack visualization',
     onFontsReady: () => redrawQueue.forEach((fn) => fn()),
     onStepFrame: (dt, reduced) => {
@@ -52,16 +55,18 @@ export function createStacks3DScene(container, items) {
         b.group.visible = b.visible;
         if (!b.visible) continue;
 
-        if (reduced) {
+        if (reduced || b.moveT >= 1) {
           b.group.position.copy(b.targetPos);
+          b.moveT = 1;
         } else {
-          const dist = b.group.position.distanceTo(b.targetPos);
-          if (dist > 0.004) {
-            b.group.position.lerp(b.targetPos, alpha);
-            anim = true;
-          } else {
-            b.group.position.copy(b.targetPos);
+          b.moveT = Math.min(1, b.moveT + dt / 0.55);
+          const e = easeInOut(b.moveT);
+          b.group.position.lerpVectors(b.startPos, b.targetPos, e);
+          if (Math.abs(b.startPos.x - b.targetPos.x) > 0.25) {
+            // Arc smoothly over the acrylic chute walls!
+            b.group.position.y += Math.sin(e * Math.PI) * 2.55;
           }
+          if (b.moveT < 1) anim = true;
         }
 
         const pal = PALETTES[b.role] || PALETTES.base;
@@ -87,11 +92,8 @@ export function createStacks3DScene(container, items) {
   }
 
   const { scene, maxAniso, track } = studio;
-  const metal = createBrushedMetalMaps(maxAniso);
   const ceramic = createCeramicMaps(maxAniso);
   const contactTex = createContactShadowTexture();
-  track(metal.roughness);
-  track(metal.bump);
   track(ceramic.albedo);
   track(ceramic.roughness);
   track(contactTex);
@@ -104,28 +106,10 @@ export function createStacks3DScene(container, items) {
   shadowPlane.position.y = 0.002;
   scene.add(shadowPlane);
 
-  const darkMat = track(new THREE.MeshStandardMaterial({ color: 0x262d38, metalness: 0.72, roughness: 0.34, roughnessMap: metal.roughness }));
-  const makePedestal = (x, w, d, deckHex) => {
-    const plinth = new THREE.Mesh(track(createChamferedRectGeometry(w, 0.34, d, 0.12, 0.02)), darkMat);
-    plinth.position.set(x, 0.06, 0);
-    plinth.castShadow = true;
-    plinth.receiveShadow = true;
-    scene.add(plinth);
-
-    const top = new THREE.Mesh(
-      track(createChamferedRectGeometry(w - 0.14, 0.16, d - 0.14, 0.08, 0.015)),
-      track(new THREE.MeshStandardMaterial({ color: deckHex, metalness: 0.22, roughness: 0.6 }))
-    );
-    top.position.set(x, 0.4, 0);
-    top.castShadow = true;
-    top.receiveShadow = true;
-    scene.add(top);
-  };
-
-  // Center stack pedestal + left/right trays (color-coded)
-  makePedestal(0, 2.8, 2.6, 0xc4b5fd);
-  makePedestal(INBOX_X, 2.3, 2.2, 0xa7f3d0);
-  makePedestal(OUTBOX_X, 2.3, 2.2, 0xfecdd3);
+  // Softly blended pedestals
+  createStudioPedestal(studio, { width: 2.8, depth: 2.6, x: 0, deckColor: 0xc4b5fd, plinthColor: 0x334155 });
+  createStudioPedestal(studio, { width: 2.3, depth: 2.2, x: INBOX_X, deckColor: 0xa7f3d0, plinthColor: 0x334155 });
+  createStudioPedestal(studio, { width: 2.3, depth: 2.2, x: OUTBOX_X, deckColor: 0xfecdd3, plinthColor: 0x334155 });
 
   // Translucent purple acrylic stack chute
   const chuteW = 2.08;
@@ -139,11 +123,11 @@ export function createStacks3DScene(container, items) {
       roughness: 0.08,
       clearcoat: 1.0,
       transparent: true,
-      opacity: 0.2,
+      opacity: 0.22,
       depthWrite: false,
     })
   );
-  const edgeMat = track(new THREE.LineBasicMaterial({ color: 0x5c38a3, transparent: true, opacity: 0.65 }));
+  const edgeMat = track(new THREE.LineBasicMaterial({ color: 0x5c38a3, transparent: true, opacity: 0.68 }));
 
   const addWall = (w, h, d, x, y, z) => {
     const geo = track(new THREE.BoxGeometry(w, h, d));
@@ -163,7 +147,7 @@ export function createStacks3DScene(container, items) {
   addWall(wallT, chuteH, chuteD, -chuteW / 2, cy, 0);
   addWall(wallT, chuteH, chuteD, chuteW / 2, cy, 0);
 
-  // Create blocks for all items
+  // Blocks
   Object.entries(items).forEach(([id, label]) => {
     const grp = new THREE.Group();
     grp.visible = false;
@@ -176,17 +160,17 @@ export function createStacks3DScene(container, items) {
         roughnessMap: ceramic.roughness,
         metalness: 0.14,
         roughness: 0.4,
-        clearcoat: 0.22,
+        clearcoat: 0.24,
       })
     );
-    const capMat = track(new THREE.MeshStandardMaterial({ color: PALETTES.base.cap.clone(), metalness: 0.22, roughness: 0.35 }));
+    const capMat = track(new THREE.MeshStandardMaterial({ color: PALETTES.base.cap.clone(), metalness: 0.22, roughness: 0.34 }));
 
-    const body = new THREE.Mesh(track(createChamferedRectGeometry(BLOCK_W, BLOCK_H, BLOCK_D, 0.05, 0.02)), bodyMat);
+    const body = new THREE.Mesh(track(createChamferedRectGeometry(BLOCK_W, BLOCK_H, BLOCK_D, 0.12, 0.025)), bodyMat);
     body.castShadow = true;
     body.receiveShadow = true;
     grp.add(body);
 
-    const cap = new THREE.Mesh(track(createChamferedRectGeometry(BLOCK_W - 0.12, 0.045, BLOCK_D - 0.12, 0.04, 0.01)), capMat);
+    const cap = new THREE.Mesh(track(createChamferedRectGeometry(BLOCK_W - 0.14, 0.048, BLOCK_D - 0.14, 0.08, 0.012)), capMat);
     cap.position.y = BLOCK_H - 0.01;
     grp.add(cap);
 
@@ -195,9 +179,10 @@ export function createStacks3DScene(container, items) {
     redrawQueue.push(fLbl.redraw);
     const frontDecal = new THREE.Mesh(
       track(new THREE.PlaneGeometry(1.1, 0.56)),
-      track(new THREE.MeshBasicMaterial({ map: fLbl.texture, transparent: true, depthWrite: false }))
+      track(new THREE.MeshBasicMaterial({ map: fLbl.texture, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }))
     );
-    frontDecal.position.set(0, BLOCK_H * 0.5, BLOCK_D / 2 + 0.025);
+    frontDecal.position.set(0, BLOCK_H * 0.5, BLOCK_D / 2 + 0.032);
+    frontDecal.renderOrder = 5;
     grp.add(frontDecal);
 
     blockMap.set(id, {
@@ -206,38 +191,21 @@ export function createStacks3DScene(container, items) {
       group: grp,
       bodyMat,
       capMat,
+      startPos: new THREE.Vector3(0, DECK_Y, 0),
       targetPos: new THREE.Vector3(0, DECK_Y, 0),
+      moveT: 1,
       visible: false,
       role: 'base',
     });
   });
 
-  // Push / Pop floating badges
-  const makeOpBadge = (text, hex, x) => {
-    const g = new THREE.Group();
-    g.position.set(x, 2.55, 0);
-    const box = new THREE.Mesh(
-      track(createChamferedRectGeometry(1.25, 0.48, 0.34, 0.05, 0.015)),
-      track(new THREE.MeshPhysicalMaterial({ color: hex, metalness: 0.15, roughness: 0.3, clearcoat: 0.35 }))
-    );
-    box.castShadow = true;
-    g.add(box);
-    const lbl = createLabelTexture(text, '#FFFFFF', { fontSize: 82, mono: false, maxAniso });
-    track(lbl.texture);
-    redrawQueue.push(lbl.redraw);
-    const face = new THREE.Mesh(
-      track(new THREE.PlaneGeometry(1.08, 0.42)),
-      track(new THREE.MeshBasicMaterial({ map: lbl.texture, transparent: true, depthWrite: false }))
-    );
-    face.position.set(0, 0, 0.19);
-    g.add(face);
-    g.visible = false;
-    scene.add(g);
-    return g;
-  };
+  pushBadge = createPointerBadge3D(studio, redrawQueue, { label: '+ Push', color: 0x16a34a, width: 1.32, fontSize: 84, stemLen: 0.24 });
+  pushBadge.position.set(INBOX_X, 1.85, 0);
+  pushBadge.visible = false;
 
-  pushBadge = makeOpBadge('+ Push', 0x16a34a, INBOX_X);
-  popBadge = makeOpBadge('− Pop', 0xe11d48, OUTBOX_X);
+  popBadge = createPointerBadge3D(studio, redrawQueue, { label: '− Pop', color: 0xe11d48, width: 1.25, fontSize: 84, stemLen: 0.24 });
+  popBadge.position.set(OUTBOX_X, 1.85, 0);
+  popBadge.visible = false;
 
   studio.compile();
 
@@ -245,37 +213,44 @@ export function createStacks3DScene(container, items) {
     show(state = {}, { animate = true, intro = false } = {}) {
       const { stack = [], inbox = null, out = [], op = null, peek = false, say = {} } = state;
 
-      for (const b of blockMap.values()) {
-        b.visible = false;
-      }
-
+      const nextLayout = new Map();
       stack.forEach((id, i) => {
-        const b = blockMap.get(id);
-        if (!b) return;
-        b.visible = true;
-        b.targetPos.set(0, DECK_Y + i * STACK_STEP_Y, 0);
-        b.role = i === stack.length - 1 ? (peek ? 'peek' : 'top') : 'base';
-        if (intro || !animate) b.group.position.copy(b.targetPos);
+        nextLayout.set(id, {
+          pos: new THREE.Vector3(0, DECK_Y + i * STACK_STEP_Y, 0),
+          role: i === stack.length - 1 ? (peek ? 'peek' : 'top') : 'base',
+        });
+      });
+      if (inbox) {
+        nextLayout.set(inbox, { pos: new THREE.Vector3(INBOX_X, DECK_Y, 0), role: 'inbox' });
+      }
+      out.forEach((id, i) => {
+        nextLayout.set(id, { pos: new THREE.Vector3(OUTBOX_X, DECK_Y + i * STACK_STEP_Y, 0), role: 'out' });
       });
 
-      if (inbox) {
-        const b = blockMap.get(inbox);
-        if (b) {
-          b.visible = true;
-          b.targetPos.set(INBOX_X, DECK_Y, 0);
-          b.role = 'inbox';
-          if (intro || !animate) b.group.position.copy(b.targetPos);
+      for (const b of blockMap.values()) {
+        const entry = nextLayout.get(b.id);
+        if (!entry) {
+          b.visible = false;
+          b.moveT = 1;
+          continue;
+        }
+        const wasVisible = b.visible;
+        b.visible = true;
+        b.role = entry.role;
+        if (intro || !animate || !wasVisible) {
+          b.group.position.copy(entry.pos);
+          b.startPos.copy(entry.pos);
+          b.targetPos.copy(entry.pos);
+          b.moveT = 1;
+          const pal = PALETTES[b.role];
+          b.bodyMat.color.copy(pal.body);
+          b.capMat.color.copy(pal.cap);
+        } else if (b.targetPos.distanceTo(entry.pos) > 0.01) {
+          b.startPos.copy(b.group.position);
+          b.targetPos.copy(entry.pos);
+          b.moveT = 0;
         }
       }
-
-      out.forEach((id, i) => {
-        const b = blockMap.get(id);
-        if (!b) return;
-        b.visible = true;
-        b.targetPos.set(OUTBOX_X, DECK_Y + i * STACK_STEP_Y, 0);
-        b.role = 'out';
-        if (intro || !animate) b.group.position.copy(b.targetPos);
-      });
 
       pushBadge.visible = op === 'push' || Boolean(inbox);
       popBadge.visible = op === 'pop' || out.length > 0;
@@ -285,7 +260,7 @@ export function createStacks3DScene(container, items) {
       const opText = say?.top || say?.out || (op === 'push' ? 'push(40)' : 'LIFO Stack');
       studio.setReadout(
         `<span style="color:#5E4496;">${opText}</span>`,
-        `<span>size = <strong>${stack.length}</strong></span><span style="color:#CBD5E1;">·</span><span>top = <strong style="color:#C026D3;">${topLabel}</strong></span>`
+        `<span>size = <strong>${stack.length}</strong></span><span style="color:#CBD5E1;">·</span><span>top = <strong style="color:#A21CAF;">${topLabel}</strong></span>`
       );
 
       studio.requestRender();

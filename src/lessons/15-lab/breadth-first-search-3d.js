@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import {
-  createBrushedMetalMaps,
   createCeramicMaps,
   createChamferedRectGeometry,
   createContactShadowTexture,
   createLabelTexture,
   createStudio3D,
+  createStudioPedestal,
 } from './_studio3d.js';
 
 const NODE_POS = {
@@ -60,6 +60,18 @@ export function createBFS3DScene(container, { nodes, edges }) {
           n.capMat.color.copy(pal.cap);
         }
       }
+      for (const e of edgeMeshes.values()) {
+        const diff =
+          Math.abs(e.mat.color.r - e.targetColor.r) +
+          Math.abs(e.mat.color.g - e.targetColor.g) +
+          Math.abs(e.mat.color.b - e.targetColor.b);
+        if (diff > 0.004) {
+          e.mat.color.lerp(e.targetColor, alpha);
+          anim = true;
+        } else {
+          e.mat.color.copy(e.targetColor);
+        }
+      }
       return anim;
     },
   });
@@ -69,10 +81,8 @@ export function createBFS3DScene(container, { nodes, edges }) {
   }
 
   const { scene, maxAniso, track } = studio;
-  const metal = createBrushedMetalMaps(maxAniso);
   const ceramic = createCeramicMaps(maxAniso);
   const contactTex = createContactShadowTexture();
-  track(metal.roughness);
   track(ceramic.albedo);
   track(ceramic.roughness);
   track(contactTex);
@@ -85,20 +95,7 @@ export function createBFS3DScene(container, { nodes, edges }) {
   shadowPlane.position.y = 0.002;
   scene.add(shadowPlane);
 
-  const darkMat = track(new THREE.MeshStandardMaterial({ color: 0x262d38, metalness: 0.72, roughness: 0.34, roughnessMap: metal.roughness }));
-  const deckMat = track(new THREE.MeshStandardMaterial({ color: 0xc7d2fe, metalness: 0.2, roughness: 0.64 }));
-
-  // Graph pedestal (left)
-  const gPlinth = new THREE.Mesh(track(createChamferedRectGeometry(6.4, 0.3, 2.8, 0.16, 0.02)), darkMat);
-  gPlinth.position.set(-1.6, 0.08, 0);
-  gPlinth.castShadow = true;
-  gPlinth.receiveShadow = true;
-  scene.add(gPlinth);
-
-  const gDeck = new THREE.Mesh(track(createChamferedRectGeometry(6.2, 0.14, 2.6, 0.12, 0.015)), deckMat);
-  gDeck.position.set(-1.6, 0.38, 0);
-  gDeck.receiveShadow = true;
-  scene.add(gDeck);
+  createStudioPedestal(studio, { width: 6.4, depth: 2.8, x: -1.6, deckColor: 0xc7d2fe, plinthColor: 0x334155 });
 
   // Edges
   edges.forEach(([u, v]) => {
@@ -111,7 +108,7 @@ export function createBFS3DScene(container, { nodes, edges }) {
     cyl.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), p1.clone().sub(p0).normalize());
     cyl.castShadow = true;
     scene.add(cyl);
-    edgeMeshes.set(`${u}-${v}`, { cyl, mat });
+    edgeMeshes.set(`${u}-${v}`, { cyl, mat, targetColor: new THREE.Color(0x64748b) });
   });
 
   // Graph nodes
@@ -157,14 +154,7 @@ export function createBFS3DScene(container, { nodes, edges }) {
 
   // Side Queue (FIFO) Acrylic Rack
   const qX = 3.6;
-  const qPlinth = new THREE.Mesh(track(createChamferedRectGeometry(3.8, 0.3, 1.8, 0.12, 0.02)), darkMat);
-  qPlinth.position.set(qX, 0.08, 0);
-  qPlinth.castShadow = true;
-  scene.add(qPlinth);
-
-  const qDeck = new THREE.Mesh(track(createChamferedRectGeometry(3.6, 0.14, 1.6, 0.1, 0.015)), deckMat);
-  qDeck.position.set(qX, 0.38, 0);
-  scene.add(qDeck);
+  createStudioPedestal(studio, { width: 3.8, depth: 1.8, x: qX, deckColor: 0xddd6fe, plinthColor: 0x334155 });
 
   const qAcrylicMat = track(
     new THREE.MeshPhysicalMaterial({
@@ -255,9 +245,10 @@ export function createBFS3DScene(container, { nodes, edges }) {
       });
 
       edgeMeshes.forEach((e, key) => {
-        if (hotSet.has(key)) e.mat.color.setHex(0x7c3aed);
-        else if (coldSet.has(key)) e.mat.color.setHex(0xcbd5e1);
-        else e.mat.color.setHex(0x64748b);
+        if (hotSet.has(key)) e.targetColor.setHex(0x7c3aed);
+        else if (coldSet.has(key)) e.targetColor.setHex(0xcbd5e1);
+        else e.targetColor.setHex(0x64748b);
+        if (intro || !animate) e.mat.color.copy(e.targetColor);
       });
 
       // Update FIFO queue rack (lit nodes represent queued frontier)
