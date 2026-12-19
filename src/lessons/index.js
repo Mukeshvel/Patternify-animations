@@ -100,6 +100,8 @@ import { lab16MergeIntervalsLesson } from './16-arrays-3d/merge-intervals.js';
 import { lab16PatternMatchingLesson } from './16-arrays-3d/pattern-matching.js';
 import { lab16KmpLesson } from './16-arrays-3d/kmp.js';
 import { lab16MatricesLesson } from './16-arrays-3d/matrices.js';
+import { lab16BinarySearchTreesLesson } from './16-arrays-3d/binary-search-trees.js';
+import { lab16BreadthFirstSearchLesson } from './16-arrays-3d/breadth-first-search.js';
 
 export const LESSONS = {
   [bigOLesson.id]: bigOLesson,
@@ -204,4 +206,6 @@ export const LESSONS = {
   [lab16PatternMatchingLesson.id]: lab16PatternMatchingLesson,
   [lab16KmpLesson.id]: lab16KmpLesson,
   [lab16MatricesLesson.id]: lab16MatricesLesson,
+  [lab16BinarySearchTreesLesson.id]: lab16BinarySearchTreesLesson,
+  [lab16BreadthFirstSearchLesson.id]: lab16BreadthFirstSearchLesson,
 };

@@ -180,6 +180,8 @@ export const CURRICULUM = {
         item('Pattern Matching (3D)', 'lab16-pattern-matching'),
         item('KMP Search (3D)', 'lab16-kmp'),
         item('2D Arrays (3D)', 'lab16-matrices'),
+        item('Binary Search Trees (3D)', 'lab16-binary-search-trees'),
+        item('Breadth-First Search (3D)', 'lab16-breadth-first-search'),
       ],
     },
   ],

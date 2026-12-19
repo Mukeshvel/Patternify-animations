@@ -316,6 +316,8 @@ export const LESSON_THEME_MAP = {
   'lab16-pattern-matching': 'blue',
   'lab16-kmp': 'violet',
   'lab16-matrices': 'indigo',
+  'lab16-binary-search-trees': 'teal',
+  'lab16-breadth-first-search': 'cyan',
 };
 
 export function getLessonTheme(lessonId) {
