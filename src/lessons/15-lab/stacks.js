@@ -1,5 +1,5 @@
-import { createStackScene } from '../04-stacks-and-queues/_scene.js';
 import { createCodeCard, createStepCard } from '../../ui/cards.js';
+import { createStacks3DScene } from './stacks-3d.js';
 
 const STACK_ITEMS = {
   b10: '10',
@@ -30,7 +30,7 @@ empty():
 export const labStacksLesson = {
   id: 'lab-stacks',
   title: 'Stacks',
-  createScene: (container) => createStackScene(container, STACK_ITEMS),
+  createScene: (container) => createStacks3DScene(container, STACK_ITEMS),
   cards: [createStepCard, createCodeCard(PSEUDOCODE)],
   steps: [
     {

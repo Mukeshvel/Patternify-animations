@@ -1,5 +1,5 @@
-import { createTreeScene } from '../../engine/tree.js';
 import { createCodeCard, createFactsCard, createStepCard } from '../../ui/cards.js';
+import { createBST3DScene } from './binary-search-trees-3d.js';
 
 const SPREAD = [220, 110, 68.75];
 const LABELS = {
@@ -44,7 +44,7 @@ const makeFacts = (looked, total, note) => ({
 export const labBinarySearchTreesLesson = {
   id: 'lab-binary-search-trees',
   title: 'Binary Search Trees',
-  createScene: (container) => createTreeScene(container, { labels: LABELS, spread: SPREAD }),
+  createScene: (container) => createBST3DScene(container, { labels: LABELS }),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('Work done')],
   steps: [
     {

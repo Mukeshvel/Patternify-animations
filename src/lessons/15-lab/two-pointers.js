@@ -1,17 +1,5 @@
-import { createStage } from '../../engine/stage.js';
-import { DROP_PRESET, POP_PRESET, setTagText, tagMarkup } from '../../engine/shapes.js';
 import { createCodeCard, createFactsCard, createStepCard } from '../../ui/cards.js';
-import {
-  FRONT_CELL_STEP,
-  FRONT_CUBE,
-  FRONT_TRAY_PAD_X,
-  FRONT_TRAY_PAD_Y,
-  LAB_FRONT_DEFS,
-  applyLabTheme,
-  frontCubeMarkup,
-  frontTrayMarkup,
-  toStageCoords,
-} from './_lab_scene.js';
+import { createTwoPointers3DScene } from './two-pointers-3d.js';
 
 const STAGE_VIEW = [0, 0, 680, 420];
 const STAGE_ORIGIN = [105, 232];
@@ -215,7 +203,7 @@ const makeFacts = (looks, note) => ({
 export const labTwoPointersLesson = {
   id: 'lab-two-pointers',
   title: 'Two Pointers',
-  createScene: (container) => createTwoPointersScene(container, { values: VALUES, target: TARGET }),
+  createScene: (container) => createTwoPointers3DScene(container, { values: VALUES, target: TARGET }),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('How many looks')],
   steps: [
     {

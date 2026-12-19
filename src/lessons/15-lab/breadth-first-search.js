@@ -1,5 +1,5 @@
-import { createGraphScene } from '../08-graphs/_scene.js';
 import { createCodeCard, createFactsCard, createStepCard } from '../../ui/cards.js';
+import { createBFS3DScene } from './breadth-first-search-3d.js';
 
 const NODES = {
   a: { label: 'A', at: [0, 8] },
@@ -51,7 +51,7 @@ const makeFacts = (queue, finished, note) => ({
 export const labBreadthFirstSearchLesson = {
   id: 'lab-breadth-first-search',
   title: 'Breadth-First Search',
-  createScene: (container) => createGraphScene(container, { nodes: NODES, edges: EDGES }),
+  createScene: (container) => createBFS3DScene(container, { nodes: NODES, edges: EDGES }),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('Waiting their turn')],
   steps: [
     {
