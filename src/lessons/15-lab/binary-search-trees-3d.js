@@ -37,6 +37,7 @@ export function createBST3DScene(container, { labels }) {
   let dynamicDisposables = [];
   let walkBadge;
   const targetBadgePos = new THREE.Vector3(0, 4.6, 0);
+  let waypointQueue = [];
   let showWalkBadge = false;
   let walkTimer = 0;
   let tourTimer = 0;
@@ -87,10 +88,24 @@ export function createBST3DScene(container, { labels }) {
       if (walkBadge) {
         walkBadge.visible = showWalkBadge;
         if (showWalkBadge) {
-          if (reduced) walkBadge.position.copy(targetBadgePos);
-          else if (walkBadge.position.distanceTo(targetBadgePos) > 0.004) {
-            walkBadge.position.lerp(targetBadgePos, 1 - Math.exp(-9 * dt));
-            anim = true;
+          if (reduced) {
+            if (waypointQueue.length) {
+              targetBadgePos.copy(waypointQueue[waypointQueue.length - 1]);
+              waypointQueue = [];
+            }
+            walkBadge.position.copy(targetBadgePos);
+          } else {
+            if (waypointQueue.length && walkBadge.position.distanceTo(targetBadgePos) < 0.08) {
+              targetBadgePos.copy(waypointQueue.shift());
+            }
+            if (walkBadge.position.distanceTo(targetBadgePos) > 0.004) {
+              const speed = waypointQueue.length > 0 ? 11 : 8;
+              walkBadge.position.lerp(targetBadgePos, 1 - Math.exp(-speed * dt));
+              anim = true;
+            } else if (waypointQueue.length) {
+              targetBadgePos.copy(waypointQueue.shift());
+              anim = true;
+            }
           }
         }
       }
@@ -315,8 +330,43 @@ export function createBST3DScene(container, { labels }) {
     show(state = {}, { animate = true } = {}) {
       window.clearTimeout(walkTimer);
       window.clearTimeout(tourTimer);
+      waypointQueue = [];
       const { tree = {}, walk = [], found = [], lit = [], ghost = null, tour = null, notes = [], levels = false } = state;
       buildTree(tree, ghost);
+
+      const posForNode = (id) => {
+        const n = nodeEntries.find((x) => x.id === id);
+        return n ? n.pos : null;
+      };
+      const pathForNode = (id) => {
+        const n = nodeEntries.find((x) => x.id === id);
+        return n ? n.path : '';
+      };
+
+      const buildBranchWaypoints = (fromId, toId) => {
+        if (!fromId || fromId === toId) {
+          const p = posForNode(toId);
+          return p ? [new THREE.Vector3(p.x, p.y + 0.56, p.z)] : [];
+        }
+        const pFrom = pathForNode(fromId);
+        const pTo = pathForNode(toId);
+        let lca = 0;
+        while (lca < pFrom.length && lca < pTo.length && pFrom[lca] === pTo[lca]) lca++;
+        const pts = [];
+        for (let len = pFrom.length - 1; len >= lca; len--) {
+          const sub = pFrom.slice(0, len);
+          const n = nodeEntries.find((x) => x.path === sub);
+          if (n) pts.push(new THREE.Vector3(n.pos.x, n.pos.y + 0.56, n.pos.z));
+        }
+        for (let len = lca + 1; len <= pTo.length; len++) {
+          const sub = pTo.slice(0, len);
+          const n = nodeEntries.find((x) => x.path === sub);
+          if (n) pts.push(new THREE.Vector3(n.pos.x, n.pos.y + 0.56, n.pos.z));
+        }
+        return pts;
+      };
+
+      let lastBadgeNodeId = null;
 
       const applyRoles = (activeWalkCount, tourVisited = [], pointAtGhost = false) => {
         const activeWalk = walk.slice(0, activeWalkCount);
@@ -364,15 +414,23 @@ export function createBST3DScene(container, { labels }) {
 
         if (pointAtGhost && ghostPosVec) {
           showWalkBadge = true;
+          waypointQueue = [];
           targetBadgePos.set(ghostPosVec.x, ghostPosVec.y + 0.56, ghostPosVec.z);
         } else {
           const focusId = activeTourId || (activeWalk.length ? activeWalk[activeWalk.length - 1] : null);
           const focusNode = nodeEntries.find((n) => n.id === focusId);
           if (focusNode) {
             showWalkBadge = true;
-            targetBadgePos.set(focusNode.pos.x, focusNode.pos.y + 0.56, focusNode.pos.z);
+            const pts = buildBranchWaypoints(lastBadgeNodeId, focusId);
+            if (pts.length) {
+              targetBadgePos.copy(pts[0]);
+              waypointQueue = pts.slice(1);
+            }
+            lastBadgeNodeId = focusId;
           } else {
             showWalkBadge = false;
+            waypointQueue = [];
+            lastBadgeNodeId = null;
           }
         }
         studio.requestRender();
@@ -399,7 +457,7 @@ export function createBST3DScene(container, { labels }) {
             `<span>sorted = <strong>${idx + 1}/${order.length}</strong></span><span style="color:#CBD5E1;">·</span><span>left → node → right</span>`
           );
           idx++;
-          tourTimer = window.setTimeout(stepTour, 950);
+          tourTimer = window.setTimeout(stepTour, 1350);
         };
         stepTour();
       } else if (walk.length > 0 && animate) {
