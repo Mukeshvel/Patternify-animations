@@ -42,10 +42,10 @@ export function createStringSearch3DScene(container, { title = 'String Search' }
 
   return {
     show(state = {}, { animate = true, intro = false } = {}) {
-      const { row = [], lit = [], found = [], miss = [], say = null } = state;
+      const { row = [], lit = [], found = [], dim = [], miss = [], say = null } = state;
       const litSet = new Set(lit);
       const foundSet = new Set(found);
-      const missSet = new Set(miss);
+      const missSet = new Set([...dim, ...miss]);
       const layout = new Map();
 
       TEXT.forEach((_, i) => {
