@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createCeramicMaps, createChamferedRectGeometry, createContactShadowTexture, createIndexStripTexture, createLabelTexture, createStudio3D, createStudioPedestal } from '../15-lab/_studio3d.js';
+import { createCeramicMaps, createChamferedRectGeometry, createContactShadowTexture, createIndexStripTexture, createLabelTexture, createPointerBadge3D, createStudio3D, createStudioPedestal } from '../15-lab/_studio3d.js';
 import { ARRAY3D_PALETTES } from './_array3d.js';
 import { createCompare16Scene } from './_compare16.js';
 import { mergeIntervalsLesson } from '../02-arrays-and-strings/merge-intervals.js';
@@ -12,6 +12,9 @@ const CELL_SIZE = 1.16;
 function createMergeIntervals3DScene(container) {
   const redrawQueue = [];
   const cells = new Map();
+  let checkBadge;
+  let showCheck = false;
+  const checkPos = new THREE.Vector3(0, 1.65, 0);
 
   const studio = createStudio3D(container, {
     legend: [
@@ -50,6 +53,16 @@ function createMergeIntervals3DScene(container) {
         else if (Math.abs(ty - c.grp.position.y) > 0.002) {
           c.grp.position.y = THREE.MathUtils.damp(c.grp.position.y, ty, 12, dt);
           anim = true;
+        }
+      }
+      if (checkBadge) {
+        checkBadge.visible = showCheck;
+        if (showCheck) {
+          if (reduced) checkBadge.position.copy(checkPos);
+          else if (checkBadge.position.distanceTo(checkPos) > 0.004) {
+            checkBadge.position.lerp(checkPos, 1 - Math.exp(-12 * dt));
+            anim = true;
+          }
         }
       }
       return anim;
@@ -173,6 +186,10 @@ function createMergeIntervals3DScene(container) {
     }
   }
 
+  checkBadge = createPointerBadge3D(studio, redrawQueue, { label: 'start', color: 0x0284c7, width: 1.2, stemLen: 0.26 });
+  checkBadge.position.copy(checkPos);
+  checkBadge.visible = false;
+
   studio.compile();
 
   return {
@@ -217,6 +234,13 @@ function createMergeIntervals3DScene(container) {
           cell.grp.position.y = cell.lifted ? 0.8 : 0.62;
         }
       });
+
+      showCheck = Boolean(say?.at && cells.has(say.at));
+      if (showCheck) {
+        const c = cells.get(say.at);
+        checkPos.set(c.grp.position.x, 1.65, c.grp.position.z);
+        if (intro || !animate) checkBadge.position.copy(checkPos);
+      }
 
       const hasM2 = Boolean(values['3,6']);
       const hasM1b = Boolean(values['3,4']);

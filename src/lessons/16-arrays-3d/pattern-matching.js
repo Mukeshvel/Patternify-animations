@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createStudio3D } from '../15-lab/_studio3d.js';
+import { createPointerBadge3D, createStudio3D } from '../15-lab/_studio3d.js';
 import { createDynamicBlockPool, createTrackWithIndices } from './_array3d.js';
 import { createCompare16Scene } from './_compare16.js';
 import { patternMatchingLesson } from '../02-arrays-and-strings/pattern-matching.js';
@@ -14,6 +14,9 @@ const ITEMS = {
 export function createStringSearch3DScene(container, { title = 'String Search' } = {}) {
   const redrawQueue = [];
   let pool;
+  let cmpBadge;
+  let showCmp = false;
+  let cmpX = 0;
 
   const studio = createStudio3D(container, {
     legend: [
@@ -28,7 +31,20 @@ export function createStringSearch3DScene(container, { title = 'String Search' }
     cameraTarget: new THREE.Vector3(0, 1.0, 0),
     ariaLabel: `Interactive 3D ${title} visualization`,
     onFontsReady: () => redrawQueue.forEach((fn) => fn()),
-    onStepFrame: (dt, reduced) => (pool ? pool.step(dt, reduced) : false),
+    onStepFrame: (dt, reduced) => {
+      let anim = pool ? pool.step(dt, reduced) : false;
+      if (cmpBadge) {
+        cmpBadge.visible = showCmp;
+        if (showCmp) {
+          if (reduced) cmpBadge.position.x = cmpX;
+          else if (Math.abs(cmpX - cmpBadge.position.x) > 0.002) {
+            cmpBadge.position.x = THREE.MathUtils.damp(cmpBadge.position.x, cmpX, 12, dt);
+            anim = true;
+          }
+        }
+      }
+      return anim;
+    },
   });
 
   if (!studio) return { show() {}, destroy() {} };
@@ -37,6 +53,9 @@ export function createStringSearch3DScene(container, { title = 'String Search' }
   const patTrack = createTrackWithIndices(studio, redrawQueue, { count: TEXT.length, pitch: 1.6, z: 2.0, deckColor: 0xddd6fe });
 
   pool = createDynamicBlockPool(studio, redrawQueue, ITEMS, { heightFn: () => 0.96 });
+  cmpBadge = createPointerBadge3D(studio, redrawQueue, { label: 'check', color: 0x6d28d9, width: 1.24, stemLen: 0.28 });
+  cmpBadge.position.set(0, 2.0, 2.0);
+  cmpBadge.visible = false;
 
   studio.compile();
 
@@ -73,6 +92,12 @@ export function createStringSearch3DScene(container, { title = 'String Search' }
           arcH: 0,
         });
       });
+
+      showCmp = typeof say?.over === 'number';
+      if (showCmp) {
+        cmpX = patTrack.slotX(say.over);
+        if (intro || !animate) cmpBadge.position.x = cmpX;
+      }
 
       pool.applyLayout(layout, { instant: intro || !animate });
 

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createCeramicMaps, createChamferedRectGeometry, createContactShadowTexture, createLabelTexture, createStudio3D, createStudioPedestal } from '../15-lab/_studio3d.js';
+import { createCeramicMaps, createChamferedRectGeometry, createContactShadowTexture, createLabelTexture, createPointerBadge3D, createStudio3D, createStudioPedestal } from '../15-lab/_studio3d.js';
 import { ARRAY3D_PALETTES } from './_array3d.js';
 import { createCompare16Scene } from './_compare16.js';
 import { matricesLesson } from '../02-arrays-and-strings/matrices.js';
@@ -11,6 +11,9 @@ const PITCH = 1.65;
 function createMatrices3DScene(container) {
   const redrawQueue = [];
   const cells = new Map();
+  let focusBadge;
+  const targetBadgePos = new THREE.Vector3(0, 1.85, 0);
+  let showBadge = false;
 
   const studio = createStudio3D(container, {
     legend: [
@@ -46,6 +49,16 @@ function createMatrices3DScene(container) {
         else if (Math.abs(ty - c.grp.position.y) > 0.002) {
           c.grp.position.y = THREE.MathUtils.damp(c.grp.position.y, ty, 12, dt);
           anim = true;
+        }
+      }
+      if (focusBadge) {
+        focusBadge.visible = showBadge;
+        if (showBadge) {
+          if (reduced) focusBadge.position.copy(targetBadgePos);
+          else if (focusBadge.position.distanceTo(targetBadgePos) > 0.004) {
+            focusBadge.position.lerp(targetBadgePos, 1 - Math.exp(-12 * dt));
+            anim = true;
+          }
         }
       }
       return anim;
@@ -121,6 +134,10 @@ function createMatrices3DScene(container) {
     }
   }
 
+  focusBadge = createPointerBadge3D(studio, redrawQueue, { label: 'target', color: 0x6d28d9, width: 1.28, stemLen: 0.28 });
+  focusBadge.position.copy(targetBadgePos);
+  focusBadge.visible = false;
+
   studio.compile();
 
   return {
@@ -148,6 +165,13 @@ function createMatrices3DScene(container) {
           cell.grp.position.y = cell.lifted ? 0.8 : 0.65;
         }
       });
+
+      showBadge = Boolean(say?.at && cells.has(say.at));
+      if (showBadge) {
+        const c = cells.get(say.at);
+        targetBadgePos.set(c.grp.position.x, 1.85, c.grp.position.z);
+        if (intro || !animate) focusBadge.position.copy(targetBadgePos);
+      }
 
       const msg = say?.text || '3 rows × 4 columns (12 cells)';
       studio.setReadout(
