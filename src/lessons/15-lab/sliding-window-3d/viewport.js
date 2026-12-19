@@ -228,11 +228,22 @@ export function createSlidingWindow3DScene(container) {
   controls.enableDamping = !isSoftwareGl;
   controls.dampingFactor = 0.08;
   controls.enablePan = false;
+  controls.enableZoom = false;
   controls.minZoom = 0.72;
   controls.maxZoom = 1.95;
   controls.minPolarAngle = THREE.MathUtils.degToRad(26);
   controls.maxPolarAngle = THREE.MathUtils.degToRad(74);
   controls.update();
+
+  const onWheel = (e) => {
+    if (!e.ctrlKey) return;
+    e.preventDefault();
+    const factor = Math.exp(-e.deltaY * 0.008);
+    camera.zoom = THREE.MathUtils.clamp(camera.zoom * factor, 0.72, 1.95);
+    camera.updateProjectionMatrix();
+    requestRender();
+  };
+  renderer.domElement.addEventListener('wheel', onWheel, { passive: false });
 
   if (!isSoftwareGl) {
     renderer.compile(scene, camera);
@@ -639,6 +650,7 @@ export function createSlidingWindow3DScene(container) {
       resizeObserver.disconnect();
       controls.removeEventListener('start', onControlStart);
       controls.removeEventListener('change', onControlChange);
+      renderer.domElement.removeEventListener('wheel', onWheel);
       controls.dispose();
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       renderer.domElement.removeEventListener('pointerup', onPointerUp);

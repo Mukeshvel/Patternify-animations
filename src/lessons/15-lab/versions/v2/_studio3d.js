@@ -451,6 +451,7 @@ export function createStudio3D(
   controls.enableDamping = !isSoftwareGl;
   controls.dampingFactor = 0.08;
   controls.enablePan = false;
+  controls.enableZoom = false;
   controls.minZoom = 0.68;
   controls.maxZoom = 1.95;
   controls.minPolarAngle = THREE.MathUtils.degToRad(24);

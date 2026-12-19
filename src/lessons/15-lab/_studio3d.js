@@ -570,11 +570,23 @@ export function createStudio3D(
   controls.enableDamping = !isSoftwareGl;
   controls.dampingFactor = 0.08;
   controls.enablePan = false;
+  controls.enableZoom = false;
   controls.minZoom = 0.68;
   controls.maxZoom = 1.95;
   controls.minPolarAngle = THREE.MathUtils.degToRad(24);
   controls.maxPolarAngle = THREE.MathUtils.degToRad(76);
   controls.update();
+
+  // Normal scroll scrolls the page; two-finger pinch (ctrl+wheel) zooms the 3D scene
+  const onWheel = (e) => {
+    if (!e.ctrlKey) return;
+    e.preventDefault();
+    const factor = Math.exp(-e.deltaY * 0.008);
+    camera.zoom = THREE.MathUtils.clamp(camera.zoom * factor, 0.68, 1.95);
+    camera.updateProjectionMatrix();
+    requestRender();
+  };
+  renderer.domElement.addEventListener('wheel', onWheel, { passive: false });
 
   const prefersReducedMotion = () =>
     window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
@@ -733,6 +745,7 @@ export function createStudio3D(
       resizeObserver.disconnect();
       controls.removeEventListener('start', onControlStart);
       controls.removeEventListener('change', onControlChange);
+      renderer.domElement.removeEventListener('wheel', onWheel);
       controls.dispose();
       disposables.forEach((d) => d.dispose());
       envTarget.dispose();
