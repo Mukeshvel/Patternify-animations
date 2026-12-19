@@ -304,6 +304,18 @@ export const LESSON_THEME_MAP = {
   'lab-stacks': 'blue',
   'lab-binary-search-trees': 'teal',
   'lab-breadth-first-search': 'cyan',
+
+  // 16 Arrays & Strings (3D)
+  'lab16-arrays': 'indigo',
+  'lab16-dynamic-arrays': 'violet',
+  'lab16-two-pointers': 'blue',
+  'lab16-sliding-window': 'violet',
+  'lab16-prefix-sums': 'teal',
+  'lab16-maximum-subarray': 'amber',
+  'lab16-merge-intervals': 'emerald',
+  'lab16-pattern-matching': 'blue',
+  'lab16-kmp': 'violet',
+  'lab16-matrices': 'indigo',
 };
 
 export function getLessonTheme(lessonId) {

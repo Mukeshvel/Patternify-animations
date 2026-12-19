@@ -167,6 +167,21 @@ export const CURRICULUM = {
         item('Breadth-First Search (Lab)', 'lab-breadth-first-search'),
       ],
     },
+    {
+      title: 'Arrays & Strings (3D)',
+      lessons: [
+        item('Arrays (3D)', 'lab16-arrays'),
+        item('Dynamic Arrays (3D)', 'lab16-dynamic-arrays'),
+        item('Two Pointers (3D)', 'lab16-two-pointers'),
+        item('Sliding Window (3D)', 'lab16-sliding-window'),
+        item('Prefix Sums (3D)', 'lab16-prefix-sums'),
+        item('Maximum Subarray (3D)', 'lab16-maximum-subarray'),
+        item('Merge Intervals (3D)', 'lab16-merge-intervals'),
+        item('Pattern Matching (3D)', 'lab16-pattern-matching'),
+        item('KMP Search (3D)', 'lab16-kmp'),
+        item('2D Arrays (3D)', 'lab16-matrices'),
+      ],
+    },
   ],
 };
 

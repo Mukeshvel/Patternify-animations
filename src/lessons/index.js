@@ -90,6 +90,16 @@ import { labReversingAListLesson } from './15-lab/reversing-a-list.js';
 import { labStacksLesson } from './15-lab/stacks.js';
 import { labBinarySearchTreesLesson } from './15-lab/binary-search-trees.js';
 import { labBreadthFirstSearchLesson } from './15-lab/breadth-first-search.js';
+import { lab16ArraysLesson } from './16-arrays-3d/arrays.js';
+import { lab16DynamicArraysLesson } from './16-arrays-3d/dynamic-arrays.js';
+import { lab16TwoPointersLesson } from './16-arrays-3d/two-pointers.js';
+import { lab16SlidingWindowLesson } from './16-arrays-3d/sliding-window.js';
+import { lab16PrefixSumsLesson } from './16-arrays-3d/prefix-sums.js';
+import { lab16MaximumSubarrayLesson } from './16-arrays-3d/maximum-subarray.js';
+import { lab16MergeIntervalsLesson } from './16-arrays-3d/merge-intervals.js';
+import { lab16PatternMatchingLesson } from './16-arrays-3d/pattern-matching.js';
+import { lab16KmpLesson } from './16-arrays-3d/kmp.js';
+import { lab16MatricesLesson } from './16-arrays-3d/matrices.js';
 
 export const LESSONS = {
   [bigOLesson.id]: bigOLesson,
@@ -184,4 +194,14 @@ export const LESSONS = {
   [labStacksLesson.id]: labStacksLesson,
   [labBinarySearchTreesLesson.id]: labBinarySearchTreesLesson,
   [labBreadthFirstSearchLesson.id]: labBreadthFirstSearchLesson,
+  [lab16ArraysLesson.id]: lab16ArraysLesson,
+  [lab16DynamicArraysLesson.id]: lab16DynamicArraysLesson,
+  [lab16TwoPointersLesson.id]: lab16TwoPointersLesson,
+  [lab16SlidingWindowLesson.id]: lab16SlidingWindowLesson,
+  [lab16PrefixSumsLesson.id]: lab16PrefixSumsLesson,
+  [lab16MaximumSubarrayLesson.id]: lab16MaximumSubarrayLesson,
+  [lab16MergeIntervalsLesson.id]: lab16MergeIntervalsLesson,
+  [lab16PatternMatchingLesson.id]: lab16PatternMatchingLesson,
+  [lab16KmpLesson.id]: lab16KmpLesson,
+  [lab16MatricesLesson.id]: lab16MatricesLesson,
 };
