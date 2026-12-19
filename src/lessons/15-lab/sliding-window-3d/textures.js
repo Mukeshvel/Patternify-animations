@@ -211,8 +211,8 @@ function drawIndexPlate(canvas, count, pitch, plateWidth) {
       ctx.stroke();
     }
 
-    ctx.fillStyle = '#1E293B';
-    ctx.font = `600 88px ${MONO_STACK}`;
+    ctx.fillStyle = '#0F172A';
+    ctx.font = `700 92px ${MONO_STACK}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(String(i), cx, h * 0.54);

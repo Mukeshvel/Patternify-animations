@@ -259,9 +259,21 @@ export function createReversingList3DScene(container, labels) {
   for (let i = 0; i < NODE_KEYS.length - 1; i++) {
     links.push(makeLink((slotX(i) + slotX(i + 1)) / 2));
   }
-  const nullLink = makeLink(slotX(0) - PITCH * 0.54);
-  nullLink.group.rotation.y = Math.PI;
-  nullLink.group.visible = false;
+  const nullLinkLeft = makeLink(slotX(0) - PITCH * 0.44);
+  nullLinkLeft.group.rotation.y = Math.PI;
+  nullLinkLeft.group.visible = false;
+
+  const nullLinkRight = makeLink(slotX(NODE_KEYS.length - 1) + PITCH * 0.44);
+  nullLinkRight.group.rotation.y = 0;
+  nullLinkRight.group.visible = false;
+
+  const nullLeftBadge = createPointerBadge3D(studio, redrawQueue, { label: 'null', color: 0x475569, width: 0.96, height: 0.48, withStem: false, mono: true });
+  nullLeftBadge.position.set(slotX(0) - PITCH * 0.78, DECK_TOP_Y + BAY_PAD_H + BLOCK_H * 0.25, 0);
+  nullLeftBadge.visible = false;
+
+  const nullRightBadge = createPointerBadge3D(studio, redrawQueue, { label: 'null', color: 0x475569, width: 0.96, height: 0.48, withStem: false, mono: true });
+  nullRightBadge.position.set(slotX(NODE_KEYS.length - 1) + PITCH * 0.78, DECK_TOP_Y + BAY_PAD_H + BLOCK_H * 0.25, 0);
+  nullRightBadge.visible = false;
 
   // Arched purple reversal arrow
   archGroup = new THREE.Group();
@@ -329,8 +341,13 @@ export function createReversingList3DScene(container, labels) {
         }
       }
 
-      nullLink.group.visible = next.a === null;
-      nullLink.mat.color.setHex(0x7c3aed);
+      nullLinkLeft.group.visible = next.a === null;
+      nullLinkLeft.mat.color.setHex(0x7c3aed);
+      nullLeftBadge.visible = next.a === null;
+
+      nullLinkRight.group.visible = next.d === null;
+      nullLinkRight.mat.color.setHex(0x64748b);
+      nullRightBadge.visible = next.d === null;
 
       if (fresh.length > 0) {
         const fIdx = NODE_KEYS.indexOf(fresh[0]);
