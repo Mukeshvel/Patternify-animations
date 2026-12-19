@@ -6,6 +6,8 @@ import { createStacks3DScene as createStacksV3 } from './versions/v3/stacks-3d.j
 import { labStacksLesson as stacksV4 } from './versions/v4/stacks.js';
 import { labStacksLesson as stacksV5 } from './versions/v5/stacks.js';
 import { labStacksLesson as stacksV6 } from './versions/v6/stacks.js';
+import { labStacksLesson as stacksV7 } from './versions/v7/stacks.js';
+import { labStacksLesson as stacksV8 } from './versions/v8/stacks.js';
 
 const STACK_ITEMS = {
   b10: '10',
@@ -44,6 +46,8 @@ export const labStacksLesson = {
       4: stacksV4.createScene,
       5: stacksV5.createScene,
       6: stacksV6.createScene,
+      7: stacksV7.createScene,
+      8: stacksV8.createScene,
     }),
   cards: [createStepCard, createCodeCard(PSEUDOCODE)],
   steps: [

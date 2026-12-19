@@ -6,6 +6,8 @@ import { createTwoPointers3DScene as createTpV3 } from './versions/v3/two-pointe
 import { labTwoPointersLesson as tpV4 } from './versions/v4/two-pointers.js';
 import { labTwoPointersLesson as tpV5 } from './versions/v5/two-pointers.js';
 import { labTwoPointersLesson as tpV6 } from './versions/v6/two-pointers.js';
+import { labTwoPointersLesson as tpV7 } from './versions/v7/two-pointers.js';
+import { labTwoPointersLesson as tpV8 } from './versions/v8/two-pointers.js';
 
 const STAGE_VIEW = [0, 0, 680, 420];
 const STAGE_ORIGIN = [105, 232];
@@ -217,6 +219,8 @@ export const labTwoPointersLesson = {
       4: tpV4.createScene,
       5: tpV5.createScene,
       6: tpV6.createScene,
+      7: tpV7.createScene,
+      8: tpV8.createScene,
     }),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('How many looks')],
   steps: [

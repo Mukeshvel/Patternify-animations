@@ -6,6 +6,8 @@ import { createReversingList3DScene as createRevV3 } from './versions/v3/reversi
 import { labReversingAListLesson as revV4 } from './versions/v4/reversing-a-list.js';
 import { labReversingAListLesson as revV5 } from './versions/v5/reversing-a-list.js';
 import { labReversingAListLesson as revV6 } from './versions/v6/reversing-a-list.js';
+import { labReversingAListLesson as revV7 } from './versions/v7/reversing-a-list.js';
+import { labReversingAListLesson as revV8 } from './versions/v8/reversing-a-list.js';
 
 const SCENE_CFG = {
   labels: { a: '12', b: '20', c: '27', d: '33' },
@@ -46,6 +48,8 @@ export const labReversingAListLesson = {
       4: revV4.createScene,
       5: revV5.createScene,
       6: revV6.createScene,
+      7: revV7.createScene,
+      8: revV8.createScene,
     }),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('Two halves')],
   steps: [

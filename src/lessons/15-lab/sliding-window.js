@@ -6,6 +6,8 @@ import { createSlidingWindow3DScene as createSwV3 } from './versions/v3/sliding-
 import { createSlidingWindow3DScene as createSwV4 } from './versions/v4/sliding-window-3d/viewport.js';
 import { labSlidingWindowLesson as swV5 } from './versions/v5/sliding-window.js';
 import { labSlidingWindowLesson as swV6 } from './versions/v6/sliding-window.js';
+import { labSlidingWindowLesson as swV7 } from './versions/v7/sliding-window.js';
+import { labSlidingWindowLesson as swV8 } from './versions/v8/sliding-window.js';
 
 const PSEUDOCODE = `
 best_run(a, k):
@@ -45,6 +47,8 @@ export const labSlidingWindowLesson = {
       4: createSwV4,
       5: swV5.createScene,
       6: swV6.createScene,
+      7: swV7.createScene,
+      8: swV8.createScene,
     }),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('Window sums')],
   steps: [
