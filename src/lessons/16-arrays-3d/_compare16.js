@@ -1,4 +1,6 @@
-export function createCompare16Scene(container, create3D, create2D) {
+import { applySceneTheme } from '../../engine/themes.js';
+
+export function createCompare16Scene(container, create3D, create2D, lessonId = null) {
   container.style.position = 'relative';
   container.innerHTML = `
     <div data-c16-wrap style="position:absolute;inset:0;display:flex;gap:8px;min-height:0;min-width:0;">
@@ -60,6 +62,8 @@ export function createCompare16Scene(container, create3D, create2D) {
 
     if (want2d && !scene2d) {
       scene2d = create2D(host2d);
+      const id = lessonId || (location.hash.split('/')[1] || '').replace(/^lab16-/, '') || 'arrays';
+      applySceneTheme(host2d, id);
       fixSvgHost(host2d);
       scene2d.show(lastState, { animate: true, intro: true });
     } else if (!want2d && scene2d) {
