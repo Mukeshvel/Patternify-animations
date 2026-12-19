@@ -18,7 +18,6 @@ import { createProceduralTextures } from './textures.js';
 
 const CAMERA_RADIUS = 24;
 const CAMERA_TARGET_DEFAULT = new THREE.Vector3(0, 1.08, 0.15);
-const PLAYBACK_INTERVAL_MS = 1850;
 
 const PRESET_ANGLES = {
   right: {
@@ -88,34 +87,10 @@ function buildOverlayMarkup() {
         </div>
       </div>
 
-      <div style="position:absolute;bottom:10px;left:50%;transform:translateX(-50%);pointer-events:none;display:flex;flex-direction:column;align-items:center;max-width:calc(100% - 16px);">
-        <button type="button" data-sw3d-toggle-dock aria-expanded="true" style="pointer-events:auto;margin-bottom:4px;display:inline-flex;align-items:center;gap:4px;border-radius:8px 8px 3px 3px;border:1px solid rgba(15,23,42,0.1);background:rgba(255,255,255,0.92);padding:3px 10px;font-size:11px;font-weight:500;color:#334155;cursor:pointer;box-shadow:0 2px 6px rgba(15,23,42,0.08);">
-          Hide controls
-        </button>
-
-        <div data-sw3d-dock style="pointer-events:auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;border-radius:11px;border:1px solid rgba(15,23,42,0.1);background:rgba(255,255,255,0.94);backdrop-filter:blur(8px);padding:6px 10px;box-shadow:0 12px 36px -14px rgba(15,23,42,0.2);transition:all 0.2s ease;">
-          <div style="display:flex;align-items:center;gap:3px;">
-            <button type="button" data-sw3d-reset title="Reset" aria-label="Reset to start" style="border:0;border-radius:7px;width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;background:transparent;color:#475569;cursor:pointer;font-size:13px;">↺</button>
-            <button type="button" data-sw3d-prev title="Previous window" aria-label="Previous window" style="border:0;border-radius:7px;width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;background:transparent;color:#334155;cursor:pointer;font-size:13px;">‹</button>
-            <button type="button" data-sw3d-play style="border:0;border-radius:7px;height:28px;padding:0 11px;display:inline-flex;align-items:center;gap:4px;background:#5E4496;color:#fff;font-size:11.5px;font-weight:600;cursor:pointer;">▶ Play</button>
-            <button type="button" data-sw3d-next title="Next window" aria-label="Next window" style="border:0;border-radius:7px;width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;background:transparent;color:#334155;cursor:pointer;font-size:13px;">›</button>
-          </div>
-
-          <div style="width:1px;height:16px;background:rgba(148,163,184,0.35);"></div>
-
-          <div role="group" aria-label="Window position" style="display:flex;align-items:center;gap:3px;background:rgba(241,245,249,0.9);padding:2px;border-radius:8px;">
-            ${WINDOW_STEPS.map(
-              (s) =>
-                `<button type="button" data-sw3d-step="${s.step}" style="border:0;border-radius:6px;padding:4px 8px;font-family:var(--font-mono,ui-monospace,monospace);font-size:11px;font-weight:600;cursor:pointer;background:transparent;color:#475569;transition:all 0.15s ease;">${s.startIndex}–${s.endIndex}</button>`
-            ).join('')}
-          </div>
-
-          <div style="width:1px;height:16px;background:rgba(148,163,184,0.35);"></div>
-
-          <div role="group" aria-label="Camera orientation" style="display:flex;align-items:center;gap:3px;background:rgba(241,245,249,0.9);padding:2px;border-radius:8px;">
-            <button type="button" data-sw3d-cam="left" style="border:0;border-radius:6px;padding:4px 9px;font-size:11px;font-weight:600;cursor:pointer;background:transparent;color:#475569;transition:all 0.15s ease;">Left-Facing</button>
-            <button type="button" data-sw3d-cam="right" style="border:0;border-radius:6px;padding:4px 9px;font-size:11px;font-weight:600;cursor:pointer;background:#fff;color:#1A202C;box-shadow:0 1px 2px rgba(15,23,42,0.08);transition:all 0.15s ease;">Right-Facing</button>
-          </div>
+      <div style="position:absolute;bottom:10px;left:50%;transform:translateX(-50%);pointer-events:auto;display:flex;align-items:center;border-radius:10px;border:1px solid rgba(15,23,42,0.1);background:rgba(255,255,255,0.92);backdrop-filter:blur(8px);padding:3px;box-shadow:0 8px 24px -12px rgba(15,23,42,0.18);">
+        <div role="group" aria-label="Camera orientation" style="display:flex;align-items:center;gap:3px;background:rgba(241,245,249,0.9);padding:2px;border-radius:8px;">
+          <button type="button" data-sw3d-cam="left" style="border:0;border-radius:6px;padding:5px 11px;font-size:11.5px;font-weight:600;cursor:pointer;background:transparent;color:#475569;transition:all 0.15s ease;">Left-Facing</button>
+          <button type="button" data-sw3d-cam="right" style="border:0;border-radius:6px;padding:5px 11px;font-size:11.5px;font-weight:600;cursor:pointer;background:#fff;color:#1A202C;box-shadow:0 1px 2px rgba(15,23,42,0.08);transition:all 0.15s ease;">Right-Facing</button>
         </div>
       </div>
     </div>
@@ -135,13 +110,6 @@ export function createSlidingWindow3DScene(container) {
   const canvasHost = container.querySelector('.stage3d__canvas');
   const formulaEl = container.querySelector('[data-sw3d-formula]');
   const metaEl = container.querySelector('[data-sw3d-meta]');
-  const dockEl = container.querySelector('[data-sw3d-dock]');
-  const toggleDockBtn = container.querySelector('[data-sw3d-toggle-dock]');
-  const resetBtn = container.querySelector('[data-sw3d-reset]');
-  const prevBtn = container.querySelector('[data-sw3d-prev]');
-  const playBtn = container.querySelector('[data-sw3d-play]');
-  const nextBtn = container.querySelector('[data-sw3d-next]');
-  const stepBtns = [...container.querySelectorAll('[data-sw3d-step]')];
   const camBtns = [...container.querySelectorAll('[data-sw3d-cam]')];
 
   const isSoftwareGl = detectSoftwareGl();
@@ -276,14 +244,10 @@ export function createSlidingWindow3DScene(container) {
   let disposed = false;
   let frameId = 0;
   let sequenceTimer = 0;
-  let playTimer = 0;
-  let isPlaying = false;
-  let dockCollapsed = false;
   let renderBusy = false;
   let renderDirty = false;
   let lastTime = performance.now();
 
-  let currentStepIndex = 0;
   let targetEnclosureX = getWindowCenterX(0);
   let currentEnclosureX = targetEnclosureX;
   let enclosureVelocity = 0;
@@ -292,42 +256,6 @@ export function createSlidingWindow3DScene(container) {
   let camTargetAzimuth = initialPreset.azimuth;
   let camTargetElevation = initialPreset.elevation;
   let camTargetZoom = 1.0;
-
-  function stopPlayback() {
-    isPlaying = false;
-    window.clearTimeout(playTimer);
-    updatePlaybackUi();
-  }
-
-  function updatePlaybackUi() {
-    prevBtn.disabled = currentStepIndex === 0;
-    prevBtn.style.opacity = currentStepIndex === 0 ? '0.35' : '1';
-    prevBtn.style.cursor = currentStepIndex === 0 ? 'not-allowed' : 'pointer';
-
-    nextBtn.disabled = currentStepIndex === MAX_WINDOW_START;
-    nextBtn.style.opacity = currentStepIndex === MAX_WINDOW_START ? '0.35' : '1';
-    nextBtn.style.cursor = currentStepIndex === MAX_WINDOW_START ? 'not-allowed' : 'pointer';
-
-    if (isPlaying) {
-      playBtn.textContent = '⏸ Pause';
-    } else {
-      playBtn.textContent = currentStepIndex >= MAX_WINDOW_START ? '↻ Replay' : '▶ Play';
-    }
-  }
-
-  function scheduleNextPlayStep() {
-    window.clearTimeout(playTimer);
-    if (!isPlaying || disposed) return;
-    playTimer = window.setTimeout(() => {
-      if (!isPlaying || disposed) return;
-      if (currentStepIndex >= MAX_WINDOW_START) {
-        stopPlayback();
-        return;
-      }
-      applyStepTargets(WINDOW_STEPS[currentStepIndex + 1], { instant: false });
-      scheduleNextPlayStep();
-    }, PLAYBACK_INTERVAL_MS);
-  }
 
   function updateHud(stepData) {
     if (stepData.previousSum === null) {
@@ -359,19 +287,9 @@ export function createSlidingWindow3DScene(container) {
       <span style="color:#CBD5E1;">·</span>
       <span style="font-family:var(--font-mono,monospace);">[${stepData.startIndex}–${stepData.endIndex}]</span>
     `;
-
-    stepBtns.forEach((btn) => {
-      const active = Number(btn.dataset.sw3dStep) === stepData.step;
-      btn.style.background = active ? '#FFFFFF' : 'transparent';
-      btn.style.color = active ? '#4B347D' : '#475569';
-      btn.style.boxShadow = active ? '0 1px 2px rgba(15,23,42,0.08)' : 'none';
-    });
-
-    updatePlaybackUi();
   }
 
   function applyStepTargets(stepData, { instant = false } = {}) {
-    currentStepIndex = stepData.step;
     assembly.enclosureGroup.visible = true;
     targetEnclosureX = getWindowCenterX(stepData.startIndex);
     if (instant) {
@@ -622,7 +540,6 @@ export function createSlidingWindow3DScene(container) {
       const idx = hits[0].object.userData.blockIndex;
       if (typeof idx === 'number') {
         window.clearTimeout(sequenceTimer);
-        stopPlayback();
         const clampedStart = THREE.MathUtils.clamp(idx - 1, 0, MAX_WINDOW_START);
         applyStepTargets(WINDOW_STEPS[clampedStart], { instant: false });
       }
@@ -645,58 +562,6 @@ export function createSlidingWindow3DScene(container) {
   renderer.domElement.addEventListener('pointerdown', onPointerDown);
   renderer.domElement.addEventListener('pointerup', onPointerUp);
   renderer.domElement.addEventListener('pointermove', onPointerMove);
-
-  toggleDockBtn.addEventListener('click', () => {
-    dockCollapsed = !dockCollapsed;
-    toggleDockBtn.setAttribute('aria-expanded', String(!dockCollapsed));
-    toggleDockBtn.textContent = dockCollapsed ? 'Show controls' : 'Hide controls';
-    dockEl.style.opacity = dockCollapsed ? '0' : '1';
-    dockEl.style.transform = dockCollapsed ? 'translateY(16px)' : 'translateY(0)';
-    dockEl.style.pointerEvents = dockCollapsed ? 'none' : 'auto';
-  });
-
-  resetBtn.addEventListener('click', () => {
-    window.clearTimeout(sequenceTimer);
-    stopPlayback();
-    applyStepTargets(WINDOW_STEPS[0], { instant: false });
-  });
-
-  prevBtn.addEventListener('click', () => {
-    if (currentStepIndex <= 0) return;
-    window.clearTimeout(sequenceTimer);
-    stopPlayback();
-    applyStepTargets(WINDOW_STEPS[currentStepIndex - 1], { instant: false });
-  });
-
-  nextBtn.addEventListener('click', () => {
-    if (currentStepIndex >= MAX_WINDOW_START) return;
-    window.clearTimeout(sequenceTimer);
-    stopPlayback();
-    applyStepTargets(WINDOW_STEPS[currentStepIndex + 1], { instant: false });
-  });
-
-  playBtn.addEventListener('click', () => {
-    window.clearTimeout(sequenceTimer);
-    if (isPlaying) {
-      stopPlayback();
-      return;
-    }
-    if (currentStepIndex >= MAX_WINDOW_START) {
-      applyStepTargets(WINDOW_STEPS[0], { instant: false });
-    }
-    isPlaying = true;
-    updatePlaybackUi();
-    scheduleNextPlayStep();
-  });
-
-  stepBtns.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      window.clearTimeout(sequenceTimer);
-      stopPlayback();
-      const step = Number(btn.dataset.sw3dStep);
-      applyStepTargets(WINDOW_STEPS[step], { instant: false });
-    });
-  });
 
   camBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -747,7 +612,6 @@ export function createSlidingWindow3DScene(container) {
   return {
     show(state = {}, { animate = true, intro = false } = {}) {
       window.clearTimeout(sequenceTimer);
-      stopPlayback();
       const frames = state?.frames || [];
       if (!frames.length) {
         applyStepTargets(WINDOW_STEPS[0], { instant: intro || !animate });
@@ -770,7 +634,6 @@ export function createSlidingWindow3DScene(container) {
       disposed = true;
       fontCancelled = true;
       window.clearTimeout(sequenceTimer);
-      window.clearTimeout(playTimer);
       window.cancelAnimationFrame(frameId);
       window.clearTimeout(frameId);
       resizeObserver.disconnect();
