@@ -1,4 +1,6 @@
 import { createLinkedListScene } from './_scene.js';
+import { createLinkedList3DScene } from './_list3d.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 import { createCodeCard, createFactsCard, createStepCard } from '../../ui/cards.js';
 
 const VALUES = { a1: '1', a4: '4', a6: '6', b2: '2', b3: '3', b5: '5' };
@@ -30,7 +32,13 @@ const makeFacts = (merged, frontA, frontB, note) => ({
 export const mergeSortedListsLesson = {
   id: 'merge-sorted-lists',
   title: 'Merging Sorted Lists',
-  createScene: (container) => createLinkedListScene(container, VALUES),
+  createScene: (container) =>
+    createCompare16Scene(
+      container,
+      (c) => createLinkedList3DScene(c, VALUES),
+      (c) => createLinkedListScene(c, VALUES),
+      'merge-sorted-lists'
+    ),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('The merge')],
   steps: [
     {

@@ -1,4 +1,6 @@
 import { createLinkedListScene, createMemoryCard } from './_scene.js';
+import { createLinkedList3DScene } from './_list3d.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 import { createCodeCard, createStepCard } from '../../ui/cards.js';
 
 const VALUES = { a: '12', b: '27', c: '45', n: '33' };
@@ -42,7 +44,13 @@ delete_after(prev):
 export const linkedListsLesson = {
   id: 'linked-lists',
   title: 'Singly Linked Lists',
-  createScene: (container) => createLinkedListScene(container, VALUES),
+  createScene: (container) =>
+    createCompare16Scene(
+      container,
+      (c) => createLinkedList3DScene(c, VALUES),
+      (c) => createLinkedListScene(c, VALUES),
+      'linked-lists'
+    ),
   cards: [createStepCard, createMemoryCard, createCodeCard(PSEUDOCODE)],
   steps: [
     {

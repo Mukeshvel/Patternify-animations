@@ -1,4 +1,6 @@
 import { createPointerListScene } from './_scene.js';
+import { createReversingList3DScene } from '../15-lab/reversing-a-list-3d.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 import { createCodeCard, createFactsCard, createStepCard } from '../../ui/cards.js';
 
 const SCENE_CFG = {
@@ -32,7 +34,13 @@ const makeFacts = (turned, todo, note) => ({
 export const reversingAListLesson = {
   id: 'reversing-a-list',
   title: 'Reversing a List',
-  createScene: (container) => createPointerListScene(container, SCENE_CFG),
+  createScene: (container) =>
+    createCompare16Scene(
+      container,
+      (c) => createReversingList3DScene(c, SCENE_CFG.labels),
+      (c) => createPointerListScene(c, SCENE_CFG),
+      'reversing-a-list'
+    ),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('Two halves')],
   steps: [
     {

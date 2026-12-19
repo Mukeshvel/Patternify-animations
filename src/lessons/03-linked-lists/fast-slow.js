@@ -1,4 +1,6 @@
 import { createPointerListScene } from './_scene.js';
+import { createPointerList3DScene } from './_list3d.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 import { createCodeCard, createFactsCard, createStepCard } from '../../ui/cards.js';
 
 const SCENE_CFG = {
@@ -43,7 +45,13 @@ const makeFacts = (slow, fast, note) => ({
 export const fastSlowLesson = {
   id: 'fast-slow',
   title: 'Fast & Slow Pointers',
-  createScene: (container) => createPointerListScene(container, SCENE_CFG),
+  createScene: (container) =>
+    createCompare16Scene(
+      container,
+      (c) => createPointerList3DScene(c, SCENE_CFG),
+      (c) => createPointerListScene(c, SCENE_CFG),
+      'fast-slow'
+    ),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('The two cursors')],
   steps: [
     {

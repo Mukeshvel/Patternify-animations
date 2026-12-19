@@ -1,4 +1,6 @@
 import { createLinkedListScene } from './_scene.js';
+import { createLinkedList3DScene } from './_list3d.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 import { createCodeCard, createFactsCard, createStepCard } from '../../ui/cards.js';
 
 const VALUES = { a: 'A', b: 'B', c: 'C', d: 'D' };
@@ -46,7 +48,13 @@ const makeFacts = (inMap, recent, note) => ({
 export const lruCacheLesson = {
   id: 'lru-cache',
   title: 'LRU Cache',
-  createScene: (container) => createLinkedListScene(container, VALUES, { double: true }),
+  createScene: (container) =>
+    createCompare16Scene(
+      container,
+      (c) => createLinkedList3DScene(c, VALUES, { double: true }),
+      (c) => createLinkedListScene(c, VALUES, { double: true }),
+      'lru-cache'
+    ),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('The cache')],
   steps: [
     {

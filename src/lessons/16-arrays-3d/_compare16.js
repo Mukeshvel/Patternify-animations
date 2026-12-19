@@ -21,10 +21,11 @@ export function createCompare16Scene(container, create3D, create2D, lessonId = n
   const host2d = container.querySelector('[data-c16-2d]');
   const modeBtns = [...container.querySelectorAll('[data-c16-mode]')];
 
-  let mode = '3D';
+  let mode = 'Both';
   let scene3d = null;
   let scene2d = null;
-  let lastState = {};
+  let lastState = null;
+  let hasShown = false;
   let destroyed = false;
 
   function fixSvgHost(el) {
@@ -53,7 +54,7 @@ export function createCompare16Scene(container, create3D, create2D, lessonId = n
 
     if (want3d && !scene3d) {
       scene3d = create3D(host3d);
-      scene3d.show(lastState, { animate: true, intro: true });
+      if (hasShown) scene3d.show(lastState, { animate: true, intro: true });
     } else if (!want3d && scene3d) {
       scene3d.destroy?.();
       scene3d = null;
@@ -65,7 +66,7 @@ export function createCompare16Scene(container, create3D, create2D, lessonId = n
       const id = lessonId || (location.hash.split('/')[1] || '').replace(/^lab16-/, '') || 'arrays';
       applySceneTheme(host2d, id);
       fixSvgHost(host2d);
-      scene2d.show(lastState, { animate: true, intro: true });
+      if (hasShown) scene2d.show(lastState, { animate: true, intro: true });
     } else if (!want2d && scene2d) {
       scene2d.destroy?.();
       scene2d = null;
@@ -87,6 +88,7 @@ export function createCompare16Scene(container, create3D, create2D, lessonId = n
   return {
     show(state = {}, opts = {}) {
       lastState = state;
+      hasShown = true;
       scene3d?.show(state, opts);
       scene2d?.show(state, opts);
     },

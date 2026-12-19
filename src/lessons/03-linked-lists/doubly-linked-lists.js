@@ -1,4 +1,6 @@
 import { createLinkedListScene } from './_scene.js';
+import { createLinkedList3DScene } from './_list3d.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 import { createCodeCard, createFactsCard, createStepCard } from '../../ui/cards.js';
 
 const VALUES = { a: '12', b: '20', c: '27', d: '33' };
@@ -50,7 +52,13 @@ const makeFacts = (activeIdx, note = 'Left: singly linked. Right: doubly linked.
 export const doublyLinkedListsLesson = {
   id: 'doubly-linked-lists',
   title: 'Doubly Linked Lists',
-  createScene: (container) => createLinkedListScene(container, VALUES, { double: true }),
+  createScene: (container) =>
+    createCompare16Scene(
+      container,
+      (c) => createLinkedList3DScene(c, VALUES, { double: true }),
+      (c) => createLinkedListScene(c, VALUES, { double: true }),
+      'doubly-linked-lists'
+    ),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('Singly or doubly')],
   steps: [
     {
