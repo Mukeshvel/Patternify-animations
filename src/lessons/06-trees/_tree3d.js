@@ -49,6 +49,8 @@ export function createTree3DScene(container, { labels, spread = [192.5, 96.25] }
   let sayBadge;
   let walkTimer = 0;
   let litTimer = 0;
+  let tourTimer = 0;
+  let showToken = 0;
   const targetCurPos = new THREE.Vector3();
 
   const studio = createStudio3D(container, {
@@ -266,13 +268,17 @@ export function createTree3DScene(container, { labels, spread = [192.5, 96.25] }
 
   return {
     show(state = {}, { animate = true, intro = false } = {}) {
+      showToken += 1;
+      const myToken = showToken;
       window.clearTimeout(walkTimer);
       window.clearTimeout(litTimer);
+      window.clearTimeout(tourTimer);
       clearBranches();
 
       const {
         tree = {},
         walk = [],
+        tour = null,
         notes = [],
         marks = {},
         lit = [],
@@ -298,15 +304,18 @@ export function createTree3DScene(container, { labels, spread = [192.5, 96.25] }
 
       const posMap = new Map();
       const pathToId = new Map();
+      const idToPath = new Map();
       treeEntries.forEach(([id, path]) => {
         posMap.set(id, pathToPos(path));
         pathToId.set(path, id);
+        idToPath.set(id, path);
       });
       waiting.forEach((id, i) => {
         posMap.set(id, new THREE.Vector3((i - (waiting.length - 1) / 2) * 1.8, DECK_Y + 0.35, -3.5));
       });
 
       // Build 3D branch cylinders connecting each child to its parent
+      const branchByChild = new Map();
       treeEntries.forEach(([id, path]) => {
         if (!path) return;
         const parentId = pathToId.get(path.slice(0, -1));
@@ -332,11 +341,14 @@ export function createTree3DScene(container, { labels, spread = [192.5, 96.25] }
         mesh.position.y = DECK_Y + 0.25;
         mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
         branchGroup.add(mesh);
+        branchByChild.set(id, { mat, parentId });
       });
 
-      const applyWalkStep = (walkIdx, activeLitSet = litSet) => {
+      const applyWalkStep = (walkIdx, activeLitSet = litSet, overrideMarks = null, overrideFound = null, curOverride = null) => {
         const activeWalk = walkIdx >= 0 ? walkArr.slice(0, walkIdx + 1) : [];
         const walkSet = new Set(activeWalk);
+        const effMarks = overrideMarks || marks;
+        const effFound = overrideFound || foundSet;
         let order = 0;
 
         nodeMap.forEach((n, id) => {
@@ -351,8 +363,8 @@ export function createTree3DScene(container, { labels, spread = [192.5, 96.25] }
           n.endRing.visible = endSet.has(id);
           n.faded = dimSet.has(id) || ghostSet.has(id);
 
-          const markVal = marks[id];
-          const showMark = markVal !== undefined && markVal !== null && (!walkArr.length || walkSet.has(id));
+          const markVal = effMarks[id];
+          const showMark = markVal !== undefined && markVal !== null && (overrideMarks || !walkArr.length || walkSet.has(id));
           if (showMark) {
             n.markBadge.setLabel(String(markVal));
             n.markBadge.position.set(p.x, p.y + 1.38, p.z - 0.34);
@@ -362,7 +374,8 @@ export function createTree3DScene(container, { labels, spread = [192.5, 96.25] }
           }
 
           if (ghostSet.has(id)) n.role = 'ghost';
-          else if (foundSet.has(id)) n.role = 'found';
+          else if (curOverride === id) n.role = 'walk';
+          else if (effFound.has(id)) n.role = 'found';
           else if (walkSet.has(id)) n.role = 'walk';
           else if (endSet.has(id)) n.role = 'end';
           else if (activeLitSet.has(id)) n.role = 'lit';
@@ -394,7 +407,7 @@ export function createTree3DScene(container, { labels, spread = [192.5, 96.25] }
           }
         });
 
-        const curId = activeWalk.length ? activeWalk[activeWalk.length - 1] : null;
+        const curId = curOverride || (activeWalk.length ? activeWalk[activeWalk.length - 1] : null);
         if (curId && posMap.has(curId)) {
           const cp = posMap.get(curId);
           targetCurPos.set(cp.x, cp.y + 1.85, cp.z + 0.16);
@@ -421,9 +434,96 @@ export function createTree3DScene(container, { labels, spread = [192.5, 96.25] }
         sayBadge.visible = false;
       }
 
+      if (tour && treeEntries.length > 0) {
+        // Dynamically derive traversal events and visit order from the actual tree paths
+        const tourEvents = [];
+        if (tour === 'level') {
+          const sorted = [...treeEntries].sort(([, a], [, b]) => a.length - b.length || a.localeCompare(b));
+          sorted.forEach(([id, path]) => {
+            const pId = path ? pathToId.get(path.slice(0, -1)) : null;
+            tourEvents.push({ curId: id, visitId: id, edgeChild: pId ? id : null });
+          });
+        } else {
+          const rootId = pathToId.get('');
+          const visitDfs = (id, edgeChild = null) => {
+            const path = idToPath.get(id);
+            const left = pathToId.get(`${path}L`);
+            const right = pathToId.get(`${path}R`);
+            const immediateVisit =
+              tour === 'pre' || (tour === 'in' && !left) || (tour === 'post' && !left && !right);
+            tourEvents.push({ curId: id, visitId: immediateVisit ? id : null, edgeChild });
+            if (left) {
+              visitDfs(left, left);
+              tourEvents.push({ curId: id, visitId: tour === 'in' ? id : null, edgeChild: left });
+            }
+            if (right) {
+              visitDfs(right, right);
+              tourEvents.push({ curId: id, visitId: tour === 'post' ? id : null, edgeChild: right });
+            }
+          };
+          if (rootId) visitDfs(rootId, null);
+        }
+
+        const totalVisits = tourEvents.filter((e) => e.visitId).length;
+        const tourLabel = `${tour}-order`;
+
+        const applyTourAt = (stepIdx) => {
+          if (myToken !== showToken) return;
+          const tMarks = {};
+          const tFound = new Set();
+          const tEdges = new Set();
+          const orderChars = [];
+          let count = 0;
+
+          for (let i = 0; i <= stepIdx; i++) {
+            const ev = tourEvents[i];
+            if (ev.edgeChild) tEdges.add(ev.edgeChild);
+            if (ev.visitId && !(ev.visitId in tMarks)) {
+              tMarks[ev.visitId] = ++count;
+              tFound.add(ev.visitId);
+              orderChars.push(labels[ev.visitId] ?? ev.visitId);
+            }
+          }
+
+          const curEv = tourEvents[stepIdx];
+          branchByChild.forEach(({ mat }, childId) => {
+            if (curEv.edgeChild === childId) mat.color.setHex(0xd97706);
+            else if (tEdges.has(childId)) mat.color.setHex(0x059669);
+            else mat.color.setHex(0x1e3a8a);
+          });
+
+          const isDone = stepIdx >= tourEvents.length - 1;
+          applyWalkStep(-1, litSet, tMarks, tFound, isDone ? null : curEv.curId);
+          if (isDone) curBadge.visible = false;
+
+          studio.setReadout(
+            `<span>nodes = <strong>${treeEntries.length}</strong></span>`,
+            `<span>${tourLabel}: <strong>${orderChars.join(' ') || '…'}</strong>${isDone ? ` (${count}/${totalVisits})` : ''}</span>`
+          );
+          studio.requestRender();
+        };
+
+        if (animate && tourEvents.length > 1) {
+          let eIdx = 0;
+          const stepTour = () => {
+            if (myToken !== showToken) return;
+            applyTourAt(eIdx);
+            if (eIdx < tourEvents.length - 1) {
+              eIdx++;
+              tourTimer = window.setTimeout(stepTour, tour === 'level' ? 420 : 340);
+            }
+          };
+          stepTour();
+        } else {
+          applyTourAt(tourEvents.length - 1);
+        }
+        return;
+      }
+
       if (walkArr.length > 1 && animate) {
         let idx = 0;
         const stepW = () => {
+          if (myToken !== showToken) return;
           applyWalkStep(idx);
           if (idx < walkArr.length - 1) {
             idx++;
@@ -435,6 +535,7 @@ export function createTree3DScene(container, { labels, spread = [192.5, 96.25] }
         // Animate bottom-up ancestor recomputation (e.g. Segment Tree update path)
         let lIdx = 0;
         const stepLit = () => {
+          if (myToken !== showToken) return;
           applyWalkStep(-1, new Set(litArr.slice(0, lIdx + 1)));
           if (lIdx < litArr.length - 1) {
             lIdx++;
@@ -452,8 +553,10 @@ export function createTree3DScene(container, { labels, spread = [192.5, 96.25] }
       );
     },
     destroy() {
+      showToken += 1;
       window.clearTimeout(walkTimer);
       window.clearTimeout(litTimer);
+      window.clearTimeout(tourTimer);
       clearBranches();
       studio.dispose();
     },
