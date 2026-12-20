@@ -756,14 +756,14 @@ export function createRecursion3DScene(container, config = {}) {
   const OUTBOX_X = 3.6;
   const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
-  // Match the light-mode SVG gradient stops in frame order.
+  // Blend the light- and dark-mode SVG gradient stops in frame order.
   const frameColors = [
-    ['#EFF6FF', '#BFDBFE', '#93C5FD', '#60A5FA', '#3B82F6', '#2563EB'],
-    ['#EEF2FF', '#C7D2FE', '#A5B4FC', '#818CF8', '#6366F1', '#4F46E5'],
-    ['#F5F3FF', '#DDD6FE', '#C4B5FD', '#A78BFA', '#8B5CF6', '#7C3AED'],
-    ['#ECFEFF', '#A5F3FC', '#67E8F9', '#22D3EE', '#06B6D4', '#0891B2'],
-    ['#FFFBEB', '#FDE68A', '#FCD34D', '#FBBF24', '#F59E0B', '#D97706'],
-    ['#FFF1F2', '#FECDD3', '#FDA4AF', '#FB7185', '#F43F5E', '#E11D48'],
+    ['#3c14ee', '#3c14ee', '#3c14ee', '#3c14ee', '#3c14ee', '#3c14ee'],
+    ['#403AB3', '#403AB3', '#403AB3', '#403AB3', '#403AB3', '#403AB3'],
+    ['#642BC1', '#642BC1', '#642BC1', '#642BC1', '#642BC1', '#642BC1'],
+    ['#0F6F8A', '#0F6F8A', '#0F6F8A', '#0F6F8A', '#0F6F8A', '#0F6F8A'],
+    ['#A8560A', '#A8560A', '#A8560A', '#A8560A', '#A8560A',  '#A8560A'],
+    ['#B4183F', '#B4183F','#B4183F','#B4183F','#B4183F','#B4183F'],
   ];
 
   function paintFrame(geometry, palette, isCap = false) {
@@ -916,7 +916,8 @@ export function createRecursion3DScene(container, config = {}) {
     cap.position.y = BLOCK_H - 0.01;
     grp.add(cap);
 
-    const fLbl = createLabelTexture(label, '#000000', { fontSize: 120, mono: true, maxAniso });
+    const labelColor = idx === 0 ? '#FFFFFF' : '#000000';
+    const fLbl = createLabelTexture(label, labelColor, { fontSize: 120, mono: true, maxAniso });
     track(fLbl.texture);
     redrawQueue.push(fLbl.redraw);
     const frontDecal = new THREE.Mesh(
