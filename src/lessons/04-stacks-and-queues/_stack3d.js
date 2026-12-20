@@ -349,9 +349,11 @@ export function createStack3DScene(container, labelsById, { monotonic = false } 
   pushBadge = createPointerBadge3D(studio, redrawQueue, { label: 'push', color: 0x059669, width: 1.05, mono: true, stemLen: 0.25 });
   topBadge = createPointerBadge3D(studio, redrawQueue, { label: 'top', color: 0xa21caf, width: 0.95, mono: true, stemLen: 0.25 });
   popBadge = createPointerBadge3D(studio, redrawQueue, { label: 'pop', color: 0xe11d48, width: 0.95, mono: true, stemLen: 0.25 });
+  const stackSayBadge = createPointerBadge3D(studio, redrawQueue, { label: 'note', color: 0x059669, width: 1.85, withStem: false });
   pushBadge.visible = false;
   topBadge.visible = false;
   popBadge.visible = false;
+  stackSayBadge.visible = false;
 
   studio.compile();
 
@@ -359,7 +361,7 @@ export function createStack3DScene(container, labelsById, { monotonic = false } 
 
   return {
     show(state = {}, { animate = true, intro = false } = {}) {
-      const { stack = [], inbox = null, out = [], peek = false } = state;
+      const { stack = [], inbox = null, out = [], peek = false, op = null, say = null, answer = null, cascade = null } = state;
       const outArr = Array.isArray(out) ? out : out ? [out] : [];
 
       const targets = new Map();
@@ -401,10 +403,21 @@ export function createStack3DScene(container, labelsById, { monotonic = false } 
       popBadge.visible = outArr.length > 0;
       if (outArr.length > 0) popBadge.position.set(3.75, DECK_Y + (outArr.length - 1) * STEP_Y + 1.48, 0);
 
+      const sayStr = typeof say === 'string' ? say : say?.text || '';
+      if (sayStr) {
+        stackSayBadge.setLabel(sayStr);
+        stackSayBadge.visible = true;
+        stackSayBadge.position.set(0, DECK_Y + (stack.length ? (stack.length - 1) * STEP_Y + 2.25 : 1.75), 0);
+      } else {
+        stackSayBadge.visible = false;
+      }
+
       const topVal = stack.length ? labelsById[stack[stack.length - 1]] : '–';
+      const ansText = Array.isArray(answer) ? ` · ans=[${answer.map((v) => v ?? '–').join(',')}]` : '';
+      const metaExtra = sayStr ? sayStr : cascade ? 'real-world LIFO' : op ? `op: ${op}` : 'LIFO stack';
       studio.setReadout(
-        `<span>top = <strong style="color:#A21CAF;">${topVal}</strong></span>`,
-        `<span>size = <strong>${stack.length}</strong></span><span style="color:#CBD5E1;">·</span><span>LIFO stack</span>`
+        `<span>top = <strong style="color:#A21CAF;">${topVal}</strong>${ansText}</span>`,
+        `<span>size = <strong>${stack.length}</strong></span><span style="color:#CBD5E1;">·</span><span>${metaExtra}</span>`
       );
       studio.requestRender();
     },
@@ -481,6 +494,8 @@ export function createQueue3DScene(container, labelsById, { deque = false } = {}
   backBadge.visible = false;
   inBadge.visible = false;
   outBadge.visible = false;
+  const qSayBadge = createPointerBadge3D(studio, redrawQueue, { label: 'note', color: 0x059669, width: 1.85, withStem: false });
+  qSayBadge.visible = false;
 
   studio.compile();
 
@@ -488,7 +503,7 @@ export function createQueue3DScene(container, labelsById, { deque = false } = {}
 
   return {
     show(state = {}, { animate = true, intro = false } = {}) {
-      const { line = [], start = 0, inbox = null, out = null, front = null, back = null, peek = false } = state;
+      const { line = [], start = 0, inbox = null, out = null, front = null, back = null, peek = false, say = null, cascade = null } = state;
       const targets = new Map();
 
       if (deque) {
@@ -548,6 +563,24 @@ export function createQueue3DScene(container, labelsById, { deque = false } = {}
 
       inBadge.visible = Boolean(inbox);
       if (inbox) inBadge.position.set(LEFT_TRAY_X, DECK_Y + 1.48, 0);
+
+      const qSayStr = typeof say === 'string' ? say : say?.text || '';
+      if (qSayStr) {
+        qSayBadge.setLabel(qSayStr);
+        qSayBadge.visible = true;
+        qSayBadge.position.set(0, DECK_Y + 2.35, 0);
+      } else {
+        qSayBadge.visible = false;
+      }
+
+      if (qSayStr || cascade) {
+        const frontId = deque ? line[line.length - 1] : line[0];
+        const fVal = frontId ? labelsById[frontId] : '–';
+        studio.setReadout(
+          `<span>${deque ? 'deque' : 'front'} = <strong style="color:#A21CAF;">${fVal}</strong></span>`,
+          `<span>${qSayStr || 'FIFO queue'}</span>`
+        );
+      }
 
       const outX = back ? LEFT_TRAY_X : out || front ? RIGHT_TRAY_X : null;
       outBadge.visible = outX !== null;
