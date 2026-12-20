@@ -937,17 +937,35 @@ export function createRecursion3DScene(container, config = {}) {
   popBadge.visible = false;
 
   frames.forEach((_, idx) => {
+    const grp = new THREE.Group();
+    grp.visible = false;
+    scene.add(grp);
+
     const sb = createPointerBadge3D(studio, redrawQueue, {
       label: '',
       color: 0x0f766e,
-      width: 2.15,
-      height: 0.56,
+      width: 2.05,
+      height: 0.54,
       withStem: false,
       mono: true,
     });
-    sb.visible = false;
-    sb.position.set(2.75, DECK_Y + idx * STACK_STEP_Y + 0.36, 0);
-    sideBadges.push(sb);
+    sb.position.set(2.55, 0, 0);
+    grp.add(sb);
+
+    // Horizontal pointer stem + arrowhead pointing directly into the right face of frame idx
+    const stemMat = track(new THREE.MeshStandardMaterial({ color: 0x0f766e, metalness: 0.35, roughness: 0.35 }));
+    const stem = new THREE.Mesh(track(new THREE.CylinderGeometry(0.036, 0.036, 0.42, 12)), stemMat);
+    stem.rotation.z = Math.PI / 2;
+    stem.position.set(1.36, 0.27, 0);
+    grp.add(stem);
+
+    const tip = new THREE.Mesh(track(new THREE.ConeGeometry(0.11, 0.2, 16)), stemMat);
+    tip.rotation.z = Math.PI / 2;
+    tip.position.set(1.12, 0.27, 0);
+    grp.add(tip);
+
+    grp.position.set(0, DECK_Y + idx * STACK_STEP_Y + 0.08, 0);
+    sideBadges.push({ grp, sb });
   });
 
   studio.compile();
@@ -1015,14 +1033,14 @@ export function createRecursion3DScene(container, config = {}) {
         }
       });
 
-      sideBadges.forEach((sb, i) => {
+      sideBadges.forEach(({ grp, sb }, i) => {
         const text = i < calls ? says[i] : null;
         if (text) {
           sb.setLabel(text);
-          sb.position.set(2.75, DECK_Y + i * STACK_STEP_Y + 0.36, 0);
-          sb.visible = true;
+          grp.position.set(0, DECK_Y + i * STACK_STEP_Y + 0.08, 0);
+          grp.visible = true;
         } else {
-          sb.visible = false;
+          grp.visible = false;
         }
       });
 
@@ -1030,7 +1048,7 @@ export function createRecursion3DScene(container, config = {}) {
         const actIdx = Math.min(active, calls - 1);
         const ay = DECK_Y + actIdx * STACK_STEP_Y;
         topBadge.visible = true;
-        topBadge.position.set(-1.95, ay + 0.38, 0);
+        topBadge.position.set(got ? -0.52 : 0, ay + BLOCK_H + 0.26, 0.15);
       } else {
         topBadge.visible = false;
       }
@@ -1040,7 +1058,7 @@ export function createRecursion3DScene(container, config = {}) {
         const ay = DECK_Y + actIdx * STACK_STEP_Y;
         popBadge.setLabel(`↩ ${got}`);
         popBadge.visible = true;
-        popBadge.position.set(0, ay + BLOCK_H + 0.65, 0.25);
+        popBadge.position.set(0.55, ay + BLOCK_H + 0.26, 0.15);
       } else {
         popBadge.visible = false;
       }
