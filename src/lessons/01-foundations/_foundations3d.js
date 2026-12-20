@@ -44,17 +44,22 @@ function initPedestal(container, opts, ped) {
   return studio;
 }
 
-// 1. Big-O Notation: 4 growth lanes (O(1), O(log n), O(n), O(n^2))
+// 1. Big-O Notation: 4 growth lanes (O(1), O(log n), O(n), O(n^2)) with equal work units
 export function createBigO3DScene(container) {
   const redrawQueue = [];
+  const FOCUS_MAP = { constant: 'one', linear: 'lin', one: 'one', log: 'log', lin: 'lin', quad: 'quad' };
   const lanes = [
-    { key: 'constant', label: 'O(1)', pal: PALETTES.emerald, x: -4.65 },
-    { key: 'log', label: 'O(log n)', pal: PALETTES.base, x: -1.55 },
-    { key: 'linear', label: 'O(n)', pal: PALETTES.amber, x: 1.55 },
-    { key: 'quad', label: 'O(n²)', pal: PALETTES.rose, x: 4.65 },
+    { key: 'one', label: 'O(1)', pal: PALETTES.emerald, x: -5.1 },
+    { key: 'log', label: 'O(log n)', pal: PALETTES.base, x: -1.9 },
+    { key: 'lin', label: 'O(n)', pal: PALETTES.amber, x: 1.3 },
+    { key: 'quad', label: 'O(n²)', pal: PALETTES.rose, x: 4.85 },
   ];
   const barGroup = new THREE.Group();
   let barDisposables = [];
+  const countSprites = {};
+  let prevCounts = { one: 0, log: 0, lin: 0, quad: 0 };
+  let anim = null;
+  let animToken = 0;
 
   const studio = initPedestal(
     container,
@@ -65,20 +70,31 @@ export function createBigO3DScene(container) {
         { color: '#F59E0B', label: 'O(n)' },
         { color: '#F43F5E', label: 'O(n²)' },
       ],
-      minVisibleW: 14.5,
-      minVisibleH: 9.2,
-      cameraTarget: new THREE.Vector3(0, 1.4, 0),
+      minVisibleW: 16.2,
+      minVisibleH: 9.8,
+      cameraTarget: new THREE.Vector3(0, 1.35, 0),
       ariaLabel: 'Interactive 3D Big-O growth comparison',
       onFontsReady: () => redrawQueue.forEach((fn) => fn()),
+      onStepFrame: (dt, reduced) => {
+        if (!anim) return false;
+        anim.t = reduced ? anim.dur : Math.min(anim.dur, anim.t + dt);
+        const p = anim.dur > 0 ? anim.t / anim.dur : 1;
+        anim.update(p);
+        if (p >= 1) {
+          anim = null;
+          return false;
+        }
+        return true;
+      },
     },
-    { width: 13.5, depth: 5.2 }
+    { width: 14.8, depth: 5.4 }
   );
 
   if (!studio) return { show() {}, destroy() {} };
   const { scene, maxAniso, track } = studio;
   scene.add(barGroup);
 
-  const padGeo = track(createChamferedRectGeometry(2.3, 0.12, 2.3, 0.12, 0.02));
+  const padGeo = track(createChamferedRectGeometry(2.55, 0.12, 2.75, 0.12, 0.02));
   const padMat = track(new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.38, roughness: 0.44 }));
 
   lanes.forEach((l) => {
@@ -95,7 +111,7 @@ export function createBigO3DScene(container) {
       track(new THREE.MeshBasicMaterial({ map: lbl.texture, transparent: true, depthWrite: false }))
     );
     pl.rotation.x = -Math.PI / 2;
-    pl.position.set(l.x, DECK_Y + 0.015, 1.58);
+    pl.position.set(l.x, DECK_Y + 0.015, 1.78);
     scene.add(pl);
   });
 
@@ -105,23 +121,100 @@ export function createBigO3DScene(container) {
     while (barGroup.children.length) barGroup.remove(barGroup.children[0]);
     barDisposables.forEach((d) => d.dispose());
     barDisposables = [];
+    for (const k of Object.keys(countSprites)) {
+      const sp = countSprites[k];
+      if (sp) {
+        scene.remove(sp);
+        sp.material.map?.dispose();
+        sp.material.dispose();
+        delete countSprites[k];
+      }
+    }
+  };
+
+  const setLaneCounter = (lane, count, isDim, isFocused) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 88;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = isFocused ? '#0F172A' : isDim ? 'rgba(100,116,139,0.55)' : 'rgba(15,23,42,0.86)';
+    ctx.beginPath();
+    ctx.roundRect(12, 10, 232, 68, 18);
+    ctx.fill();
+    if (isFocused) {
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = `#${lane.pal.body.getHexString()}`;
+      ctx.stroke();
+    }
+    ctx.fillStyle = isDim ? '#E2E8F0' : '#FFFFFF';
+    ctx.font = '700 32px Inter, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`${count} ${count === 1 ? 'step' : 'steps'}`, 128, 45);
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = maxAniso;
+    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+    const sp = new THREE.Sprite(mat);
+    sp.scale.set(1.85, 0.64, 1);
+    const topY = lane.key === 'quad' ? DECK_Y + 0.95 : DECK_Y + Math.min(2.6, 0.75 + count * 0.24);
+    sp.position.set(lane.x, topY, 0);
+    sp.renderOrder = 15;
+    scene.add(sp);
+    countSprites[lane.key] = sp;
+  };
+
+  // Equal work-unit dimensions across all 4 lanes
+  const UNIT_W = 0.24;
+  const UNIT_H = 0.22;
+  const UNIT_D = 0.24;
+  const UNIT_STEP = 0.29;
+  const unitGeo = track(createChamferedRectGeometry(UNIT_W, UNIT_H, UNIT_D, 0.04, 0.01));
+
+  const getUnitPos = (lane, idx, n) => {
+    if (lane.key === 'quad') {
+      const side = Math.max(1, n);
+      const r = Math.floor(idx / side);
+      const c = idx % side;
+      const ox = (c - (side - 1) / 2) * UNIT_STEP;
+      const oz = (r - (side - 1) / 2) * UNIT_STEP;
+      return new THREE.Vector3(lane.x + ox, DECK_Y + UNIT_H / 2, oz);
+    }
+    // Stack/line up along Y for one, log, lin so equal units are clearly comparable
+    const col = idx % 2;
+    const row = Math.floor(idx / 2);
+    const ox = lane.key === 'lin' && n > 4 ? (col - 0.5) * UNIT_STEP : 0;
+    const yIdx = lane.key === 'lin' && n > 4 ? row : idx;
+    return new THREE.Vector3(lane.x + ox, DECK_Y + UNIT_H / 2 + yIdx * (UNIT_H + 0.05), 0);
   };
 
   return {
-    show(state = {}) {
+    show(state = {}, { animate = true } = {}) {
+      animToken += 1;
+      const myToken = animToken;
+      anim = null;
       clearBars();
+
       const { n = 2, focus = null } = state;
+      const normFocus = focus ? FOCUS_MAP[focus] || focus : null;
       const counts = {
-        constant: 1,
+        one: 1,
         log: Math.max(1, Math.round(Math.log2(n))),
-        linear: n,
+        lin: n,
         quad: n * n,
       };
 
+      const animatedUnits = [];
+      const shrinkingUnits = [];
+
       lanes.forEach((l) => {
         const count = counts[l.key];
-        const isDim = focus && focus !== l.key;
+        const prev = prevCounts[l.key] || 0;
+        const isFocused = normFocus === l.key;
+        const isDim = Boolean(normFocus) && !isFocused;
         const pal = isDim ? PALETTES.dim : l.pal;
+
         const mat = new THREE.MeshPhysicalMaterial({
           color: pal.body,
           map: studio._ceramic.albedo,
@@ -129,56 +222,112 @@ export function createBigO3DScene(container) {
           metalness: 0.14,
           roughness: 0.4,
           transparent: isDim,
-          opacity: isDim ? 0.35 : 1,
+          opacity: isDim ? 0.34 : 1,
         });
         barDisposables.push(mat);
 
-        const cols = l.key === 'quad' ? Math.min(4, Math.ceil(Math.sqrt(count))) : 1;
-        const layers = Math.ceil(count / (cols * cols));
-        const bw = cols > 1 ? 0.44 : 1.35;
-        const bh = l.key === 'quad' ? 0.46 : Math.max(0.28, Math.min(0.62, 2.8 / Math.max(1, count)));
-        const geo = createChamferedRectGeometry(bw, bh, bw, 0.06, 0.015);
-        barDisposables.push(geo);
+        const maxUnits = Math.max(count, animate ? prev : count);
+        for (let i = 0; i < maxUnits; i++) {
+          const m = new THREE.Mesh(unitGeo, mat);
+          const pos = getUnitPos(l, i, i < count ? n : Math.max(2, Math.round(Math.sqrt(prev))));
+          m.position.copy(pos);
+          m.castShadow = !isDim;
+          barGroup.add(m);
 
-        let placed = 0;
-        for (let y = 0; y < layers && placed < count; y++) {
-          for (let rz = 0; rz < cols && placed < count; rz++) {
-            for (let rx = 0; rx < cols && placed < count; rx++) {
-              const m = new THREE.Mesh(geo, mat);
-              const ox = cols > 1 ? (rx - (cols - 1) / 2) * 0.5 : 0;
-              const oz = cols > 1 ? (rz - (cols - 1) / 2) * 0.5 : 0;
-              m.position.set(l.x + ox, DECK_Y + bh / 2 + y * (bh + 0.06), oz);
-              m.castShadow = !isDim;
-              barGroup.add(m);
-              placed++;
-            }
+          if (i >= count) {
+            // Removed unit when shrinking backward (e.g. n=8 -> 4 -> 2)
+            shrinkingUnits.push({ mesh: m, startY: pos.y });
+          } else if (animate && prev > 0 && i >= prev) {
+            // Newly added unit when growing (e.g. n=2 -> 4 -> 8)
+            m.scale.setScalar(0.01);
+            m.position.y = pos.y + 0.55;
+            animatedUnits.push({ mesh: m, targetY: pos.y, delay: ((i - prev) / Math.max(1, count - prev)) * 0.45 });
           }
         }
+
+        setLaneCounter(l, count, isDim, isFocused);
       });
+
+      prevCounts = { ...counts };
+
+      if (animate && (animatedUnits.length > 0 || shrinkingUnits.length > 0)) {
+        anim = {
+          dur: 0.75,
+          t: 0,
+          update: (p) => {
+            if (myToken !== animToken) return;
+            for (const u of animatedUnits) {
+              const localP = Math.max(0, Math.min(1, (p - u.delay) / (1 - u.delay)));
+              const s = 0.01 + 0.99 * localP;
+              u.mesh.scale.setScalar(s);
+              u.mesh.position.y = u.targetY + (1 - localP) * 0.55;
+            }
+            for (const s of shrinkingUnits) {
+              const scale = Math.max(0.001, 1 - p);
+              s.mesh.scale.setScalar(scale);
+              s.mesh.position.y = s.startY + p * 0.4;
+              if (p >= 1) s.mesh.visible = false;
+            }
+          },
+        };
+      }
 
       studio.setReadout(
         `<span>n = <strong>${n}</strong></span>`,
-        `<span>steps: 1 · ${counts.log} · ${counts.linear} · ${counts.quad}</span>`
+        `<span>steps: 1 · ${counts.log} · ${counts.lin} · ${counts.quad}</span>`
       );
       studio.requestRender();
     },
     destroy() {
+      animToken += 1;
+      anim = null;
       clearBars();
       studio.dispose();
     },
   };
 }
 
-// 2. Memory & Pointers: 7 numbered cells (100..106) with pointer arrow
-export function createMemory3DScene(container) {
+// 2. Memory & Pointers: numbered cells (100..106) with pointer arrows, sweep & follow
+export function createMemory3DScene(container, config = {}) {
+  const addresses = config.addresses || [100, 101, 102, 103, 104, 105, 106];
+  const blockDefs = config.blocks || {
+    v42: { cell: 2, label: '42' },
+    v7: { cell: 2, label: '7' },
+    p102: { cell: 5, label: '102', pointer: true },
+    pNull: { cell: 5, label: 'null', pointer: true },
+    q102: { cell: 0, label: '102', pointer: true },
+  };
+  const nameDefs = config.names || { x: 2, p: 5, q: 0 };
+  const arrowDefs = config.arrows || { p: [5, 2], q: [0, 2] };
+
   const redrawQueue = [];
-  const CELLS = 7;
+  const CELLS = addresses.length;
   const PITCH = 1.95;
   const slotX = (i) => (i - (CELLS - 1) / 2) * PITCH;
   const blockGroup = new THREE.Group();
   let disposables = [];
-  let xBadge;
-  let pBadge;
+  const nameBadges = {};
+  const padMeshes = [];
+
+  let anim = null;
+  let animToken = 0;
+  let prevBlockIds = [];
+
+  const readerOrb = new THREE.Mesh(
+    new THREE.SphereGeometry(0.22, 20, 16),
+    new THREE.MeshStandardMaterial({
+      color: 0x10b981,
+      emissive: 0x059669,
+      emissiveIntensity: 0.75,
+      metalness: 0.2,
+      roughness: 0.25,
+    })
+  );
+  readerOrb.visible = false;
+  readerOrb.castShadow = true;
+
+  let saySprite = null;
+  let sayTexture = null;
 
   const studio = initPedestal(
     container,
@@ -193,25 +342,42 @@ export function createMemory3DScene(container) {
       cameraTarget: new THREE.Vector3(0, 1.1, 0),
       ariaLabel: 'Interactive 3D memory and pointers visualization',
       onFontsReady: () => redrawQueue.forEach((fn) => fn()),
+      onStepFrame: (dt, reduced) => {
+        if (!anim) return false;
+        anim.t = reduced ? anim.dur : Math.min(anim.dur, anim.t + dt);
+        const p = anim.dur > 0 ? anim.t / anim.dur : 1;
+        anim.update(p);
+        if (p >= 1) {
+          anim = null;
+          return false;
+        }
+        return true;
+      },
     },
-    { width: 14.6, depth: 5.2 }
+    { width: Math.max(14.6, CELLS * PITCH + 0.95), depth: 5.2 }
   );
 
   if (!studio) return { show() {}, destroy() {} };
   const { scene, maxAniso, track } = studio;
   scene.add(blockGroup);
+  scene.add(readerOrb);
+  track(readerOrb.geometry);
+  track(readerOrb.material);
 
   const padGeo = track(createChamferedRectGeometry(1.52, 0.1, 1.52, 0.1, 0.02));
-  const padMat = track(new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.35, roughness: 0.45 }));
+  const basePadColor = new THREE.Color(0x334155);
+  const litPadColor = new THREE.Color(0x059669);
 
   for (let i = 0; i < CELLS; i++) {
     const x = slotX(i);
+    const padMat = track(new THREE.MeshStandardMaterial({ color: basePadColor.clone(), metalness: 0.35, roughness: 0.45 }));
     const pad = new THREE.Mesh(padGeo, padMat);
     pad.position.set(x, DECK_Y - 0.05, 0);
     pad.receiveShadow = true;
     scene.add(pad);
+    padMeshes.push(pad);
 
-    const lbl = createLabelTexture(String(100 + i), '#0F172A', { maxAniso, mono: true });
+    const lbl = createLabelTexture(String(addresses[i]), '#0F172A', { maxAniso, mono: true });
     track(lbl.texture);
     redrawQueue.push(lbl.redraw);
     const pl = new THREE.Mesh(
@@ -223,76 +389,268 @@ export function createMemory3DScene(container) {
     scene.add(pl);
   }
 
-  xBadge = createPointerBadge3D(studio, redrawQueue, { label: 'x', color: 0x0284c7, width: 0.78, mono: true, stemLen: 0.25 });
-  pBadge = createPointerBadge3D(studio, redrawQueue, { label: 'p', color: 0x6d28d9, width: 0.78, mono: true, stemLen: 0.25 });
-  xBadge.visible = false;
-  pBadge.visible = false;
+  for (const [name, cellIdx] of Object.entries(nameDefs)) {
+    const isPtr = Object.values(blockDefs).some((b) => b.pointer && b.cell === cellIdx);
+    const badge = createPointerBadge3D(studio, redrawQueue, {
+      label: name,
+      color: isPtr ? 0x6d28d9 : 0x0284c7,
+      width: 0.78,
+      mono: true,
+      stemLen: 0.25,
+    });
+    badge.visible = false;
+    nameBadges[name] = badge;
+  }
 
   studio.compile();
 
-  const clear = () => {
+  const clearDynamic = () => {
     while (blockGroup.children.length) blockGroup.remove(blockGroup.children[0]);
     disposables.forEach((d) => d.dispose());
     disposables = [];
+    if (saySprite) {
+      scene.remove(saySprite);
+      saySprite.material.dispose();
+      saySprite = null;
+    }
+    if (sayTexture) {
+      sayTexture.dispose();
+      sayTexture = null;
+    }
+  };
+
+  const makeArrowCurve = (name, pair) => {
+    const [fromCell, toCell] = pair;
+    const isRight = fromCell > toCell;
+    const xStart = slotX(fromCell);
+    const xEnd = slotX(toCell) + (isRight ? 0.52 : -0.52);
+    const zOffset = name === 'q' ? 0.35 : -0.35;
+    const arcZ = name === 'q' ? 0.85 : -0.85;
+    const arcY = name === 'q' ? DECK_Y + 1.85 : DECK_Y + 2.05;
+    const p0 = new THREE.Vector3(xStart, DECK_Y + 0.82, zOffset);
+    const p1 = new THREE.Vector3(xEnd, DECK_Y + 0.82, zOffset);
+    const mid = new THREE.Vector3((p0.x + p1.x) / 2, arcY, arcZ);
+    return new THREE.QuadraticBezierCurve3(p0, mid, p1);
+  };
+
+  const setSayCallout = (text, cellIdx) => {
+    if (saySprite) {
+      scene.remove(saySprite);
+      saySprite.material.dispose();
+      saySprite = null;
+    }
+    if (sayTexture) {
+      sayTexture.dispose();
+      sayTexture = null;
+    }
+    if (!text || cellIdx === null || cellIdx === undefined) return;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 128;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#0F172A';
+    ctx.beginPath();
+    ctx.roundRect(16, 16, 480, 96, 24);
+    ctx.fill();
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = '#10B981';
+    ctx.stroke();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '700 42px Inter, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, 256, 65);
+
+    sayTexture = new THREE.CanvasTexture(canvas);
+    sayTexture.colorSpace = THREE.SRGBColorSpace;
+    sayTexture.anisotropy = maxAniso;
+    const mat = new THREE.SpriteMaterial({ map: sayTexture, transparent: true, depthTest: false });
+    saySprite = new THREE.Sprite(mat);
+    saySprite.scale.set(3.2, 0.8, 1);
+    saySprite.position.set(slotX(cellIdx), DECK_Y + 2.45, 0);
+    saySprite.renderOrder = 20;
+    scene.add(saySprite);
+  };
+
+  const buildSceneContent = ({ blocks = [], names = [], arrows = [], lit = null, derefActive = false, swapPreLabel = null }) => {
+    clearDynamic();
+
+    blocks.forEach((id) => {
+      const def = blockDefs[id] || { cell: 2, label: id };
+      const isLit =
+        lit !== null &&
+        lit !== undefined &&
+        (Array.isArray(lit) ? lit.includes(id) || lit.includes(def.cell) : def.cell === lit);
+      const isNull = def.label === 'null';
+      let pal = def.pointer ? (isNull ? PALETTES.dim : PALETTES.violet) : PALETTES.base;
+      if (isLit && derefActive) pal = PALETTES.emerald;
+
+      const labelStr = swapPreLabel && isLit ? swapPreLabel : def.label;
+      const geo = createChamferedRectGeometry(1.32, 0.76, 1.24, 0.12, 0.024);
+      const mat = new THREE.MeshPhysicalMaterial({
+        color: pal.body,
+        map: studio._ceramic.albedo,
+        roughnessMap: studio._ceramic.roughness,
+        metalness: 0.14,
+        roughness: 0.4,
+      });
+      const lbl = createLabelTexture(labelStr, '#FFFFFF', { maxAniso });
+      const dGeo = new THREE.PlaneGeometry(0.84, 0.84);
+      const dMat = new THREE.MeshBasicMaterial({
+        map: lbl.texture,
+        transparent: true,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+      });
+      disposables.push(geo, mat, lbl.texture, dGeo, dMat);
+
+      const liftY = isLit && derefActive ? 0.26 : 0;
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(slotX(def.cell), DECK_Y + 0.38 + liftY, 0);
+      m.castShadow = true;
+      blockGroup.add(m);
+
+      const topD = new THREE.Mesh(dGeo, dMat);
+      topD.rotation.x = -Math.PI / 2;
+      topD.position.set(slotX(def.cell), DECK_Y + 0.78 + liftY, 0);
+      blockGroup.add(topD);
+    });
+
+    for (const [name, badge] of Object.entries(nameBadges)) {
+      badge.visible = names.includes(name);
+      if (badge.visible) {
+        const cell = nameDefs[name];
+        const isLit = lit !== null && lit !== undefined && cell === lit && derefActive;
+        badge.position.set(slotX(cell), DECK_Y + 1.55 + (isLit ? 0.26 : 0), 0);
+      }
+    }
+
+    arrows.forEach((aName) => {
+      const pair = arrowDefs[aName];
+      if (!pair) return;
+      const curve = makeArrowCurve(aName, pair);
+      const tGeo = new THREE.TubeGeometry(curve, 24, 0.05, 10, false);
+      const colorHex = aName === 'q' ? 0x4f46e5 : 0x6d28d9;
+      const tMat = new THREE.MeshStandardMaterial({ color: colorHex, metalness: 0.45, roughness: 0.35 });
+      const cGeo = new THREE.ConeGeometry(0.13, 0.28, 14);
+      disposables.push(tGeo, tMat, cGeo);
+      blockGroup.add(new THREE.Mesh(tGeo, tMat));
+      const cone = new THREE.Mesh(cGeo, tMat);
+      cone.position.copy(curve.getPoint(1));
+      cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), curve.getTangent(1).normalize());
+      blockGroup.add(cone);
+    });
+
+    padMeshes.forEach((pad, idx) => {
+      const active = lit !== null && lit !== undefined && idx === lit && derefActive;
+      pad.material.color.copy(active ? litPadColor : basePadColor);
+    });
   };
 
   return {
-    show(state = {}) {
-      clear();
-      const { blocks = [], names = [], arrows = [], lit = [] } = state;
-      const slots = { v42: { idx: 2, label: '42', pal: PALETTES.base }, p102: { idx: 5, label: '102', pal: PALETTES.violet } };
+    show(state = {}, { animate = true } = {}) {
+      animToken += 1;
+      const myToken = animToken;
+      anim = null;
 
-      blocks.forEach((id) => {
-        const info = slots[id] || { idx: 2, label: id, pal: PALETTES.base };
-        const pal = lit.includes(id) ? PALETTES.emerald : info.pal;
-        const geo = createChamferedRectGeometry(1.32, 0.76, 1.24, 0.12, 0.024);
-        const mat = new THREE.MeshPhysicalMaterial({ color: pal.body, map: studio._ceramic.albedo, roughnessMap: studio._ceramic.roughness, metalness: 0.14, roughness: 0.4 });
-        const lbl = createLabelTexture(info.label, '#FFFFFF', { maxAniso });
-        const dGeo = new THREE.PlaneGeometry(0.84, 0.84);
-        const dMat = new THREE.MeshBasicMaterial({ map: lbl.texture, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
-        disposables.push(geo, mat, lbl.texture, dGeo, dMat);
+      const {
+        blocks = [],
+        names = [],
+        arrows = [],
+        follow = null,
+        lit = null,
+        say = '',
+        sweep = false,
+      } = state;
 
-        const m = new THREE.Mesh(geo, mat);
-        m.position.set(slotX(info.idx), DECK_Y + 0.38, 0);
-        m.castShadow = true;
-        blockGroup.add(m);
+      const isWriteThrough = blocks.includes('v7') && prevBlockIds.includes('v42') && follow === 'p';
+      prevBlockIds = [...blocks];
 
-        const topD = new THREE.Mesh(dGeo, dMat);
-        topD.rotation.x = -Math.PI / 2;
-        topD.position.set(slotX(info.idx), DECK_Y + 0.78, 0);
-        blockGroup.add(topD);
-      });
+      readerOrb.visible = false;
+      padMeshes.forEach((p) => p.material.color.copy(basePadColor));
 
-      xBadge.visible = names.includes('x');
-      if (xBadge.visible) xBadge.position.set(slotX(2), DECK_Y + 1.55, 0);
+      if (!animate) {
+        buildSceneContent({ blocks, names, arrows, lit, derefActive: Boolean(follow && lit !== null) });
+        setSayCallout(say, lit);
+        studio.setReadout(
+          `<span>cells = <strong>${addresses[0]}..${addresses[CELLS - 1]}</strong></span>`,
+          `<span>stored = <strong>${blocks.length}</strong>${say ? ` · <strong>${say}</strong>` : ''}</span>`
+        );
+        studio.requestRender();
+        return;
+      }
 
-      pBadge.visible = names.includes('p');
-      if (pBadge.visible) pBadge.position.set(slotX(5), DECK_Y + 1.55, 0);
+      if (sweep) {
+        buildSceneContent({ blocks, names, arrows, lit: null, derefActive: false });
+        setSayCallout('', null);
+        readerOrb.visible = true;
+        readerOrb.position.set(slotX(0), DECK_Y + 0.35, 0);
+        anim = {
+          dur: 1.4,
+          t: 0,
+          update: (p) => {
+            if (myToken !== animToken) return;
+            const pos = p * (CELLS - 1);
+            const activeIdx = Math.min(CELLS - 1, Math.round(pos));
+            readerOrb.position.set(slotX(pos), DECK_Y + 0.35 + Math.sin(p * Math.PI * 6) * 0.08, 0);
+            padMeshes.forEach((pad, idx) => {
+              pad.material.color.copy(idx === activeIdx ? litPadColor : basePadColor);
+            });
+            if (p >= 1) {
+              readerOrb.visible = false;
+              padMeshes.forEach((pad) => pad.material.color.copy(basePadColor));
+            }
+          },
+        };
+      } else if (follow && arrowDefs[follow]) {
+        const curve = makeArrowCurve(follow, arrowDefs[follow]);
+        let swapped = false;
+        buildSceneContent({
+          blocks,
+          names,
+          arrows,
+          lit,
+          derefActive: false,
+          swapPreLabel: isWriteThrough ? '42' : null,
+        });
+        setSayCallout('', null);
+        readerOrb.visible = true;
+        readerOrb.position.copy(curve.getPoint(0));
 
-      if (arrows.includes('p')) {
-        const p0 = new THREE.Vector3(slotX(5), DECK_Y + 0.85, -0.35);
-        const p1 = new THREE.Vector3(slotX(2), DECK_Y + 0.85, -0.35);
-        const mid = new THREE.Vector3((p0.x + p1.x) / 2, DECK_Y + 2.05, -0.85);
-        const curve = new THREE.QuadraticBezierCurve3(p0, mid, p1);
-        const tGeo = new THREE.TubeGeometry(curve, 24, 0.05, 10, false);
-        const tMat = new THREE.MeshStandardMaterial({ color: 0x6d28d9, metalness: 0.45, roughness: 0.35 });
-        const cGeo = new THREE.ConeGeometry(0.13, 0.28, 14);
-        disposables.push(tGeo, tMat, cGeo);
-        blockGroup.add(new THREE.Mesh(tGeo, tMat));
-        const cone = new THREE.Mesh(cGeo, tMat);
-        cone.position.copy(p1);
-        cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), curve.getTangent(1).normalize());
-        blockGroup.add(cone);
+        anim = {
+          dur: 1.15,
+          t: 0,
+          update: (p) => {
+            if (myToken !== animToken) return;
+            const travelP = Math.min(1, p / 0.65);
+            readerOrb.position.copy(curve.getPoint(travelP));
+            if (p >= 0.65 && !swapped) {
+              swapped = true;
+              buildSceneContent({ blocks, names, arrows, lit, derefActive: true });
+              setSayCallout(say, lit);
+            }
+            if (p >= 1) {
+              readerOrb.visible = false;
+            }
+          },
+        };
+      } else {
+        buildSceneContent({ blocks, names, arrows, lit, derefActive: false });
+        setSayCallout(say, lit);
       }
 
       studio.setReadout(
-        `<span>cells = <strong>100..106</strong></span>`,
-        `<span>stored = <strong>${blocks.length}</strong></span>`
+        `<span>cells = <strong>${addresses[0]}..${addresses[CELLS - 1]}</strong></span>`,
+        `<span>stored = <strong>${blocks.length}</strong>${say ? ` · <strong>${say}</strong>` : ''}</span>`
       );
       studio.requestRender();
     },
     destroy() {
-      clear();
+      animToken += 1;
+      anim = null;
+      clearDynamic();
       studio.dispose();
     },
   };

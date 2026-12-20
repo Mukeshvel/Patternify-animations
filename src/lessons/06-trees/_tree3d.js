@@ -34,6 +34,7 @@ export function createTree3DScene(container, { labels, spread = [192.5, 96.25] }
   const DEPTH_Z = 2.05;
 
   const pathToPos = (path) => {
+    if (typeof path !== 'string') return new THREE.Vector3(0, DECK_Y, 0);
     let x = 0;
     for (let i = 0; i < path.length; i++) {
       const step = scaleSpread[i] ?? scaleSpread[scaleSpread.length - 1] * 0.55;
@@ -47,6 +48,7 @@ export function createTree3DScene(container, { labels, spread = [192.5, 96.25] }
   let curBadge;
   let sayBadge;
   let walkTimer = 0;
+  let litTimer = 0;
   const targetCurPos = new THREE.Vector3();
 
   const studio = createStudio3D(container, {
@@ -265,6 +267,7 @@ export function createTree3DScene(container, { labels, spread = [192.5, 96.25] }
   return {
     show(state = {}, { animate = true, intro = false } = {}) {
       window.clearTimeout(walkTimer);
+      window.clearTimeout(litTimer);
       clearBranches();
 
       const {
@@ -281,7 +284,11 @@ export function createTree3DScene(container, { labels, spread = [192.5, 96.25] }
         say = null,
       } = state;
 
-      const litSet = new Set(lit);
+      // Normalize deleted/undefined nodes before layout, counting, links, and traversal (preserving '' root)
+      const treeEntries = Object.entries(tree).filter(([, path]) => typeof path === 'string');
+
+      const litArr = Array.isArray(lit) ? lit : lit ? [lit] : [];
+      const litSet = new Set(litArr);
       const foundSet = new Set(found);
       const dimSet = new Set(dim);
       const ghostSet = new Set(ghost);
@@ -291,7 +298,7 @@ export function createTree3DScene(container, { labels, spread = [192.5, 96.25] }
 
       const posMap = new Map();
       const pathToId = new Map();
-      Object.entries(tree).forEach(([id, path]) => {
+      treeEntries.forEach(([id, path]) => {
         posMap.set(id, pathToPos(path));
         pathToId.set(path, id);
       });
@@ -300,7 +307,7 @@ export function createTree3DScene(container, { labels, spread = [192.5, 96.25] }
       });
 
       // Build 3D branch cylinders connecting each child to its parent
-      Object.entries(tree).forEach(([id, path]) => {
+      treeEntries.forEach(([id, path]) => {
         if (!path) return;
         const parentId = pathToId.get(path.slice(0, -1));
         if (!parentId || !posMap.has(parentId)) return;
@@ -327,7 +334,7 @@ export function createTree3DScene(container, { labels, spread = [192.5, 96.25] }
         branchGroup.add(mesh);
       });
 
-      const applyWalkStep = (walkIdx) => {
+      const applyWalkStep = (walkIdx, activeLitSet = litSet) => {
         const activeWalk = walkIdx >= 0 ? walkArr.slice(0, walkIdx + 1) : [];
         const walkSet = new Set(activeWalk);
         let order = 0;
@@ -358,7 +365,7 @@ export function createTree3DScene(container, { labels, spread = [192.5, 96.25] }
           else if (foundSet.has(id)) n.role = 'found';
           else if (walkSet.has(id)) n.role = 'walk';
           else if (endSet.has(id)) n.role = 'end';
-          else if (litSet.has(id)) n.role = 'lit';
+          else if (activeLitSet.has(id)) n.role = 'lit';
           else if (dimSet.has(id)) n.role = 'dim';
           else if (waitSet.has(id)) n.role = 'lit';
           else n.role = 'base';
@@ -424,17 +431,29 @@ export function createTree3DScene(container, { labels, spread = [192.5, 96.25] }
           }
         };
         stepW();
+      } else if (!walkArr.length && litArr.length > 1 && animate && !intro) {
+        // Animate bottom-up ancestor recomputation (e.g. Segment Tree update path)
+        let lIdx = 0;
+        const stepLit = () => {
+          applyWalkStep(-1, new Set(litArr.slice(0, lIdx + 1)));
+          if (lIdx < litArr.length - 1) {
+            lIdx++;
+            litTimer = window.setTimeout(stepLit, 480);
+          }
+        };
+        stepLit();
       } else {
         applyWalkStep(walkArr.length - 1);
       }
 
       studio.setReadout(
-        `<span>nodes = <strong>${Object.keys(tree).length}</strong></span>`,
+        `<span>nodes = <strong>${treeEntries.length}</strong></span>`,
         `<span>${walkArr.length ? `path = <strong>${walkArr.length}</strong>` : 'tree'}</span>`
       );
     },
     destroy() {
       window.clearTimeout(walkTimer);
+      window.clearTimeout(litTimer);
       clearBranches();
       studio.dispose();
     },

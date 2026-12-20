@@ -383,6 +383,15 @@ export function createBinarySearch3DScene(container, { values, target }) {
   let loBadge;
   let midBadge;
   let hiBadge;
+  let comboBadge;
+
+  const targetLoPos = new THREE.Vector3();
+  const targetMidPos = new THREE.Vector3();
+  const targetHiPos = new THREE.Vector3();
+  const targetComboPos = new THREE.Vector3();
+
+  let saySprite = null;
+  let sayTexture = null;
 
   const studio = initPedestal(
     container,
@@ -394,13 +403,32 @@ export function createBinarySearch3DScene(container, { values, target }) {
         { color: '#64748B', label: 'Eliminated' },
       ],
       minVisibleW: values.length * PITCH + 2.8,
-      minVisibleH: 8.6,
-      cameraTarget: new THREE.Vector3(0, 1.15, 0),
+      minVisibleH: 9.0,
+      cameraTarget: new THREE.Vector3(0, 1.2, 0),
       ariaLabel: 'Interactive 3D binary search visualization',
       onFontsReady: () => redrawQueue.forEach((fn) => fn()),
-      onStepFrame: (dt, reduced) => animateBlocks(blockMap, dt, reduced),
+      onStepFrame: (dt, reduced) => {
+        let anim = animateBlocks(blockMap, dt, reduced);
+        const alpha = reduced ? 1 : 1 - Math.exp(-9.5 * dt);
+        const moveBadge = (badge, targetPos) => {
+          if (!badge.visible) return;
+          if (reduced) {
+            badge.position.copy(targetPos);
+          } else if (badge.position.distanceTo(targetPos) > 0.004) {
+            badge.position.lerp(targetPos, alpha);
+            anim = true;
+          } else {
+            badge.position.copy(targetPos);
+          }
+        };
+        moveBadge(loBadge, targetLoPos);
+        moveBadge(midBadge, targetMidPos);
+        moveBadge(hiBadge, targetHiPos);
+        moveBadge(comboBadge, targetComboPos);
+        return anim;
+      },
     },
-    { width: values.length * PITCH + 2.2, depth: 5.0 }
+    { width: values.length * PITCH + 2.2, depth: 5.4 }
   );
 
   if (!studio) return { show() {}, destroy() {} };
@@ -418,43 +446,173 @@ export function createBinarySearch3DScene(container, { values, target }) {
   });
 
   loBadge = createPointerBadge3D(studio, redrawQueue, { label: 'low', color: 0x0284c7, width: 0.9, mono: true, stemLen: 0.25 });
-  midBadge = createPointerBadge3D(studio, redrawQueue, { label: 'mid', color: 0xd97706, width: 0.9, mono: true, stemLen: 0.62 });
-  hiBadge = createPointerBadge3D(studio, redrawQueue, { label: 'high', color: 0x6d28d9, width: 0.95, mono: true, stemLen: 0.95 });
+  midBadge = createPointerBadge3D(studio, redrawQueue, { label: 'mid', color: 0xd97706, width: 0.9, mono: true, stemLen: 0.52 });
+  hiBadge = createPointerBadge3D(studio, redrawQueue, { label: 'high', color: 0x6d28d9, width: 0.95, mono: true, stemLen: 0.25 });
+  comboBadge = createPointerBadge3D(studio, redrawQueue, { label: 'low·high', color: 0x4f46e5, width: 1.75, mono: true, stemLen: 0.35 });
+
   loBadge.visible = false;
   midBadge.visible = false;
   hiBadge.visible = false;
+  comboBadge.visible = false;
+
+  const setSayCallout = (text, idx) => {
+    if (saySprite) {
+      scene.remove(saySprite);
+      saySprite.material.dispose();
+      saySprite = null;
+    }
+    if (sayTexture) {
+      sayTexture.dispose();
+      sayTexture = null;
+    }
+    if (!text || idx === null || idx === undefined) return;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 440;
+    canvas.height = 120;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#0F172A';
+    ctx.beginPath();
+    ctx.roundRect(14, 14, 412, 92, 22);
+    ctx.fill();
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = text.includes('=') ? '#10B981' : '#F59E0B';
+    ctx.stroke();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '700 42px Inter, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, 220, 61);
+
+    sayTexture = new THREE.CanvasTexture(canvas);
+    sayTexture.colorSpace = THREE.SRGBColorSpace;
+    sayTexture.anisotropy = maxAniso;
+    const mat = new THREE.SpriteMaterial({ map: sayTexture, transparent: true, depthTest: false });
+    saySprite = new THREE.Sprite(mat);
+    saySprite.scale.set(2.5, 0.68, 1);
+    saySprite.position.set(slotX(idx), DECK_Y + 2.95, 0);
+    saySprite.renderOrder = 20;
+    scene.add(saySprite);
+  };
 
   studio.compile();
 
   return {
-    show(state = {}) {
-      const { low = null, high = null, mid = null, found = null } = state;
+    show(state = {}, { animate = true, intro = false } = {}) {
+      const {
+        low = null,
+        high = null,
+        mid = null,
+        found = null,
+        out = [],
+        over = null,
+        say = '',
+        claimed = false,
+      } = state;
+
+      const outSet = new Set(out);
+      const singleCandidate = low !== null && high !== null && low === high && found === null;
 
       blockMap.forEach((b, i) => {
-        const outOfRange = low !== null && high !== null && (i < low || i > high);
-        b.faded = outOfRange;
+        const isOut = outSet.has(i) || (low !== null && high !== null && (i < low || i > high));
+        b.faded = isOut;
         if (found === i) b.role = 'found';
         else if (mid === i) b.role = 'lit';
-        else if (outOfRange) b.role = 'dim';
+        else if (isOut) b.role = 'dim';
         else b.role = 'base';
+
+        const targetZ = isOut ? -1.15 : 0;
+        const targetY =
+          found === i ? DECK_Y + (claimed ? 0.42 : 0.34) : mid === i ? DECK_Y + 0.34 : singleCandidate && i === low ? DECK_Y + 0.22 : DECK_Y;
+
+        b.startPos.copy(b.grp.position);
+        b.targetPos.set(slotX(i), targetY, targetZ);
+        if (!animate || intro) {
+          b.grp.position.copy(b.targetPos);
+          b.moveT = 1;
+        } else if (b.grp.position.distanceTo(b.targetPos) > 0.01) {
+          b.moveT = 0;
+          b.delay = isOut ? 0.06 : 0;
+        }
       });
 
-      loBadge.visible = low !== null;
-      if (low !== null) loBadge.position.set(slotX(low), DECK_Y + 1.5, -0.25);
+      const collideAll = low !== null && high !== null && low === high && mid === low;
+      const collideLoHi = low !== null && high !== null && low === high && mid !== low;
 
-      midBadge.visible = mid !== null;
-      if (mid !== null) midBadge.position.set(slotX(mid), DECK_Y + 2.15, 0);
+      if (collideAll) {
+        loBadge.visible = false;
+        midBadge.visible = false;
+        hiBadge.visible = false;
+        comboBadge.setLabel('low·mid·high');
+        targetComboPos.set(slotX(low), DECK_Y + 1.82, 0);
+        if (!comboBadge.visible || !animate || intro) comboBadge.position.copy(targetComboPos);
+        comboBadge.visible = true;
+      } else if (collideLoHi) {
+        loBadge.visible = false;
+        hiBadge.visible = false;
+        comboBadge.setLabel('low · high');
+        targetComboPos.set(slotX(low), DECK_Y + 1.68, 0);
+        if (!comboBadge.visible || !animate || intro) comboBadge.position.copy(targetComboPos);
+        comboBadge.visible = true;
 
-      hiBadge.visible = high !== null;
-      if (high !== null) hiBadge.position.set(slotX(high), DECK_Y + 2.75, 0.25);
+        midBadge.visible = mid !== null;
+        if (mid !== null) {
+          targetMidPos.set(slotX(mid), DECK_Y + 2.25, 0);
+          if (!animate || intro) midBadge.position.copy(targetMidPos);
+        }
+      } else {
+        comboBadge.visible = false;
+        const loWasHidden = !loBadge.visible;
+        const midWasHidden = !midBadge.visible;
+        const hiWasHidden = !hiBadge.visible;
+
+        loBadge.visible = low !== null;
+        if (low !== null) {
+          targetLoPos.set(slotX(low), DECK_Y + 1.5, -0.22);
+          if (loWasHidden || !animate || intro) loBadge.position.copy(targetLoPos);
+        }
+
+        midBadge.visible = mid !== null;
+        if (mid !== null) {
+          targetMidPos.set(slotX(mid), DECK_Y + 2.05, 0);
+          if (midWasHidden || !animate || intro) midBadge.position.copy(targetMidPos);
+        }
+
+        hiBadge.visible = high !== null;
+        if (high !== null) {
+          targetHiPos.set(slotX(high), DECK_Y + 1.5, 0.22);
+          if (hiWasHidden || !animate || intro) hiBadge.position.copy(targetHiPos);
+        }
+      }
+
+      // Preserve comparison context without depending on playback history
+      const contextSay = say || (over === 4 ? '28 < 34 · low → 5' : over === 6 ? '42 > 34 · 1 left' : '');
+      const sayIdx = say && mid !== null ? mid : say && found !== null ? found : singleCandidate ? low : over;
+      setSayCallout(contextSay, sayIdx);
+
+      const rangeText =
+        found !== null && low === null
+          ? `O(log n) · found ${values[found]} at [${found}]`
+          : low !== null
+            ? `[${low}..${high}]${contextSay ? ` · ${contextSay}` : ''}`
+            : 'sorted';
 
       studio.setReadout(
         `<span>target = <strong style="color:#6D28D9;">${target}</strong></span>`,
-        `<span>${low !== null ? `[${low}..${high}]` : 'sorted'}</span>`
+        `<span>${rangeText}</span>`
       );
       studio.requestRender();
     },
     destroy() {
+      if (saySprite) {
+        scene.remove(saySprite);
+        saySprite.material.dispose();
+        saySprite = null;
+      }
+      if (sayTexture) {
+        sayTexture.dispose();
+        sayTexture = null;
+      }
       studio.dispose();
     },
   };
