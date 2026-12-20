@@ -288,13 +288,18 @@ export function createHashTable3DScene(container, { keys, cells, rows = 1 }) {
   });
 
   hashBadge = createPointerBadge3D(studio, redrawQueue, { label: 'hash()', color: 0x6d28d9, width: 1.15, mono: true, stemLen: 0.25 });
-  lookBadge = createPointerBadge3D(studio, redrawQueue, { label: 'lookup', color: 0x059669, width: 1.15, mono: true, stemLen: 0.28 });
+  lookBadge = createPointerBadge3D(studio, redrawQueue, { label: 'lookup', color: 0x059669, width: 1.65, mono: true, stemLen: 0.28 });
   clashBadge = createPointerBadge3D(studio, redrawQueue, { label: 'collision', color: 0xe11d48, width: 1.35, mono: true, stemLen: 0.28 });
+  const hashSayBadge = createPointerBadge3D(studio, redrawQueue, { label: 'note', color: 0x0284c7, width: 1.85, stemLen: 0.28 });
   hashBadge.visible = false;
   lookBadge.visible = false;
   clashBadge.visible = false;
+  hashSayBadge.visible = false;
 
   studio.compile();
+
+  let lookTimer = 0;
+  let showToken = 0;
 
   const clearLinks = () => {
     while (linkGroup.children.length) linkGroup.remove(linkGroup.children[0]);
@@ -304,20 +309,57 @@ export function createHashTable3DScene(container, { keys, cells, rows = 1 }) {
 
   return {
     show(state = {}, { animate = true, intro = false } = {}) {
+      showToken += 1;
+      const myToken = showToken;
+      window.clearTimeout(lookTimer);
       clearLinks();
-      const { table = {}, tray = null, over = null, look = null } = state;
+      const { table = {}, tray = null, over = null, look = null, values = null, say = null } = state;
       const targets = new Map();
       let enterIdx = 0;
+
+      const lookPath = Array.isArray(look?.path) ? look.path : typeof look === 'number' ? [[look, 0]] : [];
+      const finalLook = lookPath.length ? lookPath[lookPath.length - 1] : null;
 
       for (const [colStr, list] of Object.entries(table)) {
         const col = +colStr;
         list.forEach((id, rowIdx) => {
           const z = TABLE_Z - rowIdx * 1.65;
+          const isFoundCol = finalLook && finalLook[0] === col && finalLook[1] === rowIdx && look?.found !== false;
           targets.set(id, {
             pos: new THREE.Vector3(slotX(col), DECK_Y, z),
-            role: look === col ? 'found' : 'base',
+            role: isFoundCol ? 'found' : 'base',
             order: enterIdx++,
           });
+
+          // Render map value chip when state.values is provided (sets-and-maps steps 4-6)
+          if (values && values[id] !== undefined) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 192;
+            canvas.height = 72;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#0F172A';
+            ctx.beginPath();
+            ctx.roundRect(8, 8, 176, 56, 14);
+            ctx.fill();
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = isFoundCol ? '#10B981' : '#38BDF8';
+            ctx.stroke();
+            ctx.fillStyle = '#FFFFFF';
+            ctx.font = '700 30px Inter, system-ui, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(`→ ${values[id]}`, 96, 37);
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.colorSpace = THREE.SRGBColorSpace;
+            tex.anisotropy = maxAniso;
+            const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+            linkDisposables.push(tex, mat);
+            const sp = new THREE.Sprite(mat);
+            sp.scale.set(1.25, 0.47, 1);
+            sp.position.set(slotX(col), DECK_Y + 1.18, z);
+            sp.renderOrder = 16;
+            linkGroup.add(sp);
+          }
         });
         // Draw chaining link arrow between row 0 and row 1
         if (list.length > 1) {
@@ -361,20 +403,58 @@ export function createHashTable3DScene(container, { keys, cells, rows = 1 }) {
       hashBadge.visible = Boolean(tray);
       if (tray) hashBadge.position.set(TRAY_POS.x, DECK_Y + 1.45, TRAY_POS.z);
 
-      lookBadge.visible = look !== null && look !== undefined;
-      if (lookBadge.visible) lookBadge.position.set(slotX(look), DECK_Y + 1.55, TABLE_Z);
+      if (lookPath.length > 0) {
+        const setLookAt = (idx) => {
+          if (myToken !== showToken) return;
+          const [c, r = 0] = lookPath[idx];
+          const isLast = idx === lookPath.length - 1;
+          const note = isLast && look?.note ? look.note : look?.found === false && isLast ? 'miss' : 'probe';
+          lookBadge.setLabel(note);
+          lookBadge.visible = true;
+          lookBadge.position.set(slotX(c), DECK_Y + 1.55, TABLE_Z - r * 1.65);
+          studio.requestRender();
+        };
+        if (animate && !intro && lookPath.length > 1) {
+          let pIdx = 0;
+          const stepProbe = () => {
+            if (myToken !== showToken) return;
+            setLookAt(pIdx);
+            if (pIdx < lookPath.length - 1) {
+              pIdx++;
+              lookTimer = window.setTimeout(stepProbe, 420);
+            }
+          };
+          stepProbe();
+        } else {
+          setLookAt(lookPath.length - 1);
+        }
+      } else {
+        lookBadge.visible = false;
+      }
 
       clashBadge.visible = Boolean(over);
       if (over) clashBadge.position.set(slotX(over.index), DECK_Y + 2.5, TABLE_Z);
 
+      if (say && Array.isArray(say.at)) {
+        const [sc, sr = 0] = say.at;
+        if (say.text) hashSayBadge.setLabel(say.text);
+        hashSayBadge.visible = true;
+        hashSayBadge.position.set(slotX(sc), DECK_Y + 1.75, TABLE_Z - sr * 1.65);
+      } else {
+        hashSayBadge.visible = false;
+      }
+
       const stored = Object.values(table).reduce((s, a) => s + a.length, 0);
+      const noteText = say?.text || look?.note || (values ? 'key → value map' : null);
       studio.setReadout(
-        `<span>buckets = <strong>${cells}</strong></span>`,
+        `<span>buckets = <strong>${cells}</strong>${noteText ? ` · <strong style="color:#5E4496;">${noteText}</strong>` : ''}</span>`,
         `<span>stored = <strong>${stored}</strong></span>`
       );
       studio.requestRender();
     },
     destroy() {
+      showToken += 1;
+      window.clearTimeout(lookTimer);
       clearLinks();
       studio.dispose();
     },
@@ -511,7 +591,7 @@ export function createArrayStrip3DScene(container, { values, cells, behind = nul
       }
 
       studio.setReadout(
-        `<span>${behind ? `front: ${cells} → back: ${behind.cells}` : `bits = ${cells}`}</span>`,
+        `<span>${behind ? `front: ${cells} → back: ${behind.cells}` : `bits = ${cells}`}${say?.text ? ` · <strong style="color:#5E4496;">${say.text}</strong>` : ''}</span>`,
         `<span>active = <strong>${targets.size}</strong></span>`
       );
       studio.requestRender();
