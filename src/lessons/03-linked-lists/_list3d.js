@@ -682,6 +682,7 @@ export function createPointerList3DScene(container, cfg) {
   let linkDisposables = [];
   let slowBadge;
   let fastBadge;
+  let headBadge;
   let nullBadge;
   let sayBadge;
   let hopTimer = 0;
@@ -821,11 +822,13 @@ export function createPointerList3DScene(container, cfg) {
     nodeMap.set(id, { id, ...built, role: 'neutral' });
   });
 
-  // Staggered heights so slow, fast, and the loop arc never collide
+  // Staggered heights so head, slow, fast, and the loop arc never collide
+  headBadge = createPointerBadge3D(studio, redrawQueue, { label: 'head', color: 0x6d28d9, width: 1.0, mono: true, stemLen: 0.25 });
   slowBadge = createPointerBadge3D(studio, redrawQueue, { label: 'slow', color: 0x0284c7, width: 1.05, mono: true, stemLen: 0.28 });
   fastBadge = createPointerBadge3D(studio, redrawQueue, { label: 'fast', color: 0xdb2777, width: 1.05, mono: true, stemLen: 0.62 });
   nullBadge = createPointerBadge3D(studio, redrawQueue, { label: 'null', color: 0x334155, width: 0.9, height: 0.44, withStem: false, mono: true });
   sayBadge = createPointerBadge3D(studio, redrawQueue, { label: 'found', color: 0x059669, width: 1.45, withStem: false });
+  headBadge.visible = false;
   nullBadge.visible = false;
   sayBadge.visible = false;
 
@@ -841,8 +844,15 @@ export function createPointerList3DScene(container, cfg) {
     show(state = {}, { animate = true, intro = false } = {}) {
       window.clearTimeout(hopTimer);
       clearLinks();
-      const { next = {}, cursors = {}, hops = null, found = null, say = null } = state;
+      const { next = {}, head = null, cursors = {}, hops = null, found = null, say = null } = state;
       animState.nextMap = next;
+      if (head && nodeMap.has(head)) {
+        const hp = nodeMap.get(head).grp.position;
+        headBadge.position.set(hp.x, DECK_Y + 1.48, -0.78);
+        headBadge.visible = true;
+      } else {
+        headBadge.visible = false;
+      }
 
       const linkStudio = {
         track: (d) => {
