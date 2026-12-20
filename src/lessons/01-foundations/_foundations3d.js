@@ -756,12 +756,40 @@ export function createRecursion3DScene(container, config = {}) {
   const OUTBOX_X = 3.6;
   const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
-  const STACK_PALETTES = {
-    base: { body: new THREE.Color('#11234A'), cap: new THREE.Color('#091630') },
-    top: { body: new THREE.Color('#294879'), cap: new THREE.Color('#192E54') },
-    emerald: { body: new THREE.Color('#1C365B'), cap: new THREE.Color('#152841') },
-    out: { body: new THREE.Color('#171E3A'), cap: new THREE.Color('#0B1228') },
-  };
+  // Match the dark-mode SVG gradient stops in frame order.
+  const frameColors = [
+    ['#3B82F6', '#1D4ED8', '#2563EB', '#1E40AF', '#1D4ED8', '#1E3A8A'],
+    ['#6366F1', '#4338CA', '#4F46E5', '#3730A3', '#4338CA', '#312E81'],
+    ['#8B5CF6', '#6D28D9', '#7C3AED', '#5B21B6', '#6D28D9', '#4C1D95'],
+    ['#06B6D4', '#0E7490', '#0891B2', '#155E75', '#0E7490', '#164E63'],
+    ['#FBBF24', '#F59E0B', '#F59E0B', '#B45309', '#D97706', '#78350F'],
+    ['#F43F5E', '#BE123C', '#E11D48', '#9F1239', '#BE123C', '#881337'],
+  ];
+
+  function paintFrame(geometry, palette, isCap = false) {
+    const [topStart, topEnd, frontStart, frontEnd, sideStart, sideEnd] = palette.map((hex) => new THREE.Color(hex));
+    const positions = geometry.getAttribute('position');
+    const normals = geometry.getAttribute('normal');
+    const colors = new Float32Array(positions.count * 3);
+    const color = new THREE.Color();
+
+    for (let i = 0; i < positions.count; i++) {
+      const x = positions.getX(i) / BLOCK_W + 0.5;
+      const z = 0.5 - positions.getZ(i) / BLOCK_D;
+      const y = 1 - positions.getY(i) / BLOCK_H;
+      if (isCap || normals.getY(i) > 0.5) {
+        color.copy(topStart).lerp(topEnd, THREE.MathUtils.clamp((x + z) / 2, 0, 1));
+      } else if (Math.abs(normals.getZ(i)) > 0.5) {
+        color.copy(frontStart).lerp(frontEnd, THREE.MathUtils.clamp(0.15 * x + 0.85 * y, 0, 1));
+      } else {
+        color.copy(sideStart).lerp(sideEnd, THREE.MathUtils.clamp((z + y) / 2, 0, 1));
+      }
+      color.toArray(colors, i * 3);
+    }
+
+    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    return geometry;
+  }
 
   let topBadge;
   let popBadge;
@@ -770,10 +798,7 @@ export function createRecursion3DScene(container, config = {}) {
 
   const studio = createStudio3D(container, {
     legend: [
-      { color: '#11234A', label: 'Waiting frame' },
-      { color: '#294879', label: 'Active frame' },
-      { color: '#1C365B', label: 'Base / Done' },
-      { color: '#171E3A', label: 'Returned / Overflow' },
+      ...frameColors.map(([color], index) => ({ color, label: `Frame ${index + 1}` })),
     ],
     minVisibleW: 13.8,
     minVisibleH: 9.2,
@@ -782,8 +807,6 @@ export function createRecursion3DScene(container, config = {}) {
     onFontsReady: () => redrawQueue.forEach((fn) => fn()),
     onStepFrame: (dt, reduced) => {
       let anim = false;
-      const lambda = reduced ? 100 : 10.5;
-      const alpha = reduced ? 1 : 1 - Math.exp(-lambda * dt);
 
       for (const b of blockMap.values()) {
         b.group.visible = b.visible;
@@ -806,19 +829,6 @@ export function createRecursion3DScene(container, config = {}) {
           if (b.moveT < 1) anim = true;
         }
 
-        const pal = STACK_PALETTES[b.role] || STACK_PALETTES.base;
-        const diff =
-          Math.abs(b.bodyMat.color.r - pal.body.r) +
-          Math.abs(b.bodyMat.color.g - pal.body.g) +
-          Math.abs(b.bodyMat.color.b - pal.body.b);
-        if (diff > 0.004) {
-          b.bodyMat.color.lerp(pal.body, alpha);
-          b.capMat.color.lerp(pal.cap, alpha);
-          anim = true;
-        } else {
-          b.bodyMat.color.copy(pal.body);
-          b.capMat.color.copy(pal.cap);
-        }
       }
       return anim;
     },
@@ -884,9 +894,10 @@ export function createRecursion3DScene(container, config = {}) {
     grp.visible = false;
     scene.add(grp);
 
+    const palette = frameColors[idx] ?? frameColors[2];
     const bodyMat = track(
       new THREE.MeshPhysicalMaterial({
-        color: STACK_PALETTES.base.body.clone(),
+        vertexColors: true,
         map: ceramic.albedo,
         roughnessMap: ceramic.roughness,
         metalness: 0.14,
@@ -894,14 +905,14 @@ export function createRecursion3DScene(container, config = {}) {
         clearcoat: 0.24,
       })
     );
-    const capMat = track(new THREE.MeshStandardMaterial({ color: STACK_PALETTES.base.cap.clone(), metalness: 0.22, roughness: 0.34 }));
+    const capMat = track(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.22, roughness: 0.34 }));
 
-    const body = new THREE.Mesh(track(createChamferedRectGeometry(BLOCK_W, BLOCK_H, BLOCK_D, 0.12, 0.025)), bodyMat);
+    const body = new THREE.Mesh(track(paintFrame(createChamferedRectGeometry(BLOCK_W, BLOCK_H, BLOCK_D, 0.12, 0.025), palette)), bodyMat);
     body.castShadow = true;
     body.receiveShadow = true;
     grp.add(body);
 
-    const cap = new THREE.Mesh(track(createChamferedRectGeometry(BLOCK_W - 0.14, 0.048, BLOCK_D - 0.14, 0.08, 0.012)), capMat);
+    const cap = new THREE.Mesh(track(paintFrame(createChamferedRectGeometry(BLOCK_W - 0.14, 0.048, BLOCK_D - 0.14, 0.08, 0.012), palette, true)), capMat);
     cap.position.y = BLOCK_H - 0.01;
     grp.add(cap);
 
@@ -920,14 +931,11 @@ export function createRecursion3DScene(container, config = {}) {
       idx,
       label,
       group: grp,
-      bodyMat,
-      capMat,
       startPos: new THREE.Vector3(0, DECK_Y, 0),
       targetPos: new THREE.Vector3(0, DECK_Y, 0),
       moveT: 1,
       delay: 0,
       visible: false,
-      role: 'base',
     });
   });
 
@@ -983,11 +991,6 @@ export function createRecursion3DScene(container, config = {}) {
 
       blockMap.forEach((b, i) => {
         if (i < calls) {
-          const isAct = i === active;
-          const isBase = i === limit - 1 && !overflow;
-          const isOver = overflow && i >= limit;
-          b.role = isOver ? 'out' : done && isAct ? 'emerald' : isBase ? 'emerald' : isAct ? 'top' : 'base';
-
           const target = new THREE.Vector3(0, DECK_Y + i * STACK_STEP_Y, 0);
           const wasVis = b.visible;
           b.visible = true;
@@ -998,16 +1001,12 @@ export function createRecursion3DScene(container, config = {}) {
             b.targetPos.copy(target);
             b.moveT = 1;
             b.delay = 0;
-            const pal = STACK_PALETTES[b.role];
-            b.bodyMat.color.copy(pal.body);
-            b.capMat.color.copy(pal.cap);
           } else if (!wasVis) {
             b.startPos.set(0, DECK_Y + 4.4, 0);
             b.group.position.copy(b.startPos);
             b.targetPos.copy(target);
             b.moveT = 0;
             b.delay = Math.max(0, i - wasCalls) * 0.14;
-          b.hideOnArrive = false;
           } else {
             b.startPos.copy(b.group.position);
             b.targetPos.copy(target);
@@ -1016,7 +1015,6 @@ export function createRecursion3DScene(container, config = {}) {
           }
         } else if (i === poppedIdx) {
           const target = new THREE.Vector3(0, DECK_Y + 4.5, 0);
-          b.role = 'out';
           b.visible = true;
           if (intro || !animate) {
             b.visible = false;
