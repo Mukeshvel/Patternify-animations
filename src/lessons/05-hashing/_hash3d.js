@@ -503,6 +503,7 @@ export function createArrayStrip3DScene(container, { values, cells, behind = nul
       }
 
       if (say && say.over !== undefined) {
+        if (say.text) sayBadge.setLabel(say.text);
         sayBadge.visible = true;
         sayBadge.position.set(frontSlotX(say.over), DECK_Y + 1.6, FRONT_Z);
       } else {

@@ -79,6 +79,7 @@ export function createPointerBadge3D(
   canvas.width = 512;
   canvas.height = 256;
   const ctx = canvas.getContext('2d');
+  let curLabel = String(label);
 
   const drawBadge = () => {
     ctx.clearRect(0, 0, 512, 256);
@@ -107,8 +108,15 @@ export function createPointerBadge3D(
 
     // Crisp bold white label
     ctx.fillStyle = '#FFFFFF';
-    const str = String(label);
-    const px = str.length <= 2 ? 142 : str.length <= 4 ? 118 : 96;
+    const str = curLabel;
+    const px =
+      str.length <= 2
+        ? 142
+        : str.length <= 4
+          ? 118
+          : str.length <= 8
+            ? 88
+            : Math.max(40, Math.floor(430 / (str.length * 0.56)));
     ctx.font = `700 ${px}px ${mono ? MONO_STACK : SANS_STACK}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -151,6 +159,19 @@ export function createPointerBadge3D(
     tip.position.y = -0.02;
     g.add(tip);
   }
+
+  g.setLabel = (nextLabel) => {
+    const nextStr = String(nextLabel);
+    if (nextStr === curLabel) return;
+    curLabel = nextStr;
+    sprite.scale.set(
+      nextStr.length > 6 ? Math.max(width, Math.min(2.65, nextStr.length * 0.145)) : width,
+      height,
+      1
+    );
+    drawBadge();
+    tex.needsUpdate = true;
+  };
 
   scene.add(g);
   return g;

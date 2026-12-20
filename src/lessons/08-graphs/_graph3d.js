@@ -198,7 +198,19 @@ export function createGraph3DScene(container, { nodes, edges, directed = false, 
     tDecal.position.set(0, BAY_H + h + 0.048, 0);
     grp.add(tDecal);
 
-    nodeMap.set(id, { id, grp, bodyMat, capMat, collarMat, fDecalMat: fDecal.material, tDecalMat: tDecal.material, visible: true, faded: false, pal });
+    const markBadge = createPointerBadge3D(studio, redrawQueue, {
+      label: '0',
+      color: 0x0f766e,
+      width: 0.72,
+      height: 0.46,
+      withStem: false,
+      mono: true,
+    });
+    const np = posMap.get(id);
+    markBadge.position.set(np.x, np.y + 1.38, np.z - 0.34);
+    markBadge.visible = false;
+
+    nodeMap.set(id, { id, grp, markBadge, bodyMat, capMat, collarMat, fDecalMat: fDecal.material, tDecalMat: tDecal.material, visible: true, faded: false, pal });
   });
 
   curBadge = createPointerBadge3D(studio, redrawQueue, { label: 'cur', color: 0xd97706, width: 0.92, mono: true, stemLen: 0.3 });
@@ -220,12 +232,17 @@ export function createGraph3DScene(container, { nodes, edges, directed = false, 
       clearEdges();
 
       const {
+        nodes: activeNodes = nodeIds,
+        edges: activeEdges = null,
         visited = [],
         frontier = [],
         found = [],
         lit = [],
         dim = [],
         bad = [],
+        hot = [],
+        cold = [],
+        marks = {},
         tour = [],
         groups = null,
         edgeMarks = {},
@@ -233,42 +250,52 @@ export function createGraph3DScene(container, { nodes, edges, directed = false, 
         hideNodes = [],
       } = state;
 
+      const activeNodeSet = new Set(activeNodes);
+      const activeEdgeSet = activeEdges ? new Set(activeEdges) : null;
       const visitedSet = new Set(visited);
       const frontierSet = new Set(frontier);
       const foundSet = new Set(found);
       const litSet = new Set(lit);
       const dimSet = new Set(dim);
       const badSet = new Set(bad);
+      const hotSet = new Set(hot);
+      const coldSet = new Set(cold);
       const hideSet = new Set(hideNodes);
-      const tourArr = Array.isArray(tour) ? tour : [];
+      const rawTour = Array.isArray(tour) ? tour : [];
+      const tourArr = rawTour.map((item) =>
+        typeof item === 'string' ? { to: item, from: null } : item
+      );
 
+      const edgeMeshes = [];
       edges.forEach(([a, b, weight]) => {
-        if (hideSet.has(a) || hideSet.has(b)) return;
+        const key = `${a}-${b}`;
+        const revKey = `${b}-${a}`;
+        if (hideSet.has(a) || hideSet.has(b) || !activeNodeSet.has(a) || !activeNodeSet.has(b)) return;
+        if (activeEdgeSet && !activeEdgeSet.has(key) && !activeEdgeSet.has(revKey)) return;
         const pa = posMap.get(a);
         const pb = posMap.get(b);
         if (!pa || !pb) return;
 
-        const key = `${a}-${b}`;
-        const revKey = `${b}-${a}`;
         const mark = edgeMarks[key] || edgeMarks[revKey] || '';
-        const isDim = mark === 'dim' || dimSet.has(a) || dimSet.has(b);
-        const color =
-          mark === 'tree' || mark === 'used' || mark === 'path'
-            ? 0x059669
-            : mark === 'bad'
-              ? 0xe11d48
-              : mark === 'lit' || mark === 'relax'
-                ? 0xd97706
-                : isDim
-                  ? 0x64748b
-                  : 0x1e3a8a;
+        const isHot = hotSet.has(key) || hotSet.has(revKey) || mark === 'tree' || mark === 'used' || mark === 'path';
+        const isCold = coldSet.has(key) || coldSet.has(revKey);
+        const isDim = isCold || mark === 'dim' || dimSet.has(a) || dimSet.has(b);
+        const color = isHot
+          ? 0x059669
+          : mark === 'bad'
+            ? 0xe11d48
+            : mark === 'lit' || mark === 'relax'
+              ? 0xd97706
+              : isDim
+                ? 0x64748b
+                : 0x1e3a8a;
 
         const mat = new THREE.MeshStandardMaterial({
           color,
           metalness: 0.45,
           roughness: 0.35,
           transparent: isDim,
-          opacity: isDim ? 0.35 : 1,
+          opacity: isDim ? 0.32 : 1,
         });
         edgeDisposables.push(mat);
 
@@ -277,7 +304,8 @@ export function createGraph3DScene(container, { nodes, edges, directed = false, 
         const unit = dir.clone().normalize();
         const trim = directed ? 0.72 : 0.55;
         const shaftLen = Math.max(0.1, len - trim * 2);
-        const shaftGeo = new THREE.CylinderGeometry(0.048, 0.048, shaftLen, 10);
+        const radius = isHot ? 0.068 : 0.048;
+        const shaftGeo = new THREE.CylinderGeometry(radius, radius, shaftLen, 10);
         edgeDisposables.push(shaftGeo);
 
         const shaft = new THREE.Mesh(shaftGeo, mat);
@@ -287,7 +315,7 @@ export function createGraph3DScene(container, { nodes, edges, directed = false, 
         edgeGroup.add(shaft);
 
         if (directed) {
-          const coneGeo = new THREE.ConeGeometry(0.13, 0.28, 14);
+          const coneGeo = new THREE.ConeGeometry(isHot ? 0.16 : 0.13, 0.28, 14);
           edgeDisposables.push(coneGeo);
           const cone = new THREE.Mesh(coneGeo, mat);
           cone.position.copy(pb).addScaledVector(unit, -0.74);
@@ -295,6 +323,8 @@ export function createGraph3DScene(container, { nodes, edges, directed = false, 
           cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), unit);
           edgeGroup.add(cone);
         }
+
+        edgeMeshes.push({ key, revKey, a, b, mat, baseColor: color, isDim });
 
         if (weight !== undefined) {
           const wLbl = createLabelTexture(String(weight), '#0F172A', { maxAniso, mono: true });
@@ -312,12 +342,47 @@ export function createGraph3DScene(container, { nodes, edges, directed = false, 
 
       const applyStep = (tourIdx) => {
         const activeTour = tourIdx >= 0 ? tourArr.slice(0, tourIdx + 1) : [];
-        const tourSet = new Set(activeTour);
+        const tourSet = new Set(activeTour.map((t) => t.to));
+        const activeTourEdges = new Set();
+        activeTour.forEach((t, i) => {
+          const src = t.from ?? (i > 0 ? activeTour[i - 1].to : null);
+          if (src && src !== t.to) {
+            activeTourEdges.add(`${src}-${t.to}`);
+            if (!directed) activeTourEdges.add(`${t.to}-${src}`);
+          }
+        });
+
+        edgeMeshes.forEach((em) => {
+          if (activeTourEdges.has(em.key) || activeTourEdges.has(em.revKey)) {
+            em.mat.color.setHex(0xd97706);
+            em.mat.transparent = false;
+            em.mat.opacity = 1;
+          } else {
+            em.mat.color.setHex(em.baseColor);
+            em.mat.transparent = em.isDim;
+            em.mat.opacity = em.isDim ? 0.32 : 1;
+          }
+        });
 
         nodeMap.forEach((n, id) => {
-          n.visible = !hideSet.has(id);
-          if (!n.visible) return;
+          n.visible = !hideSet.has(id) && activeNodeSet.has(id);
+          if (!n.visible) {
+            n.markBadge.visible = false;
+            return;
+          }
           n.faded = dimSet.has(id);
+
+          const markVal = marks[id];
+          const showMark =
+            markVal !== undefined &&
+            markVal !== null &&
+            (!tourArr.length || tourSet.has(id));
+          if (showMark) {
+            n.markBadge.setLabel(String(markVal));
+            n.markBadge.visible = true;
+          } else {
+            n.markBadge.visible = false;
+          }
 
           if (badSet.has(id)) n.pal = PALETTES.bad;
           else if (foundSet.has(id)) n.pal = PALETTES.found;
@@ -326,8 +391,9 @@ export function createGraph3DScene(container, { nodes, edges, directed = false, 
           else if (visitedSet.has(id)) n.pal = PALETTES.visited;
           else if (litSet.has(id)) n.pal = PALETTES.lit;
           else if (dimSet.has(id)) n.pal = PALETTES.dim;
-          else if (multiGroup && groups && groups[id] !== undefined) {
-            n.pal = GROUP_PALETTES[groups[id] % GROUP_PALETTES.length];
+          else if (multiGroup && (groups?.[id] !== undefined || marks[id] !== undefined)) {
+            const gIdx = groups?.[id] ?? marks[id];
+            n.pal = GROUP_PALETTES[Number(gIdx) % GROUP_PALETTES.length];
           } else {
             n.pal = PALETTES.base;
           }
@@ -339,10 +405,11 @@ export function createGraph3DScene(container, { nodes, edges, directed = false, 
           }
         });
 
-        const curId = activeTour.length ? activeTour[activeTour.length - 1] : null;
+        const curEntry = activeTour.length ? activeTour[activeTour.length - 1] : null;
+        const curId = curEntry ? curEntry.to : null;
         if (curId && posMap.has(curId)) {
           const cp = posMap.get(curId);
-          targetCur.set(cp.x, cp.y + 1.65, cp.z);
+          targetCur.set(cp.x, cp.y + 1.85, cp.z + 0.18);
           if (!curBadge.visible || intro || !animate) curBadge.position.copy(targetCur);
           curBadge.visible = true;
         } else {
@@ -353,8 +420,9 @@ export function createGraph3DScene(container, { nodes, edges, directed = false, 
 
       if (say && say.at && posMap.has(say.at)) {
         const sp = posMap.get(say.at);
+        if (say.text) sayBadge.setLabel(say.text);
         sayBadge.visible = true;
-        sayBadge.position.set(sp.x, sp.y + 2.25, sp.z);
+        sayBadge.position.set(sp.x, sp.y + 2.38, sp.z);
       } else {
         sayBadge.visible = false;
       }

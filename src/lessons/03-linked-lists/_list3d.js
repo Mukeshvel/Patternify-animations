@@ -925,6 +925,7 @@ export function createPointerList3DScene(container, cfg) {
 
       if (say && say.at && nodeMap.has(say.at)) {
         const sp = nodeMap.get(say.at).grp.position;
+        if (say.text) sayBadge.setLabel(say.text);
         sayBadge.visible = true;
         sayBadge.position.set(sp.x, DECK_Y - 0.05, 1.15);
       } else {

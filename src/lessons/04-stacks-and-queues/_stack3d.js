@@ -729,6 +729,7 @@ export function createArrayCells3DScene(container, { values, cells = 6, markers 
       }
 
       if (say && say.over !== undefined) {
+        if (say.text) sayBadge.setLabel(say.text);
         sayBadge.visible = true;
         sayBadge.position.set(slotX(say.over), DECK_Y + 1.65, 0);
       } else {

@@ -219,9 +219,20 @@ export function createTree3DScene(container, { labels, spread = [192.5, 96.25] }
     tDecal.position.set(0, BAY_H + h + 0.048, 0);
     grp.add(tDecal);
 
+    const markBadge = createPointerBadge3D(studio, redrawQueue, {
+      label: '0',
+      color: 0x0f766e,
+      width: 0.72,
+      height: 0.46,
+      withStem: false,
+      mono: true,
+    });
+    markBadge.visible = false;
+
     nodeMap.set(id, {
       id,
       grp,
+      markBadge,
       endRing,
       bodyMat,
       capMat,
@@ -259,6 +270,8 @@ export function createTree3DScene(container, { labels, spread = [192.5, 96.25] }
       const {
         tree = {},
         walk = [],
+        notes = [],
+        marks = {},
         lit = [],
         found = [],
         dim = [],
@@ -323,12 +336,23 @@ export function createTree3DScene(container, { labels, spread = [192.5, 96.25] }
           const p = posMap.get(id);
           if (!p) {
             n.visible = false;
+            n.markBadge.visible = false;
             return;
           }
           const wasVis = n.visible;
           n.visible = true;
           n.endRing.visible = endSet.has(id);
           n.faded = dimSet.has(id) || ghostSet.has(id);
+
+          const markVal = marks[id];
+          const showMark = markVal !== undefined && markVal !== null && (!walkArr.length || walkSet.has(id));
+          if (showMark) {
+            n.markBadge.setLabel(String(markVal));
+            n.markBadge.position.set(p.x, p.y + 1.38, p.z - 0.34);
+            n.markBadge.visible = true;
+          } else {
+            n.markBadge.visible = false;
+          }
 
           if (ghostSet.has(id)) n.role = 'ghost';
           else if (foundSet.has(id)) n.role = 'found';
@@ -366,9 +390,15 @@ export function createTree3DScene(container, { labels, spread = [192.5, 96.25] }
         const curId = activeWalk.length ? activeWalk[activeWalk.length - 1] : null;
         if (curId && posMap.has(curId)) {
           const cp = posMap.get(curId);
-          targetCurPos.set(cp.x, cp.y + 1.65, cp.z);
+          targetCurPos.set(cp.x, cp.y + 1.85, cp.z + 0.16);
           if (!curBadge.visible || intro || !animate) curBadge.position.copy(targetCurPos);
           curBadge.visible = true;
+          const noteText = Array.isArray(notes) && notes[walkIdx] ? notes[walkIdx] : null;
+          if (noteText && !(say && say.at)) {
+            sayBadge.setLabel(noteText);
+            sayBadge.position.set(cp.x, cp.y + 2.42, cp.z);
+            sayBadge.visible = true;
+          }
         } else {
           curBadge.visible = false;
         }
@@ -377,8 +407,9 @@ export function createTree3DScene(container, { labels, spread = [192.5, 96.25] }
 
       if (say && say.at && posMap.has(say.at)) {
         const sp = posMap.get(say.at);
+        if (say.text) sayBadge.setLabel(say.text);
         sayBadge.visible = true;
-        sayBadge.position.set(sp.x, sp.y + 2.25, sp.z);
+        sayBadge.position.set(sp.x, sp.y + 2.42, sp.z);
       } else {
         sayBadge.visible = false;
       }

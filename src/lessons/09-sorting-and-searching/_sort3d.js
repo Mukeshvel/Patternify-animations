@@ -355,6 +355,7 @@ export function createArraySort3DScene(container, { values, cells, face = null, 
       });
 
       if (say && say.over !== undefined) {
+        if (say.text) sayBadge.setLabel(say.text);
         sayBadge.visible = true;
         sayBadge.position.set(frontSlotX(say.over), DECK_Y + 1.65, FRONT_Z);
       } else {
