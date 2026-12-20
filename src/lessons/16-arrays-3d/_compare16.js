@@ -17,6 +17,7 @@ export function createCompare16Scene(container, create3D, create2D, lessonId = n
     </div>
   `;
 
+  const wrapEl = container.querySelector('[data-c16-wrap]');
   const host3d = container.querySelector('[data-c16-3d]');
   const host2d = container.querySelector('[data-c16-2d]');
   const modeBtns = [...container.querySelectorAll('[data-c16-mode]')];
@@ -33,6 +34,15 @@ export function createCompare16Scene(container, create3D, create2D, lessonId = n
   let generation = 0;
   let pendingRaf = null;
   const pendingTimers = new Set();
+
+  const updateLayout = () => {
+    if (destroyed) return;
+    const w = container.clientWidth || window.innerWidth;
+    wrapEl.style.flexDirection = w < 640 ? 'column' : 'row';
+  };
+  const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateLayout) : null;
+  ro?.observe(container);
+  updateLayout();
 
   const diagnostics = {
     '3d': null,
@@ -243,6 +253,7 @@ export function createCompare16Scene(container, create3D, create2D, lessonId = n
       destroyed = true;
       generation += 1;
       cancelPending();
+      ro?.disconnect();
       destroyPanel('3d', scene3d, host3d);
       destroyPanel('2d', scene2d, host2d);
       scene3d = null;
