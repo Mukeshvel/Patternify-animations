@@ -460,8 +460,30 @@ export function createMemory3DScene(container, config = {}) {
     scene.add(saySprite);
   };
 
-  const buildSceneContent = ({ blocks = [], names = [], arrows = [], lit = null, derefActive = false, swapPreLabel = null }) => {
+  const buildSceneContent = ({
+    blocks = [],
+    names = [],
+    arrows = [],
+    lit = null,
+    derefActive = false,
+    swapPreLabel = null,
+    dropProgress = null,
+    newBlocks = new Set(),
+    arrowProgress = null,
+    newArrows = new Set(),
+  }) => {
     clearDynamic();
+
+    const dropEase = (t) => {
+      if (t >= 1) return 1;
+      const n1 = 7.5625;
+      const d1 = 2.75;
+      if (t < 1 / d1) return n1 * t * t;
+      if (t < 2 / d1) { const u = t - 1.5 / d1; return n1 * u * u + 0.75; }
+      if (t < 2.5 / d1) { const u = t - 2.25 / d1; return n1 * u * u + 0.9375; }
+      const u = t - 2.625 / d1;
+      return n1 * u * u + 0.984375;
+    };
 
     blocks.forEach((id) => {
       const def = blockDefs[id] || { cell: 2, label: id };
@@ -470,8 +492,12 @@ export function createMemory3DScene(container, config = {}) {
         lit !== undefined &&
         (Array.isArray(lit) ? lit.includes(id) || lit.includes(def.cell) : def.cell === lit);
       const isNull = def.label === 'null';
-      let pal = def.pointer ? (isNull ? PALETTES.dim : PALETTES.violet) : PALETTES.base;
-      if (isLit && derefActive) pal = PALETTES.emerald;
+      let pal = def.pointer
+        ? isNull
+          ? PALETTES.dim
+          : PALETTES.violet
+        : { body: new THREE.Color('#4F46E5'), cap: new THREE.Color('#4338CA'), collar: new THREE.Color('#312E81') };
+      if (isLit && derefActive) pal = PALETTES.amber;
 
       const labelStr = swapPreLabel && isLit ? swapPreLabel : def.label;
       const geo = createChamferedRectGeometry(1.32, 0.76, 1.24, 0.12, 0.024);
@@ -483,7 +509,8 @@ export function createMemory3DScene(container, config = {}) {
         roughness: 0.4,
       });
       const lbl = createLabelTexture(labelStr, '#FFFFFF', { maxAniso });
-      const dGeo = new THREE.PlaneGeometry(0.84, 0.84);
+      const dGeo = new THREE.PlaneGeometry(0.86, 0.86);
+      const fGeo = new THREE.PlaneGeometry(0.96, 0.64);
       const dMat = new THREE.MeshBasicMaterial({
         map: lbl.texture,
         transparent: true,
@@ -491,18 +518,26 @@ export function createMemory3DScene(container, config = {}) {
         polygonOffset: true,
         polygonOffsetFactor: -2,
       });
-      disposables.push(geo, mat, lbl.texture, dGeo, dMat);
+      disposables.push(geo, mat, lbl.texture, dGeo, fGeo, dMat);
 
-      const liftY = isLit && derefActive ? 0.26 : 0;
+      const liftY = isLit && derefActive ? 0.28 : 0;
+      const isFalling = dropProgress !== null && newBlocks.has(id);
+      const fallOffset = isFalling ? (1 - dropEase(dropProgress)) * 2.45 : 0;
+      const yPos = DECK_Y + 0.38 + liftY + fallOffset;
+
       const m = new THREE.Mesh(geo, mat);
-      m.position.set(slotX(def.cell), DECK_Y + 0.38 + liftY, 0);
+      m.position.set(slotX(def.cell), yPos, 0);
       m.castShadow = true;
       blockGroup.add(m);
 
       const topD = new THREE.Mesh(dGeo, dMat);
       topD.rotation.x = -Math.PI / 2;
-      topD.position.set(slotX(def.cell), DECK_Y + 0.78 + liftY, 0);
+      topD.position.set(slotX(def.cell), yPos + 0.4, 0);
       blockGroup.add(topD);
+
+      const frontD = new THREE.Mesh(fGeo, dMat);
+      frontD.position.set(slotX(def.cell), yPos + 0.04, 0.66);
+      blockGroup.add(frontD);
     });
 
     for (const [name, badge] of Object.entries(nameBadges)) {
@@ -510,23 +545,30 @@ export function createMemory3DScene(container, config = {}) {
       if (badge.visible) {
         const cell = nameDefs[name];
         const isLit = lit !== null && lit !== undefined && cell === lit && derefActive;
-        badge.position.set(slotX(cell), DECK_Y + 1.55 + (isLit ? 0.26 : 0), 0);
+        badge.position.set(slotX(cell), DECK_Y + 1.48 + (isLit ? 0.28 : 0), 0.42);
       }
     }
 
     arrows.forEach((aName) => {
       const pair = arrowDefs[aName];
       if (!pair) return;
-      const curve = makeArrowCurve(aName, pair);
-      const tGeo = new THREE.TubeGeometry(curve, 24, 0.05, 10, false);
-      const colorHex = aName === 'q' ? 0x4f46e5 : 0x6d28d9;
-      const tMat = new THREE.MeshStandardMaterial({ color: colorHex, metalness: 0.45, roughness: 0.35 });
-      const cGeo = new THREE.ConeGeometry(0.13, 0.28, 14);
+      const fullCurve = makeArrowCurve(aName, pair);
+      const frac = arrowProgress !== null && newArrows.has(aName) ? Math.max(0.04, arrowProgress) : 1;
+      const pts = [];
+      const steps = Math.max(4, Math.round(24 * frac));
+      for (let s = 0; s <= steps; s++) {
+        pts.push(fullCurve.getPoint((s / steps) * frac));
+      }
+      const subCurve = new THREE.CatmullRomCurve3(pts);
+      const tGeo = new THREE.TubeGeometry(subCurve, steps, 0.052, 10, false);
+      const colorHex = aName === 'q' ? 0x6366f1 : 0x9333ea;
+      const tMat = new THREE.MeshStandardMaterial({ color: colorHex, metalness: 0.45, roughness: 0.32 });
+      const cGeo = new THREE.ConeGeometry(0.14, 0.3, 14);
       disposables.push(tGeo, tMat, cGeo);
       blockGroup.add(new THREE.Mesh(tGeo, tMat));
       const cone = new THREE.Mesh(cGeo, tMat);
-      cone.position.copy(curve.getPoint(1));
-      cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), curve.getTangent(1).normalize());
+      cone.position.copy(fullCurve.getPoint(frac));
+      cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), fullCurve.getTangent(frac).normalize());
       blockGroup.add(cone);
     });
 
@@ -535,6 +577,8 @@ export function createMemory3DScene(container, config = {}) {
       pad.material.color.copy(active ? litPadColor : basePadColor);
     });
   };
+
+  let prevArrowIds = [];
 
   return {
     show(state = {}, { animate = true } = {}) {
@@ -553,7 +597,10 @@ export function createMemory3DScene(container, config = {}) {
       } = state;
 
       const isWriteThrough = blocks.includes('v7') && prevBlockIds.includes('v42') && follow === 'p';
+      const newBlocks = new Set(blocks.filter((id) => !prevBlockIds.includes(id)));
+      const newArrows = new Set(arrows.filter((id) => !prevArrowIds.includes(id)));
       prevBlockIds = [...blocks];
+      prevArrowIds = [...arrows];
 
       readerOrb.visible = false;
       padMeshes.forEach((p) => p.material.color.copy(basePadColor));
@@ -601,18 +648,36 @@ export function createMemory3DScene(container, config = {}) {
           lit,
           derefActive: false,
           swapPreLabel: isWriteThrough ? '42' : null,
+          dropProgress: 0,
+          newBlocks,
+          arrowProgress: 0,
+          newArrows,
         });
         setSayCallout('', null);
         readerOrb.visible = true;
         readerOrb.position.copy(curve.getPoint(0));
 
         anim = {
-          dur: 1.15,
+          dur: 1.25,
           t: 0,
           update: (p) => {
             if (myToken !== animToken) return;
             const travelP = Math.min(1, p / 0.65);
             readerOrb.position.copy(curve.getPoint(travelP));
+            if (p < 0.65 && (newBlocks.size || newArrows.size)) {
+              buildSceneContent({
+                blocks,
+                names,
+                arrows,
+                lit,
+                derefActive: false,
+                swapPreLabel: isWriteThrough ? '42' : null,
+                dropProgress: Math.min(1, p / 0.45),
+                newBlocks,
+                arrowProgress: Math.min(1, p / 0.45),
+                newArrows,
+              });
+            }
             if (p >= 0.65 && !swapped) {
               swapped = true;
               buildSceneContent({ blocks, names, arrows, lit, derefActive: true });
@@ -621,6 +686,39 @@ export function createMemory3DScene(container, config = {}) {
             if (p >= 1) {
               readerOrb.visible = false;
             }
+          },
+        };
+      } else if (newBlocks.size > 0 || newArrows.size > 0) {
+        buildSceneContent({
+          blocks,
+          names,
+          arrows,
+          lit,
+          derefActive: false,
+          dropProgress: 0,
+          newBlocks,
+          arrowProgress: 0,
+          newArrows,
+        });
+        setSayCallout(say, lit);
+        anim = {
+          dur: 0.85,
+          t: 0,
+          update: (p) => {
+            if (myToken !== animToken) return;
+            const dropP = Math.min(1, p / 0.6);
+            const arrowP = newBlocks.size > 0 ? Math.max(0, Math.min(1, (p - 0.35) / 0.65)) : p;
+            buildSceneContent({
+              blocks,
+              names,
+              arrows,
+              lit,
+              derefActive: false,
+              dropProgress: dropP,
+              newBlocks,
+              arrowProgress: arrowP,
+              newArrows,
+            });
           },
         };
       } else {
