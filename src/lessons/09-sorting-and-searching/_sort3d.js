@@ -11,7 +11,7 @@ import {
 } from '../15-lab/_studio3d.js';
 
 const PALETTES = {
-  base: { body: new THREE.Color('#0284C7'), cap: new THREE.Color('#0369A1'), collar: new THREE.Color('#075985') },
+  base: { body: new THREE.Color('#1E40AF'), cap: new THREE.Color('#1D4ED8'), collar: new THREE.Color('#172554') },
   lit: { body: new THREE.Color('#D97706'), cap: new THREE.Color('#F59E0B'), collar: new THREE.Color('#B45309') },
   found: { body: new THREE.Color('#34D399'), cap: new THREE.Color('#6EE7B7'), collar: new THREE.Color('#059669') },
   foundDark: { body: new THREE.Color('#059669'), cap: new THREE.Color('#10B981'), collar: new THREE.Color('#047857') },
@@ -35,7 +35,7 @@ function makeBlock(studio, redrawQueue, label, { w = 1.32, h = 0.74, d = 1.24, m
       roughnessMap: _ceramic.roughness,
       metalness: 0.14,
       roughness: 0.4,
-      clearcoat: 0.22,
+      clearcoat: 0.04,
       transparent: true,
       opacity: 1,
     })
@@ -54,9 +54,62 @@ function makeBlock(studio, redrawQueue, label, { w = 1.32, h = 0.74, d = 1.24, m
   cap.position.y = BAY_H + h - 0.008;
   grp.add(cap);
 
+function createBlackPillLabelTexture(text, { borderTick = false, maxAniso = 8 } = {}) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAniso;
+
+  function draw(nextText = text) {
+    const labelStr = String(nextText);
+    ctx.clearRect(0, 0, 256, 256);
+
+    if (borderTick) {
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+      ctx.lineWidth = 6;
+      ctx.strokeRect(14, 14, 228, 228);
+    }
+
+    ctx.font = '800 124px Inter, system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    const metrics = ctx.measureText(labelStr);
+    const pillW = Math.min(212, Math.max(118, metrics.width + 52));
+    const pillH = 142;
+    const px = (256 - pillW) / 2;
+    const py = (256 - pillH) / 2;
+    const r = 34;
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+    ctx.beginPath();
+    ctx.moveTo(px + r, py);
+    ctx.lineTo(px + pillW - r, py);
+    ctx.quadraticCurveTo(px + pillW, py, px + pillW, py + r);
+    ctx.lineTo(px + pillW, py + pillH - r);
+    ctx.quadraticCurveTo(px + pillW, py + pillH, px + pillW - r, py + pillH);
+    ctx.lineTo(px + r, py + pillH);
+    ctx.quadraticCurveTo(px, py + pillH, px, py + pillH - r);
+    ctx.lineTo(px, py + r);
+    ctx.quadraticCurveTo(px, py, px + r, py);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#000000';
+    ctx.fillText(labelStr, 128, 132);
+    tex.needsUpdate = true;
+  }
+
+  draw(text);
+  return { texture: tex, redraw: draw };
+}
+
   const str = String(label);
-  const fLbl = createLabelTexture(str, '#FFFFFF', { maxAniso });
-  const tLbl = createLabelTexture(str, '#FFFFFF', { borderTick: true, maxAniso });
+  const fLbl = createBlackPillLabelTexture(str, { maxAniso });
+  const tLbl = createBlackPillLabelTexture(str, { borderTick: true, maxAniso });
   track(fLbl.texture);
   track(tLbl.texture);
   redrawQueue.push(fLbl.redraw, tLbl.redraw);

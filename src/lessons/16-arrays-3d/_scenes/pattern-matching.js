@@ -10,11 +10,11 @@ const ITEMS = {
 };
 
 const DARK_SEARCH_PALETTES = {
-  indigo: { body: new THREE.Color('#1D4ED8'), cap: new THREE.Color('#2563EB'), collar: new THREE.Color('#1E3A8A') },
-  violet: { body: new THREE.Color('#6D28D9'), cap: new THREE.Color('#7C3AED'), collar: new THREE.Color('#4C1D95') },
-  sky: { body: new THREE.Color('#0284C7'), cap: new THREE.Color('#0EA5E9'), collar: new THREE.Color('#0369A1') },
-  emerald: { body: new THREE.Color('#059669'), cap: new THREE.Color('#10B981'), collar: new THREE.Color('#065F46') },
-  rose: { body: new THREE.Color('#DC2626'), cap: new THREE.Color('#EF4444'), collar: new THREE.Color('#991B1B') },
+  indigo: { body: new THREE.Color('#1E3A8A'), cap: new THREE.Color('#1D4ED8'), collar: new THREE.Color('#172554') },
+  violet: { body: new THREE.Color('#5B21B6'), cap: new THREE.Color('#6D28D9'), collar: new THREE.Color('#4C1D95') },
+  sky: { body: new THREE.Color('#1D4ED8'), cap: new THREE.Color('#2563EB'), collar: new THREE.Color('#1E3A8A') },
+  emerald: { body: new THREE.Color('#065F46'), cap: new THREE.Color('#047857'), collar: new THREE.Color('#064E3B') },
+  rose: { body: new THREE.Color('#B91C1C'), cap: new THREE.Color('#DC2626'), collar: new THREE.Color('#7F1D1D') },
 };
 
 export function createStringSearch3DScene(container, { title = 'String Search' } = {}) {
@@ -62,7 +62,7 @@ export function createStringSearch3DScene(container, { title = 'String Search' }
   const textTrack = createTrackWithIndices(studio, redrawQueue, { count: TEXT.length, pitch: 1.6, z: -2.0, deckColor: 0xc7d2fe });
   const patTrack = createTrackWithIndices(studio, redrawQueue, { count: TEXT.length, pitch: 1.6, z: 2.0, deckColor: 0xddd6fe });
 
-  pool = createDynamicBlockPool(studio, redrawQueue, ITEMS, { heightFn: () => 0.96, palettes: DARK_SEARCH_PALETTES });
+  pool = createDynamicBlockPool(studio, redrawQueue, ITEMS, { heightFn: () => 0.96, palettes: DARK_SEARCH_PALETTES, textColor: '#FFFFFF' });
   matchBand = createAcrylicWindow3D(studio, { z: -2.0, baseY: 0.62, height: 1.45, depth: 1.56 });
   cmpBadge = createPointerBadge3D(studio, redrawQueue, { label: 'check', color: 0x6d28d9, width: 1.75, stemLen: 0.28 });
   cmpBadge.position.set(0, 2.0, 2.0);
