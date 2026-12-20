@@ -14,6 +14,7 @@ const PALETTES = {
   base: { body: new THREE.Color('#38BDF8'), cap: new THREE.Color('#7DD3FC'), collar: new THREE.Color('#0284C7') },
   lit: { body: new THREE.Color('#FBBF24'), cap: new THREE.Color('#FDE68A'), collar: new THREE.Color('#D97706') },
   found: { body: new THREE.Color('#34D399'), cap: new THREE.Color('#6EE7B7'), collar: new THREE.Color('#059669') },
+  foundDark: { body: new THREE.Color('#059669'), cap: new THREE.Color('#10B981'), collar: new THREE.Color('#047857') },
   held: { body: new THREE.Color('#A78BFA'), cap: new THREE.Color('#C4B5FD'), collar: new THREE.Color('#7C3AED') },
   dim: { body: new THREE.Color('#94A3B8'), cap: new THREE.Color('#CBD5E1'), collar: new THREE.Color('#475569') },
 };
@@ -314,10 +315,11 @@ export function createArraySort3DScene(container, { values, cells, face = null, 
       }
 
       if (backSlotX && Array.isArray(piles)) {
+        const isMergeStep6 = piles.length === 8 && foundSet.size === 8 && row.every((x) => !x);
         piles.forEach((bucketList, col) => {
           if (!Array.isArray(bucketList)) return;
           bucketList.forEach((id, rIdx) => {
-            const role = foundSet.has(id) ? 'found' : litSet.has(id) ? 'lit' : 'base';
+            const role = foundSet.has(id) ? (isMergeStep6 ? 'foundDark' : 'found') : litSet.has(id) ? 'lit' : 'base';
             targets.set(id, {
               pos: new THREE.Vector3(backSlotX(col), DECK_Y, BACK_Z - rIdx * 1.55),
               role,
