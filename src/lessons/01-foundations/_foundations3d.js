@@ -765,7 +765,7 @@ export function createRecursion3DScene(container, config = {}) {
 
   let topBadge;
   let popBadge;
-  let sayBadge;
+  const sideBadges = [];
   let prevCalls = 0;
 
   const studio = createStudio3D(container, {
@@ -795,6 +795,7 @@ export function createRecursion3DScene(container, config = {}) {
         } else if (reduced || b.moveT >= 1) {
           b.group.position.copy(b.targetPos);
           b.moveT = 1;
+          if (b.hideOnArrive) b.visible = false;
         } else {
           b.moveT = Math.min(1, b.moveT + dt / 0.58);
           const e = easeInOut(b.moveT);
@@ -839,10 +840,8 @@ export function createRecursion3DScene(container, config = {}) {
   shadowPlane.position.y = 0.002;
   scene.add(shadowPlane);
 
-  // Three softly blended Lab-15 pedestals
-  createStudioPedestal(studio, { width: 3.1, depth: 2.6, x: 0, deckColor: 0xc4b5fd, plinthColor: 0x334155 });
-  createStudioPedestal(studio, { width: 2.3, depth: 2.2, x: INBOX_X, deckColor: 0xa7f3d0, plinthColor: 0x334155 });
-  createStudioPedestal(studio, { width: 2.3, depth: 2.2, x: OUTBOX_X, deckColor: 0xfecdd3, plinthColor: 0x334155 });
+  // Center Lab-15 pedestal + translucent acrylic chute (no side trays, matching 2D CALL STACK)
+  createStudioPedestal(studio, { width: 3.3, depth: 2.8, x: 0, deckColor: 0xc4b5fd, plinthColor: 0x334155 });
 
   // Translucent purple acrylic stack chute (matching Lab 15 stacks-3d)
   const chuteW = 2.48;
@@ -933,11 +932,23 @@ export function createRecursion3DScene(container, config = {}) {
   });
 
   topBadge = createPointerBadge3D(studio, redrawQueue, { label: 'active', color: 0xa21caf, width: 1.15, mono: true, stemLen: 0.28 });
-  popBadge = createPointerBadge3D(studio, redrawQueue, { label: '− Return', color: 0xe11d48, width: 1.38, stemLen: 0.24 });
-  sayBadge = createPointerBadge3D(studio, redrawQueue, { label: 'needs fact(3)', color: 0x059669, width: 1.95, mono: true, stemLen: 0.26 });
+  popBadge = createPointerBadge3D(studio, redrawQueue, { label: '↩ 1', color: 0x059669, width: 1.15, mono: true, stemLen: 0.24 });
   topBadge.visible = false;
   popBadge.visible = false;
-  sayBadge.visible = false;
+
+  frames.forEach((_, idx) => {
+    const sb = createPointerBadge3D(studio, redrawQueue, {
+      label: '',
+      color: 0x0f766e,
+      width: 2.15,
+      height: 0.56,
+      withStem: false,
+      mono: true,
+    });
+    sb.visible = false;
+    sb.position.set(2.75, DECK_Y + idx * STACK_STEP_Y + 0.36, 0);
+    sideBadges.push(sb);
+  });
 
   studio.compile();
 
@@ -972,11 +983,12 @@ export function createRecursion3DScene(container, config = {}) {
             b.bodyMat.color.copy(pal.body);
             b.capMat.color.copy(pal.cap);
           } else if (!wasVis) {
-            b.startPos.set(INBOX_X, DECK_Y + 0.5, 0);
+            b.startPos.set(0, DECK_Y + 4.4, 0);
             b.group.position.copy(b.startPos);
             b.targetPos.copy(target);
             b.moveT = 0;
             b.delay = Math.max(0, i - wasCalls) * 0.14;
+          b.hideOnArrive = false;
           } else {
             b.startPos.copy(b.group.position);
             b.targetPos.copy(target);
@@ -984,19 +996,18 @@ export function createRecursion3DScene(container, config = {}) {
             b.delay = 0;
           }
         } else if (i === poppedIdx) {
-          const target = new THREE.Vector3(OUTBOX_X, DECK_Y, 0);
+          const target = new THREE.Vector3(0, DECK_Y + 4.5, 0);
           b.role = 'out';
           b.visible = true;
           if (intro || !animate) {
-            b.group.position.copy(target);
-            b.startPos.copy(target);
-            b.targetPos.copy(target);
+            b.visible = false;
             b.moveT = 1;
           } else {
             b.startPos.copy(b.group.position);
             b.targetPos.copy(target);
             b.moveT = 0;
             b.delay = 0;
+            b.hideOnArrive = true;
           }
         } else {
           b.visible = false;
@@ -1004,29 +1015,32 @@ export function createRecursion3DScene(container, config = {}) {
         }
       });
 
+      sideBadges.forEach((sb, i) => {
+        const text = i < calls ? says[i] : null;
+        if (text) {
+          sb.setLabel(text);
+          sb.position.set(2.75, DECK_Y + i * STACK_STEP_Y + 0.36, 0);
+          sb.visible = true;
+        } else {
+          sb.visible = false;
+        }
+      });
+
       if (calls > 0) {
         const actIdx = Math.min(active, calls - 1);
         const ay = DECK_Y + actIdx * STACK_STEP_Y;
         topBadge.visible = true;
-        topBadge.position.set(0, ay + BLOCK_H + 0.62, -0.22);
-
-        const sayText = says[active];
-        if (sayText) {
-          sayBadge.setLabel(sayText);
-          sayBadge.visible = true;
-          sayBadge.position.set(0, ay + BLOCK_H + 1.68, 0.25);
-        } else {
-          sayBadge.visible = false;
-        }
+        topBadge.position.set(-1.95, ay + 0.38, 0);
       } else {
         topBadge.visible = false;
-        sayBadge.visible = false;
       }
 
-      if (poppedIdx >= 0) {
+      if (got && calls > 0) {
+        const actIdx = Math.min(active, calls - 1);
+        const ay = DECK_Y + actIdx * STACK_STEP_Y;
         popBadge.setLabel(`↩ ${got}`);
         popBadge.visible = true;
-        popBadge.position.set(OUTBOX_X, DECK_Y + BLOCK_H + 0.72, 0);
+        popBadge.position.set(0, ay + BLOCK_H + 0.65, 0.25);
       } else {
         popBadge.visible = false;
       }
