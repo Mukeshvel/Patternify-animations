@@ -1,4 +1,6 @@
 import { createTreeScene } from '../../engine/tree.js';
+import { createTree3DScene } from '../06-trees/_tree3d.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 import { createCodeCard, createFactsCard, createStepCard } from '../../ui/cards.js';
 
 const LABELS = { mid: 'M', n1: '1', n2: '2', n5: '5', n7: '7', n8: '8', n9: '9' };
@@ -36,7 +38,13 @@ const makeFacts = (low, high, median, note) => ({
 export const medianOfAStreamLesson = {
   id: 'median-of-a-stream',
   title: 'Median of a Stream',
-  createScene: (container) => createTreeScene(container, { labels: LABELS, spread: [192.5, 96.25] }),
+  createScene: (container) =>
+    createCompare16Scene(
+      container,
+      (c) => createTree3DScene(c, { labels: LABELS, spread: [192.5, 96.25] }),
+      (c) => createTreeScene(c, { labels: LABELS, spread: [192.5, 96.25] }),
+      'median-of-a-stream'
+    ),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('The two halves')],
   steps: [
     {

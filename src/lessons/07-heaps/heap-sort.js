@@ -1,4 +1,6 @@
 import { createTreeScene } from '../../engine/tree.js';
+import { createTree3DScene } from '../06-trees/_tree3d.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 import { createCodeCard, createFactsCard, createStepCard } from '../../ui/cards.js';
 
 const PATHS = ['', 'L', 'R', 'LL', 'LR', 'RL'];
@@ -29,7 +31,13 @@ const makeFacts = (arr, sorted, note) => ({
 export const heapSortLesson = {
   id: 'heap-sort',
   title: 'Heap Sort',
-  createScene: (container) => createTreeScene(container, { labels: LABELS, spread: [192.5, 96.25] }),
+  createScene: (container) =>
+    createCompare16Scene(
+      container,
+      (c) => createTree3DScene(c, { labels: LABELS, spread: [192.5, 96.25] }),
+      (c) => createTreeScene(c, { labels: LABELS, spread: [192.5, 96.25] }),
+      'heap-sort'
+    ),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('In the array')],
   steps: [
     {

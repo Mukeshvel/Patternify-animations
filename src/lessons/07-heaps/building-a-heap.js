@@ -1,4 +1,6 @@
 import { createTreeScene } from '../../engine/tree.js';
+import { createTree3DScene } from '../06-trees/_tree3d.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 import { createCodeCard, createFactsCard, createStepCard } from '../../ui/cards.js';
 
 const PATHS = ['', 'L', 'R', 'LL', 'LR', 'RL'];
@@ -31,7 +33,12 @@ export const buildingAHeapLesson = {
   id: 'building-a-heap',
   title: 'Building a Heap',
   createScene: (container) =>
-    createTreeScene(container, { labels: LABELS, spread: [192.5, 96.25], headroom: 112 }),
+    createCompare16Scene(
+      container,
+      (c) => createTree3DScene(c, { labels: LABELS, spread: [192.5, 96.25] }),
+      (c) => createTreeScene(c, { labels: LABELS, spread: [192.5, 96.25], headroom: 112 }),
+      'building-a-heap'
+    ),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('The array')],
   steps: [
     {

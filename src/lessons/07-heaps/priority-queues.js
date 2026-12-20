@@ -1,4 +1,6 @@
 import { createTreeScene } from '../../engine/tree.js';
+import { createTree3DScene } from '../06-trees/_tree3d.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 import { createCodeCard, createFactsCard, createStepCard } from '../../ui/cards.js';
 
 const SPREAD = [192.5, 96.25];
@@ -51,7 +53,13 @@ const makeFacts = (waiting, served, note = null) => ({
 export const priorityQueuesLesson = {
   id: 'priority-queues',
   title: 'Priority Queues',
-  createScene: (container) => createTreeScene(container, { labels: LABELS, spread: SPREAD }),
+  createScene: (container) =>
+    createCompare16Scene(
+      container,
+      (c) => createTree3DScene(c, { labels: LABELS, spread: SPREAD }),
+      (c) => createTreeScene(c, { labels: LABELS, spread: SPREAD }),
+      'priority-queues'
+    ),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('Who goes next')],
   steps: [
     {
