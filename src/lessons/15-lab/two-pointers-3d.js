@@ -146,7 +146,7 @@ export function createTwoPointers3DScene(container, { values, target }) {
     studio,
     redrawQueue,
     values.map((_, i) => i),
-    { getPos: (i) => new THREE.Vector3(slotX(i), 0.02, platformD / 2 + 0.46) }
+    { getPos: (i) => new THREE.Vector3(slotX(i), 0.02, platformD / 2 + 0.62) }
   );
 
   // Blocks

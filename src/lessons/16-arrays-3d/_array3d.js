@@ -27,19 +27,18 @@ export function createStandingIndexMarkers(
   studio,
   redrawQueue,
   labels,
-  { getPos, rotY = 0, plaqueW = 0.64, plaqueH = 0.44, bgColor = 0x1e293b } = {}
+  { getPos, plaqueW = 0.66, plaqueH = 0.46, bgColor = '#0F172A' } = {}
 ) {
   const { scene, maxAniso, track } = studio;
-  const boardGeo = track(createChamferedRectGeometry(plaqueW, plaqueH, 0.08, 0.08, 0.015));
-  const boardMat = track(new THREE.MeshStandardMaterial({ color: bgColor, metalness: 0.42, roughness: 0.36 }));
-  const footGeo = track(createChamferedRectGeometry(plaqueW * 0.68, 0.06, 0.24, 0.04, 0.01));
-  const footMat = track(new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.55, roughness: 0.35 }));
+  const footGeo = track(createChamferedRectGeometry(0.28, 0.06, 0.28, 0.05, 0.01));
+  const footMat = track(new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.55, roughness: 0.35 }));
+  const postGeo = track(new THREE.CylinderGeometry(0.045, 0.045, 0.46, 12));
+  const postMat = track(new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.6, roughness: 0.3 }));
 
   labels.forEach((lbl, i) => {
     const pos = getPos(i);
     const g = new THREE.Group();
     g.position.copy(pos);
-    g.rotation.y = rotY;
     scene.add(g);
 
     const foot = new THREE.Mesh(footGeo, footMat);
@@ -47,25 +46,51 @@ export function createStandingIndexMarkers(
     foot.receiveShadow = true;
     g.add(foot);
 
-    const plaque = new THREE.Group();
-    plaque.position.set(0, plaqueH / 2 + 0.06, 0);
-    plaque.rotation.x = -0.32;
-    g.add(plaque);
+    const post = new THREE.Mesh(postGeo, postMat);
+    post.position.set(0, 0.26, 0);
+    post.castShadow = true;
+    g.add(post);
 
-    const card = new THREE.Mesh(boardGeo, boardMat);
-    card.castShadow = true;
-    plaque.add(card);
+    const cvs = document.createElement('canvas');
+    cvs.width = 256;
+    cvs.height = 176;
+    const ctx = cvs.getContext('2d');
+    const str = String(lbl);
 
-    const tex = createLabelTexture(String(lbl), '#F8FAFC', { fontSize: 132, mono: true, maxAniso });
-    track(tex.texture);
-    redrawQueue.push(tex.redraw);
+    const draw = () => {
+      ctx.clearRect(0, 0, cvs.width, cvs.height);
+      ctx.fillStyle = bgColor;
+      ctx.beginPath();
+      ctx.roundRect(10, 10, cvs.width - 20, cvs.height - 20, 34);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+      ctx.lineWidth = 6;
+      ctx.stroke();
 
-    const decal = new THREE.Mesh(
-      track(new THREE.PlaneGeometry(plaqueW * 0.88, plaqueH * 0.86)),
-      track(new THREE.MeshBasicMaterial({ map: tex.texture, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }))
+      ctx.fillStyle = '#FFFFFF';
+      const px = str.length <= 2 ? 104 : str.length <= 3 ? 84 : 68;
+      ctx.font = `800 ${px}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(str, cvs.width / 2, cvs.height / 2 + 2);
+    };
+
+    draw();
+    const tex = track(new THREE.CanvasTexture(cvs));
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = maxAniso;
+    redrawQueue.push(() => {
+      draw();
+      tex.needsUpdate = true;
+    });
+
+    const sprite = new THREE.Sprite(
+      track(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: true, depthWrite: false }))
     );
-    decal.position.set(0, 0, 0.048);
-    plaque.add(decal);
+    sprite.position.set(0, 0.68, 0);
+    sprite.scale.set(str.length > 2 ? plaqueW * 1.25 : plaqueW, plaqueH, 1);
+    sprite.renderOrder = 14;
+    g.add(sprite);
   });
 }
 
@@ -103,10 +128,11 @@ export function createTrackWithIndices(studio, redrawQueue, { count, pitch = 1.6
     scene.add(pad);
   }
 
-  // Standing index markers outside the front edge of the board
+  // Standing index markers outside the front edge of the board (or behind back tracks)
   const idxLabels = labels || Array.from({ length: count }, (_, i) => i);
+  const outsideZ = z < 0 ? z - platformD / 2 - 0.58 : z + platformD / 2 + 0.62;
   createStandingIndexMarkers(studio, redrawQueue, idxLabels, {
-    getPos: (i) => new THREE.Vector3(slotX(i), 0.02, z + platformD / 2 + 0.46),
+    getPos: (i) => new THREE.Vector3(slotX(i), 0.02, outsideZ),
   });
 
   return {

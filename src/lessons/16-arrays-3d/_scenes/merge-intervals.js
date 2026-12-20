@@ -97,11 +97,10 @@ export function createMergeIntervals3DScene(container) {
     studio,
     redrawQueue,
     Array.from({ length: COLS }, (_, i) => i),
-    { getPos: (i) => new THREE.Vector3(slotX(i), 0.02, platformD / 2 + 0.48) }
+    { getPos: (i) => new THREE.Vector3(slotX(i), 0.02, platformD / 2 + 0.62) }
   );
   createStandingIndexMarkers(studio, redrawQueue, ['A', 'B', 'C', 'out'], {
-    getPos: (r) => new THREE.Vector3(-(platformW / 2 + 0.56), 0.02, slotZ(r)),
-    rotY: -Math.PI / 2,
+    getPos: (r) => new THREE.Vector3(-(platformW / 2 + 0.66), 0.02, slotZ(r)),
     plaqueW: 0.78,
   });
 

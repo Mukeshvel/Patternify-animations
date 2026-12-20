@@ -89,15 +89,14 @@ export function createMatrices3DScene(container) {
     studio,
     redrawQueue,
     Array.from({ length: COLS }, (_, c) => c),
-    { getPos: (c) => new THREE.Vector3((c - (COLS - 1) / 2) * PITCH, 0.02, platformD / 2 + 0.48) }
+    { getPos: (c) => new THREE.Vector3((c - (COLS - 1) / 2) * PITCH, 0.02, platformD / 2 + 0.62) }
   );
   createStandingIndexMarkers(
     studio,
     redrawQueue,
     Array.from({ length: ROWS }, (_, r) => `r${r}`),
     {
-      getPos: (r) => new THREE.Vector3(-(platformW / 2 + 0.56), 0.02, (r - (ROWS - 1) / 2) * PITCH),
-      rotY: -Math.PI / 2,
+      getPos: (r) => new THREE.Vector3(-(platformW / 2 + 0.66), 0.02, (r - (ROWS - 1) / 2) * PITCH),
       plaqueW: 0.78,
     }
   );
