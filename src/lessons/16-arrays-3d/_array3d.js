@@ -128,9 +128,9 @@ export function createTrackWithIndices(studio, redrawQueue, { count, pitch = 1.6
     scene.add(pad);
   }
 
-  // Standing index markers outside the front edge of the board (or behind back tracks)
+  // Standing index markers always in front of each board (same as 2D)
   const idxLabels = labels || Array.from({ length: count }, (_, i) => i);
-  const outsideZ = z < 0 ? z - platformD / 2 - 0.58 : z + platformD / 2 + 0.62;
+  const outsideZ = z + platformD / 2 + (z < 0 ? 0.42 : 0.62);
   createStandingIndexMarkers(studio, redrawQueue, idxLabels, {
     getPos: (i) => new THREE.Vector3(slotX(i), 0.02, outsideZ),
   });
