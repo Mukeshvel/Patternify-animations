@@ -10,13 +10,13 @@ import {
 } from '../15-lab/_studio3d.js';
 
 const PALETTES = {
-  base: { body: new THREE.Color('#38BDF8'), cap: new THREE.Color('#7DD3FC'), collar: new THREE.Color('#0284C7') },
-  walk: { body: new THREE.Color('#FBBF24'), cap: new THREE.Color('#FDE68A'), collar: new THREE.Color('#D97706') },
-  lit: { body: new THREE.Color('#A78BFA'), cap: new THREE.Color('#C4B5FD'), collar: new THREE.Color('#7C3AED') },
-  found: { body: new THREE.Color('#34D399'), cap: new THREE.Color('#6EE7B7'), collar: new THREE.Color('#059669') },
-  dim: { body: new THREE.Color('#94A3B8'), cap: new THREE.Color('#CBD5E1'), collar: new THREE.Color('#475569') },
-  ghost: { body: new THREE.Color('#FB7185'), cap: new THREE.Color('#FDA4AF'), collar: new THREE.Color('#E11D48') },
-  end: { body: new THREE.Color('#F472B6'), cap: new THREE.Color('#F9A8D4'), collar: new THREE.Color('#DB2777') },
+  base: { body: new THREE.Color('#1D4ED8'), cap: new THREE.Color('#1E40AF'), collar: new THREE.Color('#1E3A8A') },
+  walk: { body: new THREE.Color('#B45309'), cap: new THREE.Color('#92400E'), collar: new THREE.Color('#78350F') },
+  lit: { body: new THREE.Color('#6D28D9'), cap: new THREE.Color('#5B21B6'), collar: new THREE.Color('#4C1D95') },
+  found: { body: new THREE.Color('#047857'), cap: new THREE.Color('#065F46'), collar: new THREE.Color('#064E3B') },
+  dim: { body: new THREE.Color('#334155'), cap: new THREE.Color('#1E293B'), collar: new THREE.Color('#0F172A') },
+  ghost: { body: new THREE.Color('#BE123C'), cap: new THREE.Color('#9F1239'), collar: new THREE.Color('#881337') },
+  end: { body: new THREE.Color('#9D174D'), cap: new THREE.Color('#831843'), collar: new THREE.Color('#500724') },
 };
 
 const DECK_Y = 0.58;
