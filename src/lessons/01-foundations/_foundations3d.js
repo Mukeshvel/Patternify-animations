@@ -11,12 +11,12 @@ import {
 } from '../15-lab/_studio3d.js';
 
 const PALETTES = {
-  base: { body: new THREE.Color('#38BDF8'), cap: new THREE.Color('#7DD3FC'), collar: new THREE.Color('#0284C7') },
-  emerald: { body: new THREE.Color('#34D399'), cap: new THREE.Color('#6EE7B7'), collar: new THREE.Color('#059669') },
-  violet: { body: new THREE.Color('#A78BFA'), cap: new THREE.Color('#C4B5FD'), collar: new THREE.Color('#7C3AED') },
-  amber: { body: new THREE.Color('#FBBF24'), cap: new THREE.Color('#FDE68A'), collar: new THREE.Color('#D97706') },
-  rose: { body: new THREE.Color('#FB7185'), cap: new THREE.Color('#FDA4AF'), collar: new THREE.Color('#E11D48') },
-  dim: { body: new THREE.Color('#94A3B8'), cap: new THREE.Color('#CBD5E1'), collar: new THREE.Color('#475569') },
+  base: { body: new THREE.Color('#11234A'), cap: new THREE.Color('#1B365F'), collar: new THREE.Color('#091630') },
+  emerald: { body: new THREE.Color('#1C365B'), cap: new THREE.Color('#29466B'), collar: new THREE.Color('#152841') },
+  violet: { body: new THREE.Color('#202A58'), cap: new THREE.Color('#111C39'), collar: new THREE.Color('#151A3A') },
+  amber: { body: new THREE.Color('#233E68'), cap: new THREE.Color('#31517C'), collar: new THREE.Color('#122743') },
+  rose: { body: new THREE.Color('#26355F'), cap: new THREE.Color('#354672'), collar: new THREE.Color('#171F40') },
+  dim: { body: new THREE.Color('#0B1429'), cap: new THREE.Color('#101D36'), collar: new THREE.Color('#070E20') },
 };
 
 const DECK_Y = 0.58;
@@ -41,7 +41,7 @@ function initPedestal(container, opts, ped) {
   shadow.position.y = 0.002;
   scene.add(shadow);
 
-  createStudioPedestal(studio, { width: ped.width, depth: ped.depth, deckColor: 0xe0e7ff, plinthColor: 0x334155 });
+  createStudioPedestal(studio, { width: ped.width, depth: ped.depth, deckColor: 0x101d36, plinthColor: 0x080f21 });
   return studio;
 }
 
@@ -66,10 +66,10 @@ export function createBigO3DScene(container) {
     container,
     {
       legend: [
-        { color: '#10B981', label: 'O(1)' },
-        { color: '#0EA5E9', label: 'O(log n)' },
-        { color: '#F59E0B', label: 'O(n)' },
-        { color: '#F43F5E', label: 'O(n²)' },
+        { color: '#1C365B', label: 'O(1)' },
+        { color: '#11234A', label: 'O(log n)' },
+        { color: '#233E68', label: 'O(n)' },
+        { color: '#26355F', label: 'O(n²)' },
       ],
       minVisibleW: 16.2,
       minVisibleH: 9.8,
@@ -96,7 +96,7 @@ export function createBigO3DScene(container) {
   scene.add(barGroup);
 
   const padGeo = track(createChamferedRectGeometry(2.55, 0.12, 2.75, 0.12, 0.02));
-  const padMat = track(new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.38, roughness: 0.44 }));
+  const padMat = track(new THREE.MeshStandardMaterial({ color: 0x080f21, metalness: 0.38, roughness: 0.44 }));
 
   lanes.forEach((l) => {
     const pad = new THREE.Mesh(padGeo, padMat);
@@ -310,8 +310,8 @@ export function createMemory3DScene(container, config = {}) {
   const readerOrb = new THREE.Mesh(
     new THREE.SphereGeometry(0.22, 20, 16),
     new THREE.MeshStandardMaterial({
-      color: 0x10b981,
-      emissive: 0x059669,
+      color: 0x1c365b,
+      emissive: 0x152841,
       emissiveIntensity: 0.75,
       metalness: 0.2,
       roughness: 0.25,
@@ -327,9 +327,9 @@ export function createMemory3DScene(container, config = {}) {
     container,
     {
       legend: [
-        { color: '#0EA5E9', label: 'Value cell' },
-        { color: '#8B5CF6', label: 'Pointer (address)' },
-        { color: '#10B981', label: 'Dereferenced' },
+        { color: '#11234A', label: 'Value cell' },
+        { color: '#202A58', label: 'Pointer (address)' },
+        { color: '#1C365B', label: 'Dereferenced' },
       ],
       minVisibleW: 15.2,
       minVisibleH: 8.6,
@@ -359,8 +359,8 @@ export function createMemory3DScene(container, config = {}) {
   track(readerOrb.material);
 
   const padGeo = track(createChamferedRectGeometry(1.52, 0.1, 1.52, 0.1, 0.02));
-  const basePadColor = new THREE.Color(0x334155);
-  const litPadColor = new THREE.Color(0x059669);
+  const basePadColor = new THREE.Color(0x080f21);
+  const litPadColor = new THREE.Color(0x152841);
 
   for (let i = 0; i < CELLS; i++) {
     const x = slotX(i);
@@ -380,7 +380,7 @@ export function createMemory3DScene(container, config = {}) {
     const isPtr = Object.values(blockDefs).some((b) => b.pointer && b.cell === cellIdx);
     const badge = createPointerBadge3D(studio, redrawQueue, {
       label: name,
-      color: isPtr ? 0x6d28d9 : 0x0284c7,
+      color: isPtr ? 0x202a58 : 0x091630,
       width: 0.78,
       mono: true,
       stemLen: 0.25,
@@ -441,7 +441,7 @@ export function createMemory3DScene(container, config = {}) {
     ctx.roundRect(16, 16, 480, 96, 24);
     ctx.fill();
     ctx.lineWidth = 5;
-    ctx.strokeStyle = '#10B981';
+    ctx.strokeStyle = '#1C365B';
     ctx.stroke();
     ctx.fillStyle = '#FFFFFF';
     ctx.font = '700 42px Inter, system-ui, sans-serif';
@@ -496,7 +496,7 @@ export function createMemory3DScene(container, config = {}) {
         ? isNull
           ? PALETTES.dim
           : PALETTES.violet
-        : { body: new THREE.Color('#4F46E5'), cap: new THREE.Color('#4338CA'), collar: new THREE.Color('#312E81') };
+        : { body: new THREE.Color('#11234A'), cap: new THREE.Color('#1B365F'), collar: new THREE.Color('#091630') };
       if (isLit && derefActive) pal = PALETTES.amber;
 
       const labelStr = swapPreLabel && isLit ? swapPreLabel : def.label;
@@ -561,7 +561,7 @@ export function createMemory3DScene(container, config = {}) {
       }
       const subCurve = new THREE.CatmullRomCurve3(pts);
       const tGeo = new THREE.TubeGeometry(subCurve, steps, 0.052, 10, false);
-      const colorHex = aName === 'q' ? 0x6366f1 : 0x9333ea;
+      const colorHex = aName === 'q' ? 0x273863 : 0x1c294e;
       const tMat = new THREE.MeshStandardMaterial({ color: colorHex, metalness: 0.45, roughness: 0.32 });
       const cGeo = new THREE.ConeGeometry(0.14, 0.3, 14);
       disposables.push(tGeo, tMat, cGeo);
@@ -757,10 +757,10 @@ export function createRecursion3DScene(container, config = {}) {
   const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
   const STACK_PALETTES = {
-    base: { body: new THREE.Color('#0EA5E9'), cap: new THREE.Color('#0284C7') },
-    top: { body: new THREE.Color('#D946EF'), cap: new THREE.Color('#A21CAF') },
-    emerald: { body: new THREE.Color('#10B981'), cap: new THREE.Color('#059669') },
-    out: { body: new THREE.Color('#F43F5E'), cap: new THREE.Color('#BE123C') },
+    base: { body: new THREE.Color('#11234A'), cap: new THREE.Color('#091630') },
+    top: { body: new THREE.Color('#294879'), cap: new THREE.Color('#192E54') },
+    emerald: { body: new THREE.Color('#1C365B'), cap: new THREE.Color('#152841') },
+    out: { body: new THREE.Color('#171E3A'), cap: new THREE.Color('#0B1228') },
   };
 
   let topBadge;
@@ -770,10 +770,10 @@ export function createRecursion3DScene(container, config = {}) {
 
   const studio = createStudio3D(container, {
     legend: [
-      { color: '#0EA5E9', label: 'Waiting frame' },
-      { color: '#D946EF', label: 'Active frame' },
-      { color: '#10B981', label: 'Base / Done' },
-      { color: '#F43F5E', label: 'Returned / Overflow' },
+      { color: '#11234A', label: 'Waiting frame' },
+      { color: '#294879', label: 'Active frame' },
+      { color: '#1C365B', label: 'Base / Done' },
+      { color: '#171E3A', label: 'Returned / Overflow' },
     ],
     minVisibleW: 13.8,
     minVisibleH: 9.2,
@@ -841,7 +841,7 @@ export function createRecursion3DScene(container, config = {}) {
   scene.add(shadowPlane);
 
   // Center Lab-15 pedestal + translucent acrylic chute (no side trays, matching 2D CALL STACK)
-  createStudioPedestal(studio, { width: 3.3, depth: 2.8, x: 0, deckColor: 0xc4b5fd, plinthColor: 0x334155 });
+  createStudioPedestal(studio, { width: 3.3, depth: 2.8, x: 0, deckColor: 0x111c39, plinthColor: 0x080f21 });
 
   // Translucent purple acrylic stack chute (matching Lab 15 stacks-3d)
   const chuteW = 2.48;
@@ -850,7 +850,7 @@ export function createRecursion3DScene(container, config = {}) {
   const wallT = 0.07;
   const acrylicMat = track(
     new THREE.MeshPhysicalMaterial({
-      color: 0x7a57c2,
+      color: 0x14274d,
       metalness: 0.02,
       roughness: 0.08,
       clearcoat: 1.0,
@@ -859,7 +859,7 @@ export function createRecursion3DScene(container, config = {}) {
       depthWrite: false,
     })
   );
-  const edgeMat = track(new THREE.LineBasicMaterial({ color: 0x5c38a3, transparent: true, opacity: 0.68 }));
+  const edgeMat = track(new THREE.LineBasicMaterial({ color: 0x273e67, transparent: true, opacity: 0.68 }));
 
   const addWall = (w, h, d, x, y, z) => {
     const geo = track(new THREE.BoxGeometry(w, h, d));
@@ -905,7 +905,7 @@ export function createRecursion3DScene(container, config = {}) {
     cap.position.y = BLOCK_H - 0.01;
     grp.add(cap);
 
-    const fLbl = createLabelTexture(label, '#000000', { fontSize: 120, mono: true, maxAniso });
+    const fLbl = createLabelTexture(label, '#FFFFFF', { fontSize: 120, mono: true, maxAniso });
     track(fLbl.texture);
     redrawQueue.push(fLbl.redraw);
     const frontDecal = new THREE.Mesh(
@@ -931,8 +931,8 @@ export function createRecursion3DScene(container, config = {}) {
     });
   });
 
-  topBadge = createPointerBadge3D(studio, redrawQueue, { label: 'active', color: 0xa21caf, width: 1.15, mono: true, stemLen: 0.28 });
-  popBadge = createPointerBadge3D(studio, redrawQueue, { label: '↩ 1', color: 0x059669, width: 1.15, mono: true, stemLen: 0.24 });
+  topBadge = createPointerBadge3D(studio, redrawQueue, { label: 'active', color: 0x192e54, width: 1.15, mono: true, stemLen: 0.28 });
+  popBadge = createPointerBadge3D(studio, redrawQueue, { label: '↩ 1', color: 0x152841, width: 1.15, mono: true, stemLen: 0.24 });
   topBadge.visible = false;
   popBadge.visible = false;
 
@@ -943,7 +943,7 @@ export function createRecursion3DScene(container, config = {}) {
 
     const sb = createPointerBadge3D(studio, redrawQueue, {
       label: '',
-      color: 0x0f766e,
+      color: 0x1c365b,
       width: 2.05,
       height: 0.54,
       withStem: false,
@@ -953,7 +953,7 @@ export function createRecursion3DScene(container, config = {}) {
     grp.add(sb);
 
     // Horizontal pointer stem + arrowhead pointing directly into the right face of frame idx
-    const stemMat = track(new THREE.MeshStandardMaterial({ color: 0x0f766e, metalness: 0.35, roughness: 0.35 }));
+    const stemMat = track(new THREE.MeshStandardMaterial({ color: 0x1c365b, metalness: 0.35, roughness: 0.35 }));
     const stem = new THREE.Mesh(track(new THREE.CylinderGeometry(0.036, 0.036, 0.42, 12)), stemMat);
     stem.rotation.z = Math.PI / 2;
     stem.position.set(1.36, 0.27, 0);
@@ -976,8 +976,8 @@ export function createRecursion3DScene(container, config = {}) {
       const wasCalls = prevCalls;
       prevCalls = calls;
 
-      edgeMat.color.setHex(overflow ? 0xf43f5e : 0x5c38a3);
-      acrylicMat.color.setHex(overflow ? 0xf43f5e : 0x7a57c2);
+      edgeMat.color.setHex(overflow ? 0x171e3a : 0x273e67);
+      acrylicMat.color.setHex(overflow ? 0x171e3a : 0x14274d);
 
       const poppedIdx = got && wasCalls > calls ? wasCalls - 1 : -1;
 
@@ -1065,7 +1065,7 @@ export function createRecursion3DScene(container, config = {}) {
       }
 
       studio.setReadout(
-        `<span>stack depth = <strong>${calls}</strong>${overflow ? ' <strong style="color:#F43F5E;">(OVERFLOW)</strong>' : ''}</span>`,
+        `<span>stack depth = <strong>${calls}</strong>${overflow ? ' <strong style="color:inherit;">(OVERFLOW)</strong>' : ''}</span>`,
         `<span>${done ? 'fact(4) = 24' : got ? `returned ${got}` : 'call stack'}</span>`
       );
       studio.requestRender();
