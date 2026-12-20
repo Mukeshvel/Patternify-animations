@@ -69,7 +69,7 @@ export function createChamferedRectGeometry(width, height, depth, chamfer = 0.08
 export function createPointerBadge3D(
   studio,
   redrawQueue,
-  { label, color, width = 1.28, height = 0.64, withStem = true, stemLen = 0.26, mono = false }
+  { label, color, textColor = '#FFFFFF', width = 1.28, height = 0.64, withStem = true, stemLen = 0.26, mono = false }
 ) {
   const { scene, maxAniso, track } = studio;
   const g = new THREE.Group();
@@ -106,8 +106,8 @@ export function createPointerBadge3D(
     ctx.roundRect(pad + 3, pad + 3, rw - 6, rh - 6, r - 3);
     ctx.stroke();
 
-    // Crisp bold white label
-    ctx.fillStyle = '#FFFFFF';
+    // Crisp bold label
+    ctx.fillStyle = textColor;
     const str = curLabel;
     const px =
       str.length <= 2

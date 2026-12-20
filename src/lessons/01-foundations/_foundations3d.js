@@ -756,14 +756,14 @@ export function createRecursion3DScene(container, config = {}) {
   const OUTBOX_X = 3.6;
   const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
-  // Match the dark-mode SVG gradient stops in frame order.
+  // Match the light-mode SVG gradient stops in frame order.
   const frameColors = [
-    ['#3B82F6', '#1D4ED8', '#2563EB', '#1E40AF', '#1D4ED8', '#1E3A8A'],
-    ['#6366F1', '#4338CA', '#4F46E5', '#3730A3', '#4338CA', '#312E81'],
-    ['#8B5CF6', '#6D28D9', '#7C3AED', '#5B21B6', '#6D28D9', '#4C1D95'],
-    ['#06B6D4', '#0E7490', '#0891B2', '#155E75', '#0E7490', '#164E63'],
-    ['#FBBF24', '#F59E0B', '#F59E0B', '#B45309', '#D97706', '#78350F'],
-    ['#F43F5E', '#BE123C', '#E11D48', '#9F1239', '#BE123C', '#881337'],
+    ['#EFF6FF', '#BFDBFE', '#93C5FD', '#60A5FA', '#3B82F6', '#2563EB'],
+    ['#EEF2FF', '#C7D2FE', '#A5B4FC', '#818CF8', '#6366F1', '#4F46E5'],
+    ['#F5F3FF', '#DDD6FE', '#C4B5FD', '#A78BFA', '#8B5CF6', '#7C3AED'],
+    ['#ECFEFF', '#A5F3FC', '#67E8F9', '#22D3EE', '#06B6D4', '#0891B2'],
+    ['#FFFBEB', '#FDE68A', '#FCD34D', '#FBBF24', '#F59E0B', '#D97706'],
+    ['#FFF1F2', '#FECDD3', '#FDA4AF', '#FB7185', '#F43F5E', '#E11D48'],
   ];
 
   function paintFrame(geometry, palette, isCap = false) {
@@ -851,7 +851,7 @@ export function createRecursion3DScene(container, config = {}) {
   scene.add(shadowPlane);
 
   // Center Lab-15 pedestal + translucent acrylic chute (no side trays, matching 2D CALL STACK)
-  createStudioPedestal(studio, { width: 3.3, depth: 2.8, x: 0, deckColor: 0x111c39, plinthColor: 0x080f21 });
+  createStudioPedestal(studio, { width: 3.3, depth: 2.8, x: 0, deckColor: 0xede9fe, plinthColor: 0x8b5cf6 });
 
   // Translucent purple acrylic stack chute (matching Lab 15 stacks-3d)
   const chuteW = 2.48;
@@ -860,7 +860,7 @@ export function createRecursion3DScene(container, config = {}) {
   const wallT = 0.07;
   const acrylicMat = track(
     new THREE.MeshPhysicalMaterial({
-      color: 0x14274d,
+      color: 0xddd6fe,
       metalness: 0.02,
       roughness: 0.08,
       clearcoat: 1.0,
@@ -869,7 +869,7 @@ export function createRecursion3DScene(container, config = {}) {
       depthWrite: false,
     })
   );
-  const edgeMat = track(new THREE.LineBasicMaterial({ color: 0x273e67, transparent: true, opacity: 0.68 }));
+  const edgeMat = track(new THREE.LineBasicMaterial({ color: 0xa78bfa, transparent: true, opacity: 0.68 }));
 
   const addWall = (w, h, d, x, y, z) => {
     const geo = track(new THREE.BoxGeometry(w, h, d));
@@ -916,7 +916,7 @@ export function createRecursion3DScene(container, config = {}) {
     cap.position.y = BLOCK_H - 0.01;
     grp.add(cap);
 
-    const fLbl = createLabelTexture(label, '#FFFFFF', { fontSize: 120, mono: true, maxAniso });
+    const fLbl = createLabelTexture(label, '#000000', { fontSize: 120, mono: true, maxAniso });
     track(fLbl.texture);
     redrawQueue.push(fLbl.redraw);
     const frontDecal = new THREE.Mesh(
@@ -939,8 +939,8 @@ export function createRecursion3DScene(container, config = {}) {
     });
   });
 
-  topBadge = createPointerBadge3D(studio, redrawQueue, { label: 'active', color: 0x192e54, width: 1.15, mono: true, stemLen: 0.28 });
-  popBadge = createPointerBadge3D(studio, redrawQueue, { label: '↩ 1', color: 0x152841, width: 1.15, mono: true, stemLen: 0.24 });
+  topBadge = createPointerBadge3D(studio, redrawQueue, { label: 'active', color: 0xbae6fd, textColor: '#000000', width: 1.15, mono: true, stemLen: 0.28 });
+  popBadge = createPointerBadge3D(studio, redrawQueue, { label: '↩ 1', color: 0xbae6fd, textColor: '#000000', width: 1.15, mono: true, stemLen: 0.24 });
   topBadge.visible = false;
   popBadge.visible = false;
 
@@ -951,7 +951,8 @@ export function createRecursion3DScene(container, config = {}) {
 
     const sb = createPointerBadge3D(studio, redrawQueue, {
       label: '',
-      color: 0x1c365b,
+      color: 0xbae6fd,
+      textColor: '#000000',
       width: 2.05,
       height: 0.54,
       withStem: false,
@@ -961,7 +962,7 @@ export function createRecursion3DScene(container, config = {}) {
     grp.add(sb);
 
     // Horizontal pointer stem + arrowhead pointing directly into the right face of frame idx
-    const stemMat = track(new THREE.MeshStandardMaterial({ color: 0x1c365b, metalness: 0.35, roughness: 0.35 }));
+    const stemMat = track(new THREE.MeshStandardMaterial({ color: 0x7dd3fc, metalness: 0.35, roughness: 0.35 }));
     const stem = new THREE.Mesh(track(new THREE.CylinderGeometry(0.036, 0.036, 0.42, 12)), stemMat);
     stem.rotation.z = Math.PI / 2;
     stem.position.set(1.36, 0.27, 0);
@@ -984,8 +985,8 @@ export function createRecursion3DScene(container, config = {}) {
       const wasCalls = prevCalls;
       prevCalls = calls;
 
-      edgeMat.color.setHex(overflow ? 0x171e3a : 0x273e67);
-      acrylicMat.color.setHex(overflow ? 0x171e3a : 0x14274d);
+      edgeMat.color.setHex(overflow ? 0xc084fc : 0xa78bfa);
+      acrylicMat.color.setHex(overflow ? 0xe9d5ff : 0xddd6fe);
 
       const poppedIdx = got && wasCalls > calls ? wasCalls - 1 : -1;
 
