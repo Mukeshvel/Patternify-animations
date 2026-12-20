@@ -59,9 +59,9 @@ export function createMaxSubarray3DScene(container) {
 
   return {
     show(state = {}, { animate = true, intro = false } = {}) {
-      const { row = [], marks = {}, lit = [], out = [], found = [], bands = [], say = null } = state;
+      const { row = [], marks = {}, lit = [], out = [], dim = [], found = [], bands = [], say = null } = state;
       const litSet = new Set(lit);
-      const outSet = new Set(out);
+      const outSet = new Set([...out, ...dim]);
       const foundSet = new Set(found);
       const layout = new Map();
 

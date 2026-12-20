@@ -166,6 +166,7 @@ export function createMatrices3DScene(container) {
 
       showBadge = Boolean(say?.at && cells.has(say.at));
       if (showBadge) {
+        if (say.text) focusBadge.setLabel(say.text);
         const c = cells.get(say.at);
         targetBadgePos.set(c.grp.position.x, 1.85, c.grp.position.z);
         if (intro || !animate) focusBadge.position.copy(targetBadgePos);

@@ -54,42 +54,67 @@ export function createPrefixSums3DScene(container) {
   studio.compile();
 
   let prevTotals = 0;
+  let slowTimer = 0;
+  let showToken = 0;
 
   return {
     show(state = {}, { animate = true, intro = false } = {}) {
-      const { totals = 0, query = null, say = null } = state;
+      showToken += 1;
+      const myToken = showToken;
+      window.clearTimeout(slowTimer);
+
+      const { totals = 0, query = null, say = null, slow = false, recap = false } = state;
       const layout = new Map();
       const [qStart, qEnd] = query ?? [-1, -1];
 
-      VALUES.forEach((_, i) => {
-        const inQ = i >= qStart && i <= qEnd;
-        layout.set(`v${i}`, {
-          pos: new THREE.Vector3(frontTrack.slotX(i), frontTrack.deckY + (inQ ? 0.14 : 0), 2.0),
-          role: inQ ? 'violet' : 'indigo',
-          arcH: 0,
+      const applyState = (activeMaxIdx = qEnd) => {
+        layout.clear();
+        VALUES.forEach((_, i) => {
+          const inQ = i >= qStart && i <= activeMaxIdx;
+          layout.set(`v${i}`, {
+            pos: new THREE.Vector3(frontTrack.slotX(i), frontTrack.deckY + (inQ ? 0.14 : 0), 2.0),
+            role: inQ ? 'violet' : 'indigo',
+            arcH: 0,
+          });
         });
-      });
 
-      if (query) {
-        queryWindow.setSpan(frontTrack.slotX(qStart) - 0.78, frontTrack.slotX(qEnd) + 0.78, { instant: intro || !animate });
-      } else {
-        queryWindow.setSpan(null, null);
-      }
-
-      for (let i = 0; i < totals; i++) {
-        let role = 'sky';
         if (query) {
-          if (i === qEnd) role = 'teal';
-          else if (qStart > 0 && i === qStart - 1) role = 'amber';
+          queryWindow.setSpan(frontTrack.slotX(qStart) - 0.78, frontTrack.slotX(qEnd) + 0.78, { instant: intro || !animate });
+        } else {
+          queryWindow.setSpan(null, null);
         }
-        const isFresh = i >= prevTotals;
-        layout.set(`t${i}`, {
-          pos: new THREE.Vector3(backTrack.slotX(i), backTrack.deckY + (role === 'teal' || role === 'amber' ? 0.14 : 0), -2.0),
-          role,
-          dropFromY: isFresh ? backTrack.deckY + 1.8 : undefined,
-          delay: isFresh ? i * 0.14 : 0,
-          dur: 0.38,
-        });
+
+        for (let i = 0; i < totals; i++) {
+          let role = recap ? 'teal' : 'sky';
+          if (query) {
+            if (i === qEnd) role = 'teal';
+            else if (qStart > 0 && i === qStart - 1) role = 'amber';
+          }
+          const isFresh = i >= prevTotals;
+          layout.set(`t${i}`, {
+            pos: new THREE.Vector3(backTrack.slotX(i), backTrack.deckY + (role === 'teal' || role === 'amber' ? 0.14 : 0), -2.0),
+            role,
+            dropFromY: isFresh ? backTrack.deckY + 1.8 : undefined,
+            delay: isFresh ? i * 0.14 : 0,
+            dur: 0.38,
+          });
+        }
+        pool.applyLayout(layout, { instant: intro || !animate });
+      };
+
+      if (slow && query && animate) {
+        let curEnd = qStart;
+        const stepSlow = () => {
+          if (myToken !== showToken) return;
+          applyState(curEnd);
+          if (curEnd < qEnd) {
+            curEnd++;
+            slowTimer = window.setTimeout(stepSlow, 360);
+          }
+        };
+        stepSlow();
+      } else {
+        applyState(qEnd);
       }
 
       if (totals > 0 && query) {
@@ -106,17 +131,22 @@ export function createPrefixSums3DScene(container) {
         beforeBadge.visible = false;
       }
 
-      pool.applyLayout(layout, { instant: intro || !animate });
       prevTotals = totals;
 
-      const formula = say || (totals ? 'Prefix totals built (6)' : `Values: [${VALUES.join(', ')}]`);
+      const formula = recap
+        ? 'Build once O(n) · Query O(1)'
+        : say || (totals ? 'Prefix totals built (6)' : `Values: [${VALUES.join(', ')}]`);
       studio.setReadout(
         `<span style="color:#5E4496;">${formula}</span>`,
         `<span>totals = <strong>${totals}/6</strong></span><span style="color:#CBD5E1;">·</span><span>query = <strong>${query ? `[${qStart}..${qEnd}]` : '–'}</strong></span>`
       );
       studio.requestRender();
     },
-    destroy: studio.dispose,
+    destroy() {
+      showToken += 1;
+      window.clearTimeout(slowTimer);
+      studio.dispose();
+    },
   };
 }
 
