@@ -1,4 +1,6 @@
 import { createTreeScene } from '../../engine/tree.js';
+import { createTree3DScene } from '../06-trees/_tree3d.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 import { createStepCard, createCodeCard, createFactsCard } from '../../ui/cards.js';
 
 const LABELS = { top: '5', left: '7', right: '3', ll: '1', lr: '2', rl: '9', rr: '8' };
@@ -36,7 +38,13 @@ const makeFacts = (greedyPath, greedyTotal, bestPath, bestTotal, note) => ({
 export const whenGreedyFailsLesson = {
   id: 'when-greedy-fails',
   title: 'When Greedy Fails',
-  createScene: (container) => createTreeScene(container, { labels: LABELS, spread: [192.5, 96.25] }),
+  createScene: (container) =>
+    createCompare16Scene(
+      container,
+      (c) => createTree3DScene(c, { labels: LABELS, spread: [192.5, 96.25] }),
+      (c) => createTreeScene(c, { labels: LABELS, spread: [192.5, 96.25] }),
+      'when-greedy-fails'
+    ),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('Two walks')],
   steps: [
     {

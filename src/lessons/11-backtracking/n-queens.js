@@ -1,4 +1,6 @@
 import { createGridScene } from './_scene.js';
+import { createGrid3DScene } from '../08-graphs/_graph3d.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 import { createStepCard, createCodeCard, createFactsCard } from '../../ui/cards.js';
 
 const BOARD_N = 4;
@@ -45,12 +47,24 @@ export const nQueensLesson = {
   id: 'n-queens',
   title: 'N-Queens',
   createScene: (container) =>
-    createGridScene(container, {
-      rows: BOARD_N,
-      cols: BOARD_N,
-      across: ['a', 'b', 'c', 'd'],
-      down: ['row 1', 'row 2', 'row 3', 'row 4'],
-    }),
+    createCompare16Scene(
+      container,
+      (c) =>
+        createGrid3DScene(c, {
+          rows: BOARD_N,
+          cols: BOARD_N,
+          across: ['a', 'b', 'c', 'd'],
+          down: ['row 1', 'row 2', 'row 3', 'row 4'],
+        }),
+      (c) =>
+        createGridScene(c, {
+          rows: BOARD_N,
+          cols: BOARD_N,
+          across: ['a', 'b', 'c', 'd'],
+          down: ['row 1', 'row 2', 'row 3', 'row 4'],
+        }),
+      'n-queens'
+    ),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('The search')],
   steps: [
     {

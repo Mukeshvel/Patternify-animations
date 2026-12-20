@@ -1,4 +1,6 @@
 import { createGridScene } from './_scene.js';
+import { createGrid3DScene } from '../08-graphs/_graph3d.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 import { createStepCard, createCodeCard, createFactsCard } from '../../ui/cards.js';
 
 const WALLS = ['1,0', '1,2', '1,3', '2,3', '3,0', '3,1'];
@@ -33,12 +35,24 @@ export const mazeLesson = {
   id: 'maze',
   title: 'Solving a Maze',
   createScene: (container) =>
-    createGridScene(container, {
-      rows: 4,
-      cols: 4,
-      across: ['0', '1', '2', '3'],
-      down: ['row 0', 'row 1', 'row 2', 'row 3'],
-    }),
+    createCompare16Scene(
+      container,
+      (c) =>
+        createGrid3DScene(c, {
+          rows: 4,
+          cols: 4,
+          across: ['0', '1', '2', '3'],
+          down: ['row 0', 'row 1', 'row 2', 'row 3'],
+        }),
+      (c) =>
+        createGridScene(c, {
+          rows: 4,
+          cols: 4,
+          across: ['0', '1', '2', '3'],
+          down: ['row 0', 'row 1', 'row 2', 'row 3'],
+        }),
+      'maze'
+    ),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('The walk')],
   steps: [
     {

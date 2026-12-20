@@ -1,4 +1,6 @@
 import { createTreeScene } from '../../engine/tree.js';
+import { createTree3DScene } from '../06-trees/_tree3d.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 import { createStepCard, createCodeCard, createFactsCard } from '../../ui/cards.js';
 
 const PATHS = [
@@ -48,7 +50,12 @@ export const subsetsLesson = {
   id: 'subsets',
   title: 'Subsets',
   createScene: (container) =>
-    createTreeScene(container, { labels: LABELS, spread: SPREAD_INIT, room: SPREAD_FULL }),
+    createCompare16Scene(
+      container,
+      (c) => createTree3DScene(c, { labels: LABELS, spread: SPREAD_INIT }),
+      (c) => createTreeScene(c, { labels: LABELS, spread: SPREAD_INIT, room: SPREAD_FULL }),
+      'subsets'
+    ),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('Choices made')],
   steps: [
     {

@@ -1,4 +1,6 @@
 import { createTreeScene } from '../../engine/tree.js';
+import { createTree3DScene } from '../06-trees/_tree3d.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 import { createStepCard, createCodeCard, createFactsCard } from '../../ui/cards.js';
 
 const LABELS = { a: 'A', b: 'B', c: 'C', d: 'D', two: '2', five: '5', all: '13' };
@@ -40,7 +42,13 @@ const makeFacts = (codes, bits, note) => ({
 export const huffmanCodingLesson = {
   id: 'huffman-coding',
   title: 'Huffman Coding',
-  createScene: (container) => createTreeScene(container, { labels: LABELS, spread: SPREAD }),
+  createScene: (container) =>
+    createCompare16Scene(
+      container,
+      (c) => createTree3DScene(c, { labels: LABELS, spread: SPREAD }),
+      (c) => createTreeScene(c, { labels: LABELS, spread: SPREAD }),
+      'huffman-coding'
+    ),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('The codes')],
   steps: [
     {

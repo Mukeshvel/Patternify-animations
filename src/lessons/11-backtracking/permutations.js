@@ -1,4 +1,6 @@
 import { createArrayScene } from './_scene.js';
+import { createArraySort3DScene } from '../09-sorting-and-searching/_sort3d.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 import { createStepCard, createCodeCard, createFactsCard } from '../../ui/cards.js';
 
 const VALUES = { a: 'A', b: 'B', c: 'C' };
@@ -39,12 +41,24 @@ export const permutationsLesson = {
   id: 'permutations',
   title: 'Permutations',
   createScene: (container) =>
-    createArrayScene(container, {
-      values: VALUES,
-      cells: 3,
-      face: (i) => ['1st', '2nd', '3rd'][i],
-      behind: { cells: 3, face: (i) => 'ABC'[i] },
-    }),
+    createCompare16Scene(
+      container,
+      (c) =>
+        createArraySort3DScene(c, {
+          values: VALUES,
+          cells: 3,
+          face: (i) => ['1st', '2nd', '3rd'][i],
+          behind: { cells: 3, face: (i) => 'ABC'[i] },
+        }),
+      (c) =>
+        createArrayScene(c, {
+          values: VALUES,
+          cells: 3,
+          face: (i) => ['1st', '2nd', '3rd'][i],
+          behind: { cells: 3, face: (i) => 'ABC'[i] },
+        }),
+      'permutations'
+    ),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('Arrangements')],
   steps: [
     {

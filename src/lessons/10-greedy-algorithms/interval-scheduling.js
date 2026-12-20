@@ -1,4 +1,6 @@
 import { createGridScene } from './_scene.js';
+import { createGrid3DScene } from '../08-graphs/_graph3d.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 import { createStepCard, createCodeCard, createFactsCard } from '../../ui/cards.js';
 
 const REQUESTS = { A: [1, 3], B: [2, 4], C: [3, 5], D: [0, 6], E: [5, 8] };
@@ -39,12 +41,24 @@ export const intervalSchedulingLesson = {
   id: 'interval-scheduling',
   title: 'Interval Scheduling',
   createScene: (container) =>
-    createGridScene(container, {
-      rows: 5,
-      cols: 8,
-      across: ['0', '1', '2', '3', '4', '5', '6', '7'],
-      down: NAMES,
-    }),
+    createCompare16Scene(
+      container,
+      (c) =>
+        createGrid3DScene(c, {
+          rows: 5,
+          cols: 8,
+          across: ['0', '1', '2', '3', '4', '5', '6', '7'],
+          down: NAMES,
+        }),
+      (c) =>
+        createGridScene(c, {
+          rows: 5,
+          cols: 8,
+          across: ['0', '1', '2', '3', '4', '5', '6', '7'],
+          down: NAMES,
+        }),
+      'interval-scheduling'
+    ),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('The room')],
   steps: [
     {
