@@ -523,7 +523,7 @@ export function createMemory3DScene(container, config = {}) {
       const liftY = isLit && derefActive ? 0.28 : 0;
       const isFalling = dropProgress !== null && newBlocks.has(id);
       const fallOffset = isFalling ? (1 - dropEase(dropProgress)) * 2.45 : 0;
-      const yPos = DECK_Y + 0.38 + liftY + fallOffset;
+      const yPos = DECK_Y + 0.02 + liftY + fallOffset;
 
       const m = new THREE.Mesh(geo, mat);
       m.position.set(slotX(def.cell), yPos, 0);
@@ -532,11 +532,11 @@ export function createMemory3DScene(container, config = {}) {
 
       const topD = new THREE.Mesh(dGeo, dMat);
       topD.rotation.x = -Math.PI / 2;
-      topD.position.set(slotX(def.cell), yPos + 0.4, 0);
+      topD.position.set(slotX(def.cell), yPos + 0.785, 0);
       blockGroup.add(topD);
 
       const frontD = new THREE.Mesh(fGeo, dMat);
-      frontD.position.set(slotX(def.cell), yPos + 0.04, 0.66);
+      frontD.position.set(slotX(def.cell), yPos + 0.39, 0.66);
       blockGroup.add(frontD);
     });
 

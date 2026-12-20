@@ -349,8 +349,24 @@ export function createLabelTexture(text, color = '#1A202C', { fontSize = 148, mo
     }
     ctx.fillStyle = color;
     const str = String(text);
-    const size = str.length > 4 ? Math.round(fontSize * 0.56) : str.length > 2 ? Math.round(fontSize * 0.78) : fontSize;
-    ctx.font = `600 ${size}px ${mono ? MONO_STACK : SANS_STACK}`;
+    const base = Math.min(fontSize, 128);
+    let size =
+      str.length <= 1
+        ? base
+        : str.length === 2
+          ? Math.round(base * 0.86)
+          : str.length === 3
+            ? Math.round(base * 0.68)
+            : str.length === 4
+              ? Math.round(base * 0.54)
+              : Math.round(base * 0.44);
+    const family = mono ? MONO_STACK : SANS_STACK;
+    ctx.font = `700 ${size}px ${family}`;
+    const measured = ctx.measureText(str).width;
+    if (measured > 196) {
+      size = Math.max(32, Math.floor(size * (196 / measured)));
+      ctx.font = `700 ${size}px ${family}`;
+    }
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(str, 128, 134);
