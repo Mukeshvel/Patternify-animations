@@ -1,4 +1,6 @@
 import { createGraphScene } from './_scene.js';
+import { createGraph3DScene } from './_graph3d.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 import { createCodeCard, createFactsCard, createStepCard } from '../../ui/cards.js';
 
 const NODES = {
@@ -48,7 +50,13 @@ const makeFacts = (groups, note) => ({
 export const unionFindLesson = {
   id: 'union-find',
   title: 'Union-Find',
-  createScene: (container) => createGraphScene(container, { nodes: NODES, edges: EDGES, directed: true }),
+  createScene: (container) =>
+    createCompare16Scene(
+      container,
+      (c) => createGraph3DScene(c, { nodes: NODES, edges: EDGES, directed: true }),
+      (c) => createGraphScene(c, { nodes: NODES, edges: EDGES, directed: true }),
+      'union-find'
+    ),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('Who is with whom')],
   steps: [
     {

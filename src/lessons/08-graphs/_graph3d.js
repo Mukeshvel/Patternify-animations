@@ -1,0 +1,576 @@
+import * as THREE from 'three';
+import {
+  createCeramicMaps,
+  createChamferedRectGeometry,
+  createContactShadowTexture,
+  createLabelTexture,
+  createPointerBadge3D,
+  createStudio3D,
+  createStudioPedestal,
+} from '../15-lab/_studio3d.js';
+
+const PALETTES = {
+  base: { body: new THREE.Color('#0EA5E9'), cap: new THREE.Color('#0284C7'), collar: new THREE.Color('#0369A1') },
+  visited: { body: new THREE.Color('#14B8A6'), cap: new THREE.Color('#0F766E'), collar: new THREE.Color('#115E59') },
+  frontier: { body: new THREE.Color('#F59E0B'), cap: new THREE.Color('#B45309'), collar: new THREE.Color('#78350F') },
+  found: { body: new THREE.Color('#10B981'), cap: new THREE.Color('#047857'), collar: new THREE.Color('#065F46') },
+  lit: { body: new THREE.Color('#8B5CF6'), cap: new THREE.Color('#6D28D9'), collar: new THREE.Color('#4C1D95') },
+  dim: { body: new THREE.Color('#64748B'), cap: new THREE.Color('#475569'), collar: new THREE.Color('#334155') },
+  bad: { body: new THREE.Color('#F43F5E'), cap: new THREE.Color('#BE123C'), collar: new THREE.Color('#881337') },
+};
+
+const GROUP_PALETTES = [
+  PALETTES.base,
+  PALETTES.found,
+  PALETTES.lit,
+  PALETTES.frontier,
+  PALETTES.bad,
+];
+
+const DECK_Y = 0.58;
+const BAY_H = 0.05;
+
+export function createGraph3DScene(container, { nodes, edges, directed = false, multiGroup = false }) {
+  const nodeIds = Object.keys(nodes);
+  const rawPts = nodeIds.map((id) => {
+    const [r, c] = nodes[id].at;
+    return { id, x: (c + r) * 0.5, z: (c - r) * 0.5 };
+  });
+  const xs = rawPts.map((p) => p.x);
+  const zs = rawPts.map((p) => p.z);
+  const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
+  const cz = (Math.min(...zs) + Math.max(...zs)) / 2;
+  const spanX = Math.max(1, Math.max(...xs) - Math.min(...xs));
+  const spanZ = Math.max(1, Math.max(...zs) - Math.min(...zs));
+  const scale = Math.min(11.5 / spanX, 6.2 / spanZ, 2.75);
+
+  const posMap = new Map(
+    rawPts.map((p) => [p.id, new THREE.Vector3((p.x - cx) * scale, DECK_Y, (p.z - cz) * scale)])
+  );
+
+  const nodeMap = new Map();
+  const redrawQueue = [];
+  const edgeGroup = new THREE.Group();
+  let edgeDisposables = [];
+
+  let curBadge;
+  let sayBadge;
+  let tourTimer = 0;
+  const targetCur = new THREE.Vector3();
+
+  const studio = createStudio3D(container, {
+    legend: multiGroup
+      ? [
+          { color: '#0EA5E9', label: 'Group 1' },
+          { color: '#10B981', label: 'Group 2' },
+          { color: '#8B5CF6', label: 'Group 3' },
+        ]
+      : [
+          { color: '#0EA5E9', label: 'Unvisited' },
+          { color: '#F59E0B', label: 'Frontier / Active' },
+          { color: '#14B8A6', label: 'Visited' },
+          { color: '#10B981', label: 'Path / MST' },
+        ],
+    minVisibleW: 16.2,
+    minVisibleH: 10.2,
+    cameraTarget: new THREE.Vector3(0, 1.0, 0),
+    ariaLabel: 'Interactive 3D graph visualization',
+    onFontsReady: () => redrawQueue.forEach((fn) => fn()),
+    onStepFrame: (dt, reduced) => {
+      let anim = false;
+      const lambda = reduced ? 100 : 8.5;
+      const alpha = reduced ? 1 : 1 - Math.exp(-lambda * dt);
+
+      nodeMap.forEach((n) => {
+        n.grp.visible = n.visible;
+        if (!n.visible) return;
+        const targetOp = n.faded ? 0.42 : 1;
+        if (Math.abs(n.bodyMat.opacity - targetOp) > 0.01) {
+          const nextOp = reduced ? targetOp : THREE.MathUtils.lerp(n.bodyMat.opacity, targetOp, alpha);
+          n.bodyMat.opacity = nextOp;
+          n.capMat.opacity = nextOp;
+          n.collarMat.opacity = nextOp;
+          n.fDecalMat.opacity = nextOp;
+          n.tDecalMat.opacity = nextOp;
+          anim = true;
+        }
+        const pal = n.pal || PALETTES.base;
+        const diff =
+          Math.abs(n.bodyMat.color.r - pal.body.r) +
+          Math.abs(n.bodyMat.color.g - pal.body.g) +
+          Math.abs(n.bodyMat.color.b - pal.body.b);
+        if (diff > 0.004) {
+          n.bodyMat.color.lerp(pal.body, alpha);
+          n.capMat.color.lerp(pal.cap, alpha);
+          n.collarMat.color.lerp(pal.collar, alpha);
+          anim = true;
+        }
+      });
+
+      if (curBadge.visible) {
+        if (reduced) curBadge.position.copy(targetCur);
+        else if (curBadge.position.distanceTo(targetCur) > 0.004) {
+          curBadge.position.lerp(targetCur, alpha);
+          anim = true;
+        }
+      }
+      return anim;
+    },
+  });
+
+  if (!studio) return { show() {}, destroy() {} };
+  const { scene, maxAniso, track } = studio;
+  const ceramic = createCeramicMaps(maxAniso);
+  const contactTex = createContactShadowTexture();
+  track(ceramic.albedo);
+  track(ceramic.roughness);
+  track(contactTex);
+
+  const shadow = new THREE.Mesh(
+    track(new THREE.PlaneGeometry(17, 11)),
+    track(new THREE.MeshBasicMaterial({ map: contactTex, transparent: true, opacity: 0.65, depthWrite: false }))
+  );
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = 0.002;
+  scene.add(shadow);
+
+  createStudioPedestal(studio, { width: 15.4, depth: 9.0, deckColor: 0xe0e7ff, plinthColor: 0x334155 });
+  scene.add(edgeGroup);
+
+  const w = 1.15;
+  const h = 0.78;
+  const d = 1.15;
+  const collarGeo = track(createChamferedRectGeometry(w + 0.08, BAY_H, d + 0.08, 0.14, 0.01));
+  const bodyGeo = track(createChamferedRectGeometry(w, h, d, 0.18, 0.025));
+  const capGeo = track(createChamferedRectGeometry(w - 0.14, 0.044, d - 0.14, 0.12, 0.012));
+
+  nodeIds.forEach((id) => {
+    const grp = new THREE.Group();
+    grp.position.copy(posMap.get(id));
+    scene.add(grp);
+
+    const pal = PALETTES.base;
+    const bodyMat = track(
+      new THREE.MeshPhysicalMaterial({
+        color: pal.body.clone(),
+        map: ceramic.albedo,
+        roughnessMap: ceramic.roughness,
+        metalness: 0.14,
+        roughness: 0.4,
+        clearcoat: 0.22,
+        transparent: true,
+        opacity: 1,
+      })
+    );
+    const capMat = track(new THREE.MeshStandardMaterial({ color: pal.cap.clone(), metalness: 0.22, roughness: 0.34, transparent: true, opacity: 1 }));
+    const collarMat = track(new THREE.MeshStandardMaterial({ color: pal.collar.clone(), metalness: 0.48, roughness: 0.36, transparent: true, opacity: 1 }));
+
+    grp.add(new THREE.Mesh(collarGeo, collarMat));
+    const body = new THREE.Mesh(bodyGeo, bodyMat);
+    body.position.y = BAY_H;
+    body.castShadow = true;
+    body.receiveShadow = true;
+    grp.add(body);
+
+    const cap = new THREE.Mesh(capGeo, capMat);
+    cap.position.y = BAY_H + h - 0.008;
+    grp.add(cap);
+
+    const str = String(nodes[id].label);
+    const fLbl = createLabelTexture(str, '#FFFFFF', { maxAniso });
+    const tLbl = createLabelTexture(str, '#FFFFFF', { borderTick: true, maxAniso });
+    track(fLbl.texture);
+    track(tLbl.texture);
+    redrawQueue.push(fLbl.redraw, tLbl.redraw);
+
+    const fDecal = new THREE.Mesh(
+      track(new THREE.PlaneGeometry(0.7, 0.54)),
+      track(new THREE.MeshBasicMaterial({ map: fLbl.texture, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }))
+    );
+    fDecal.position.set(0, BAY_H + h * 0.54, d / 2 + 0.032);
+    grp.add(fDecal);
+
+    const tDecal = new THREE.Mesh(
+      track(new THREE.PlaneGeometry(0.7, 0.7)),
+      track(new THREE.MeshBasicMaterial({ map: tLbl.texture, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }))
+    );
+    tDecal.rotation.x = -Math.PI / 2;
+    tDecal.position.set(0, BAY_H + h + 0.048, 0);
+    grp.add(tDecal);
+
+    nodeMap.set(id, { id, grp, bodyMat, capMat, collarMat, fDecalMat: fDecal.material, tDecalMat: tDecal.material, visible: true, faded: false, pal });
+  });
+
+  curBadge = createPointerBadge3D(studio, redrawQueue, { label: 'cur', color: 0xd97706, width: 0.92, mono: true, stemLen: 0.3 });
+  sayBadge = createPointerBadge3D(studio, redrawQueue, { label: 'found', color: 0x059669, width: 1.15, mono: true, stemLen: 0.3 });
+  curBadge.visible = false;
+  sayBadge.visible = false;
+
+  studio.compile();
+
+  const clearEdges = () => {
+    while (edgeGroup.children.length) edgeGroup.remove(edgeGroup.children[0]);
+    edgeDisposables.forEach((x) => x.dispose());
+    edgeDisposables = [];
+  };
+
+  return {
+    show(state = {}, { animate = true, intro = false } = {}) {
+      window.clearTimeout(tourTimer);
+      clearEdges();
+
+      const {
+        visited = [],
+        frontier = [],
+        found = [],
+        lit = [],
+        dim = [],
+        bad = [],
+        tour = [],
+        groups = null,
+        edgeMarks = {},
+        say = null,
+        hideNodes = [],
+      } = state;
+
+      const visitedSet = new Set(visited);
+      const frontierSet = new Set(frontier);
+      const foundSet = new Set(found);
+      const litSet = new Set(lit);
+      const dimSet = new Set(dim);
+      const badSet = new Set(bad);
+      const hideSet = new Set(hideNodes);
+      const tourArr = Array.isArray(tour) ? tour : [];
+
+      edges.forEach(([a, b, weight]) => {
+        if (hideSet.has(a) || hideSet.has(b)) return;
+        const pa = posMap.get(a);
+        const pb = posMap.get(b);
+        if (!pa || !pb) return;
+
+        const key = `${a}-${b}`;
+        const revKey = `${b}-${a}`;
+        const mark = edgeMarks[key] || edgeMarks[revKey] || '';
+        const isDim = mark === 'dim' || dimSet.has(a) || dimSet.has(b);
+        const color =
+          mark === 'tree' || mark === 'used' || mark === 'path'
+            ? 0x059669
+            : mark === 'bad'
+              ? 0xe11d48
+              : mark === 'lit' || mark === 'relax'
+                ? 0xd97706
+                : isDim
+                  ? 0x64748b
+                  : 0x1e3a8a;
+
+        const mat = new THREE.MeshStandardMaterial({
+          color,
+          metalness: 0.45,
+          roughness: 0.35,
+          transparent: isDim,
+          opacity: isDim ? 0.35 : 1,
+        });
+        edgeDisposables.push(mat);
+
+        const dir = pb.clone().sub(pa);
+        const len = dir.length();
+        const unit = dir.clone().normalize();
+        const trim = directed ? 0.72 : 0.55;
+        const shaftLen = Math.max(0.1, len - trim * 2);
+        const shaftGeo = new THREE.CylinderGeometry(0.048, 0.048, shaftLen, 10);
+        edgeDisposables.push(shaftGeo);
+
+        const shaft = new THREE.Mesh(shaftGeo, mat);
+        shaft.position.copy(pa).addScaledVector(unit, len / 2);
+        shaft.position.y = DECK_Y + 0.25;
+        shaft.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), unit);
+        edgeGroup.add(shaft);
+
+        if (directed) {
+          const coneGeo = new THREE.ConeGeometry(0.13, 0.28, 14);
+          edgeDisposables.push(coneGeo);
+          const cone = new THREE.Mesh(coneGeo, mat);
+          cone.position.copy(pb).addScaledVector(unit, -0.74);
+          cone.position.y = DECK_Y + 0.25;
+          cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), unit);
+          edgeGroup.add(cone);
+        }
+
+        if (weight !== undefined) {
+          const wLbl = createLabelTexture(String(weight), '#0F172A', { maxAniso, mono: true });
+          const wGeo = new THREE.PlaneGeometry(0.55, 0.42);
+          const wMat = new THREE.MeshBasicMaterial({ map: wLbl.texture, transparent: true, depthWrite: false });
+          edgeDisposables.push(wLbl.texture, wGeo, wMat);
+          const wp = new THREE.Mesh(wGeo, wMat);
+          wp.rotation.x = -Math.PI / 2;
+          wp.position.copy(pa).addScaledVector(unit, len / 2);
+          wp.position.y = DECK_Y + 0.02;
+          wp.position.z += 0.32;
+          edgeGroup.add(wp);
+        }
+      });
+
+      const applyStep = (tourIdx) => {
+        const activeTour = tourIdx >= 0 ? tourArr.slice(0, tourIdx + 1) : [];
+        const tourSet = new Set(activeTour);
+
+        nodeMap.forEach((n, id) => {
+          n.visible = !hideSet.has(id);
+          if (!n.visible) return;
+          n.faded = dimSet.has(id);
+
+          if (badSet.has(id)) n.pal = PALETTES.bad;
+          else if (foundSet.has(id)) n.pal = PALETTES.found;
+          else if (tourSet.has(id)) n.pal = PALETTES.frontier;
+          else if (frontierSet.has(id)) n.pal = PALETTES.frontier;
+          else if (visitedSet.has(id)) n.pal = PALETTES.visited;
+          else if (litSet.has(id)) n.pal = PALETTES.lit;
+          else if (dimSet.has(id)) n.pal = PALETTES.dim;
+          else if (multiGroup && groups && groups[id] !== undefined) {
+            n.pal = GROUP_PALETTES[groups[id] % GROUP_PALETTES.length];
+          } else {
+            n.pal = PALETTES.base;
+          }
+
+          if (intro || !animate) {
+            n.bodyMat.color.copy(n.pal.body);
+            n.capMat.color.copy(n.pal.cap);
+            n.collarMat.color.copy(n.pal.collar);
+          }
+        });
+
+        const curId = activeTour.length ? activeTour[activeTour.length - 1] : null;
+        if (curId && posMap.has(curId)) {
+          const cp = posMap.get(curId);
+          targetCur.set(cp.x, cp.y + 1.65, cp.z);
+          if (!curBadge.visible || intro || !animate) curBadge.position.copy(targetCur);
+          curBadge.visible = true;
+        } else {
+          curBadge.visible = false;
+        }
+        studio.requestRender();
+      };
+
+      if (say && say.at && posMap.has(say.at)) {
+        const sp = posMap.get(say.at);
+        sayBadge.visible = true;
+        sayBadge.position.set(sp.x, sp.y + 2.25, sp.z);
+      } else {
+        sayBadge.visible = false;
+      }
+
+      if (tourArr.length > 1 && animate) {
+        let idx = 0;
+        const stepT = () => {
+          applyStep(idx);
+          if (idx < tourArr.length - 1) {
+            idx++;
+            tourTimer = window.setTimeout(stepT, 720);
+          }
+        };
+        stepT();
+      } else {
+        applyStep(tourArr.length - 1);
+      }
+
+      studio.setReadout(
+        `<span>vertices = <strong>${nodeIds.length - hideSet.size}</strong></span>`,
+        `<span>${directed ? 'directed' : 'undirected'} · edges = <strong>${edges.length}</strong></span>`
+      );
+    },
+    destroy() {
+      window.clearTimeout(tourTimer);
+      clearEdges();
+      studio.dispose();
+    },
+  };
+}
+
+export function createGrid3DScene(container, { rows, cols, across = [], down = [] }) {
+  const cellMap = new Map();
+  const redrawQueue = [];
+  const PITCH_X = 2.05;
+  const PITCH_Z = 2.05;
+  const slotX = (c) => (c - (cols - 1) / 2) * PITCH_X;
+  const slotZ = (r) => (r - (rows - 1) / 2) * PITCH_Z;
+
+  const studio = createStudio3D(container, {
+    legend: [
+      { color: '#0EA5E9', label: 'Cell' },
+      { color: '#F59E0B', label: 'Updating' },
+      { color: '#10B981', label: 'Optimal / Final' },
+      { color: '#64748B', label: 'Unused' },
+    ],
+    minVisibleW: Math.max(13, cols * 2.5 + 3),
+    minVisibleH: Math.max(8.5, rows * 2.4 + 3),
+    cameraTarget: new THREE.Vector3(0, 1.0, 0),
+    ariaLabel: 'Interactive 3D DP/matrix grid visualization',
+    onFontsReady: () => redrawQueue.forEach((fn) => fn()),
+    onStepFrame: (dt, reduced) => {
+      let anim = false;
+      const alpha = reduced ? 1 : 1 - Math.exp(-9 * dt);
+      cellMap.forEach((c) => {
+        c.grp.visible = c.visible;
+        if (!c.visible) return;
+        const pal = PALETTES[c.role] || PALETTES.base;
+        const diff =
+          Math.abs(c.bodyMat.color.r - pal.body.r) +
+          Math.abs(c.bodyMat.color.g - pal.body.g) +
+          Math.abs(c.bodyMat.color.b - pal.body.b);
+        if (diff > 0.004) {
+          c.bodyMat.color.lerp(pal.body, alpha);
+          c.capMat.color.lerp(pal.cap, alpha);
+          c.collarMat.color.lerp(pal.collar, alpha);
+          anim = true;
+        }
+      });
+      return anim;
+    },
+  });
+
+  if (!studio) return { show() {}, destroy() {} };
+  const { scene, maxAniso, track } = studio;
+  const ceramic = createCeramicMaps(maxAniso);
+  const contactTex = createContactShadowTexture();
+  track(ceramic.albedo);
+  track(ceramic.roughness);
+  track(contactTex);
+
+  const pedW = Math.max(8, cols * PITCH_X + 2.8);
+  const pedD = Math.max(5.5, rows * PITCH_Z + 2.8);
+  const shadow = new THREE.Mesh(
+    track(new THREE.PlaneGeometry(pedW + 2, pedD + 2)),
+    track(new THREE.MeshBasicMaterial({ map: contactTex, transparent: true, opacity: 0.65, depthWrite: false }))
+  );
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = 0.002;
+  scene.add(shadow);
+
+  createStudioPedestal(studio, { width: pedW, depth: pedD, deckColor: 0xe0e7ff, plinthColor: 0x334155 });
+
+  const padGeo = track(createChamferedRectGeometry(1.62, 0.1, 1.62, 0.1, 0.02));
+  const padMat = track(new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.35, roughness: 0.45 }));
+  const collarGeo = track(createChamferedRectGeometry(1.42, BAY_H, 1.42, 0.1, 0.01));
+  const bodyGeo = track(createChamferedRectGeometry(1.34, 0.62, 1.34, 0.12, 0.022));
+  const capGeo = track(createChamferedRectGeometry(1.2, 0.04, 1.2, 0.08, 0.012));
+
+  across.forEach((lbl, c) => {
+    const tex = createLabelTexture(String(lbl), '#0F172A', { maxAniso, mono: true });
+    track(tex.texture);
+    redrawQueue.push(tex.redraw);
+    const pl = new THREE.Mesh(
+      track(new THREE.PlaneGeometry(0.95, 0.42)),
+      track(new THREE.MeshBasicMaterial({ map: tex.texture, transparent: true, depthWrite: false }))
+    );
+    pl.rotation.x = -Math.PI / 2;
+    pl.position.set(slotX(c), DECK_Y + 0.02, slotZ(rows - 1) + 1.15);
+    scene.add(pl);
+  });
+
+  down.forEach((lbl, r) => {
+    const tex = createLabelTexture(String(lbl), '#0F172A', { maxAniso, mono: true });
+    track(tex.texture);
+    redrawQueue.push(tex.redraw);
+    const pl = new THREE.Mesh(
+      track(new THREE.PlaneGeometry(1.45, 0.42)),
+      track(new THREE.MeshBasicMaterial({ map: tex.texture, transparent: true, depthWrite: false }))
+    );
+    pl.rotation.x = -Math.PI / 2;
+    pl.position.set(slotX(0) - 1.65, DECK_Y + 0.02, slotZ(r));
+    scene.add(pl);
+  });
+
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const pad = new THREE.Mesh(padGeo, padMat);
+      pad.position.set(slotX(c), DECK_Y - 0.05, slotZ(r));
+      pad.receiveShadow = true;
+      scene.add(pad);
+
+      const grp = new THREE.Group();
+      grp.position.set(slotX(c), DECK_Y, slotZ(r));
+      grp.visible = false;
+      scene.add(grp);
+
+      const pal = PALETTES.base;
+      const bodyMat = track(
+        new THREE.MeshPhysicalMaterial({ color: pal.body.clone(), map: ceramic.albedo, roughnessMap: ceramic.roughness, metalness: 0.14, roughness: 0.4 })
+      );
+      const capMat = track(new THREE.MeshStandardMaterial({ color: pal.cap.clone(), metalness: 0.22, roughness: 0.34 }));
+      const collarMat = track(new THREE.MeshStandardMaterial({ color: pal.collar.clone(), metalness: 0.48, roughness: 0.36 }));
+
+      grp.add(new THREE.Mesh(collarGeo, collarMat));
+      const body = new THREE.Mesh(bodyGeo, bodyMat);
+      body.position.y = BAY_H;
+      body.castShadow = true;
+      body.receiveShadow = true;
+      grp.add(body);
+      const cap = new THREE.Mesh(capGeo, capMat);
+      cap.position.y = BAY_H + 0.62 - 0.008;
+      grp.add(cap);
+
+      const cvs = document.createElement('canvas');
+      cvs.width = 128;
+      cvs.height = 128;
+      const ctx = cvs.getContext('2d');
+      const tex = track(new THREE.CanvasTexture(cvs));
+      tex.anisotropy = maxAniso;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      const tDecal = new THREE.Mesh(
+        track(new THREE.PlaneGeometry(0.95, 0.95)),
+        track(new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }))
+      );
+      tDecal.rotation.x = -Math.PI / 2;
+      tDecal.position.set(0, BAY_H + 0.62 + 0.046, 0);
+      grp.add(tDecal);
+
+      cellMap.set(`${r},${c}`, { grp, bodyMat, capMat, collarMat, cvs, ctx, tex, text: '', visible: false, role: 'base' });
+    }
+  }
+
+  studio.compile();
+
+  return {
+    show(state = {}) {
+      const { cells = {}, values = {}, lit = [], found = [], dim = [] } = state;
+      const valMap = Object.keys(cells).length ? cells : values;
+      const litSet = new Set(lit);
+      const foundSet = new Set(found);
+      const dimSet = new Set(dim);
+
+      cellMap.forEach((cell, key) => {
+        const val = valMap[key];
+        if (val === undefined || val === null || val === '') {
+          cell.visible = false;
+          return;
+        }
+        cell.visible = true;
+        const str = String(val);
+        if (cell.text !== str) {
+          cell.text = str;
+          const { ctx, cvs, tex } = cell;
+          ctx.clearRect(0, 0, cvs.width, cvs.height);
+          ctx.fillStyle = '#FFFFFF';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.font = `700 ${str.length > 2 ? 42 : 56}px system-ui, sans-serif`;
+          ctx.fillText(str, cvs.width / 2, cvs.height / 2);
+          tex.needsUpdate = true;
+        }
+        if (foundSet.has(key)) cell.role = 'found';
+        else if (litSet.has(key)) cell.role = 'frontier';
+        else if (dimSet.has(key)) cell.role = 'dim';
+        else cell.role = 'base';
+      });
+
+      studio.setReadout(
+        `<span>grid = <strong>${rows}×${cols}</strong></span>`,
+        `<span>filled = <strong>${Object.keys(valMap).length}</strong></span>`
+      );
+      studio.requestRender();
+    },
+    destroy() {
+      studio.dispose();
+    },
+  };
+}

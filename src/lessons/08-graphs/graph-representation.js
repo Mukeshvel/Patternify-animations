@@ -1,4 +1,6 @@
 import { createGraphScene } from './_scene.js';
+import { createGraph3DScene } from './_graph3d.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 import { createFactsCard, createStepCard } from '../../ui/cards.js';
 
 const NODES = {
@@ -41,7 +43,13 @@ const adjFacts = (activeId, note) => ({
 export const graphRepresentationLesson = {
   id: 'graph-representation',
   title: 'Graph Representation',
-  createScene: (container) => createGraphScene(container, { nodes: NODES, edges: EDGES }),
+  createScene: (container) =>
+    createCompare16Scene(
+      container,
+      (c) => createGraph3DScene(c, { nodes: NODES, edges: EDGES }),
+      (c) => createGraphScene(c, { nodes: NODES, edges: EDGES }),
+      'graph-representation'
+    ),
   cards: [createStepCard, createFactsCard('How it is stored')],
   steps: [
     {

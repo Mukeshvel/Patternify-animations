@@ -1,4 +1,6 @@
 import { createGraphScene } from './_scene.js';
+import { createGraph3DScene } from './_graph3d.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 import { createCodeCard, createFactsCard, createStepCard } from '../../ui/cards.js';
 
 const NODES = {
@@ -43,7 +45,13 @@ const makeFacts = (inTree, kept, cost, note) => ({
 export const primsAlgorithmLesson = {
   id: 'prims-algorithm',
   title: 'Prim’s Algorithm',
-  createScene: (container) => createGraphScene(container, { nodes: NODES, edges: EDGES }),
+  createScene: (container) =>
+    createCompare16Scene(
+      container,
+      (c) => createGraph3DScene(c, { nodes: NODES, edges: EDGES }),
+      (c) => createGraphScene(c, { nodes: NODES, edges: EDGES }),
+      'prims-algorithm'
+    ),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('The tree')],
   steps: [
     {

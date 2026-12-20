@@ -1,4 +1,6 @@
 import { createGridScene } from './_scene.js';
+import { createGrid3DScene } from './_graph3d.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 import { createCodeCard, createFactsCard, createStepCard } from '../../ui/cards.js';
 
 const INF = '∞';
@@ -73,12 +75,24 @@ export const floydWarshallLesson = {
   id: 'floyd-warshall',
   title: 'Floyd–Warshall',
   createScene: (container) =>
-    createGridScene(container, {
-      rows: 4,
-      cols: 4,
-      across: ['A', 'B', 'C', 'D'],
-      down: ['from A', 'from B', 'from C', 'from D'],
-    }),
+    createCompare16Scene(
+      container,
+      (c) =>
+        createGrid3DScene(c, {
+          rows: 4,
+          cols: 4,
+          across: ['A', 'B', 'C', 'D'],
+          down: ['from A', 'from B', 'from C', 'from D'],
+        }),
+      (c) =>
+        createGridScene(c, {
+          rows: 4,
+          cols: 4,
+          across: ['A', 'B', 'C', 'D'],
+          down: ['from A', 'from B', 'from C', 'from D'],
+        }),
+      'floyd-warshall'
+    ),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('The search')],
   steps: [
     {
