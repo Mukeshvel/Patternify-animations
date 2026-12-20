@@ -268,7 +268,7 @@ export function createBST3DScene(container, { labels }) {
       cap.position.y = 0.35;
       g.add(cap);
 
-      const lbl = createLabelTexture(labels[id] ?? id, '#FFFFFF', { fontSize: 138, maxAniso });
+      const lbl = createLabelTexture(labels[id] ?? id, '#000000', { fontSize: 138, maxAniso });
       dTrack(lbl.texture);
       redrawQueue.push(lbl.redraw);
       const decal = new THREE.Mesh(

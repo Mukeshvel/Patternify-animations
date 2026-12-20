@@ -187,8 +187,8 @@ export function createTwoPointers3DScene(container, { values, target }) {
     cap.castShadow = true;
     grp.add(cap);
 
-    const fLbl = createLabelTexture(val, '#FFFFFF', { maxAniso });
-    const tLbl = createLabelTexture(val, '#FFFFFF', { borderTick: true, maxAniso });
+    const fLbl = createLabelTexture(val, '#000000', { maxAniso });
+    const tLbl = createLabelTexture(val, '#000000', { borderTick: true, maxAniso });
     track(fLbl.texture);
     track(tLbl.texture);
     redrawQueue.push(fLbl.redraw, tLbl.redraw);

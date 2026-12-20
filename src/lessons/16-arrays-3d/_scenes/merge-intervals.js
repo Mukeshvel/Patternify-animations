@@ -113,7 +113,7 @@ export function createMergeIntervals3DScene(container) {
   const labelsToCreate = ['A', 'B', 'C', '1', '2'];
   const texByLabel = {};
   labelsToCreate.forEach((ch) => {
-    const l = createLabelTexture(ch, '#FFFFFF', { fontSize: 138, borderTick: true, maxAniso });
+    const l = createLabelTexture(ch, '#000000', { fontSize: 138, borderTick: true, maxAniso });
     track(l.texture);
     redrawQueue.push(l.redraw);
     texByLabel[ch] = l.texture;

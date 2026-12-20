@@ -377,7 +377,7 @@ export function createProceduralTextures(values, pitch, plateWidth, maxAniso) {
     const fl = document.createElement('canvas');
     fl.width = 256;
     fl.height = 256;
-    drawNumeralDecal(fl, v, '#FFFFFF', false);
+    drawNumeralDecal(fl, v, '#000000', false);
     const flTex = new THREE.CanvasTexture(fl);
     flTex.colorSpace = THREE.SRGBColorSpace;
     flTex.anisotropy = maxAniso;
@@ -397,7 +397,7 @@ export function createProceduralTextures(values, pitch, plateWidth, maxAniso) {
     const tl = document.createElement('canvas');
     tl.width = 256;
     tl.height = 256;
-    drawNumeralDecal(tl, v, '#FFFFFF', true);
+    drawNumeralDecal(tl, v, '#000000', true);
     const tlTex = new THREE.CanvasTexture(tl);
     tlTex.colorSpace = THREE.SRGBColorSpace;
     tlTex.anisotropy = maxAniso;
@@ -416,13 +416,13 @@ export function createProceduralTextures(values, pitch, plateWidth, maxAniso) {
       drawNumeralDecal(frontDarkCanvases[idx], v, '#1A202C', false);
       blockNumeralDark[idx].needsUpdate = true;
 
-      drawNumeralDecal(frontLightCanvases[idx], v, '#FFFFFF', false);
+      drawNumeralDecal(frontLightCanvases[idx], v, '#000000', false);
       blockNumeralLight[idx].needsUpdate = true;
 
       drawNumeralDecal(topDarkCanvases[idx], v, '#1E2430', true);
       topNumeralDark[idx].needsUpdate = true;
 
-      drawNumeralDecal(topLightCanvases[idx], v, '#FFFFFF', true);
+      drawNumeralDecal(topLightCanvases[idx], v, '#000000', true);
       topNumeralLight[idx].needsUpdate = true;
     });
   };

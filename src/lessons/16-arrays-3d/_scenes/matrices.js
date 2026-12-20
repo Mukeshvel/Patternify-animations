@@ -134,7 +134,7 @@ export function createMatrices3DScene(container) {
       cap.position.y = 0.77;
       grp.add(cap);
 
-      const lbl = createLabelTexture(String(val), '#FFFFFF', { fontSize: 136, borderTick: true, maxAniso });
+      const lbl = createLabelTexture(String(val), '#000000', { fontSize: 136, borderTick: true, maxAniso });
       track(lbl.texture);
       redrawQueue.push(lbl.redraw);
       const topDecal = new THREE.Mesh(

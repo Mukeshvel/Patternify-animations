@@ -200,7 +200,7 @@ export function createBFS3DScene(container, { nodes, edges }) {
     cap.position.y = 0.35;
     g.add(cap);
 
-    const lbl = createLabelTexture(cfg.label, '#FFFFFF', { fontSize: 144, maxAniso });
+    const lbl = createLabelTexture(cfg.label, '#000000', { fontSize: 144, maxAniso });
     track(lbl.texture);
     redrawQueue.push(lbl.redraw);
     const decal = new THREE.Mesh(
@@ -277,7 +277,7 @@ export function createBFS3DScene(container, { nodes, edges }) {
 
     const texMap = {};
     ['A', 'B', 'C', 'D', 'E', 'F'].forEach((ch) => {
-      const l = createLabelTexture(ch, '#FFFFFF', { fontSize: 136, maxAniso });
+      const l = createLabelTexture(ch, '#000000', { fontSize: 136, maxAniso });
       track(l.texture);
       redrawQueue.push(l.redraw);
       texMap[ch] = l.texture;

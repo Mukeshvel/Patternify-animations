@@ -174,7 +174,7 @@ export function createStacks3DScene(container, items) {
     cap.position.y = BLOCK_H - 0.01;
     grp.add(cap);
 
-    const fLbl = createLabelTexture(label, '#FFFFFF', { fontSize: 130, maxAniso });
+    const fLbl = createLabelTexture(label, '#000000', { fontSize: 130, maxAniso });
     track(fLbl.texture);
     redrawQueue.push(fLbl.redraw);
     const frontDecal = new THREE.Mesh(

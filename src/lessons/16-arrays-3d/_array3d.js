@@ -185,8 +185,8 @@ export function createDynamicBlockPool(studio, redrawQueue, items, { blockW = 1.
     cap.castShadow = true;
     grp.add(cap);
 
-    const fLbl = createLabelTexture(label, '#FFFFFF', { fontSize: 138, maxAniso });
-    const tLbl = createLabelTexture(label, '#FFFFFF', { borderTick: true, maxAniso });
+    const fLbl = createLabelTexture(label, '#000000', { fontSize: 138, maxAniso });
+    const tLbl = createLabelTexture(label, '#000000', { borderTick: true, maxAniso });
     track(fLbl.texture);
     track(tLbl.texture);
     redrawQueue.push(fLbl.redraw, tLbl.redraw);
