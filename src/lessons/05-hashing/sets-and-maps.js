@@ -1,4 +1,6 @@
 import { HASH_KEYS, createHashTableScene, queryKey } from './_scene.js';
+import { createHashTable3DScene } from './_hash3d.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 import { createCodeCard, createFactsCard, createStepCard } from '../../ui/cards.js';
 
 const TABLE_BASE = { 4: ['cat'], 6: ['dog'], 2: ['owl'] };
@@ -36,7 +38,13 @@ const makeFacts = (kind, chips, note) => ({
 export const setsAndMapsLesson = {
   id: 'sets-and-maps',
   title: 'Sets & Maps',
-  createScene: (container) => createHashTableScene(container, { keys: KEYS, cells: 7 }),
+  createScene: (container) =>
+    createCompare16Scene(
+      container,
+      (c) => createHashTable3DScene(c, { keys: KEYS, cells: 7 }),
+      (c) => createHashTableScene(c, { keys: KEYS, cells: 7 }),
+      'sets-and-maps'
+    ),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('What is stored')],
   steps: [
     {

@@ -1,4 +1,6 @@
 import { HASH_KEYS, createHashTableScene, queryKey } from './_scene.js';
+import { createHashTable3DScene } from './_hash3d.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 import { createCodeCard, createFactsCard, createStepCard } from '../../ui/cards.js';
 
 const TABLE_BASE = { 4: ['cat'], 6: ['dog'], 2: ['owl'] };
@@ -49,7 +51,13 @@ const makeFacts = (stored, looked, note) => ({
 export const collisionHandlingLesson = {
   id: 'collision-handling',
   title: 'Collision Handling',
-  createScene: (container) => createHashTableScene(container, { keys: KEYS, cells: 7, rows: 2 }),
+  createScene: (container) =>
+    createCompare16Scene(
+      container,
+      (c) => createHashTable3DScene(c, { keys: KEYS, cells: 7, rows: 2 }),
+      (c) => createHashTableScene(c, { keys: KEYS, cells: 7, rows: 2 }),
+      'collision-handling'
+    ),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('How full, how far')],
   steps: [
     {

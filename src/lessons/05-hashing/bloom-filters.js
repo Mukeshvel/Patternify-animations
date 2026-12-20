@@ -1,4 +1,6 @@
 import { createArrayStripScene } from './_scene.js';
+import { createArrayStrip3DScene } from './_hash3d.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 import { createCodeCard, createFactsCard, createStepCard } from '../../ui/cards.js';
 
 const VALUES = { b1: 1, b4: 1, b6: 1 };
@@ -30,7 +32,13 @@ const makeFacts = (added, asked, answer, note) => ({
 export const bloomFiltersLesson = {
   id: 'bloom-filters',
   title: 'Bloom Filters',
-  createScene: (container) => createArrayStripScene(container, { values: VALUES, cells: 8, markers: ['h1', 'h2'] }),
+  createScene: (container) =>
+    createCompare16Scene(
+      container,
+      (c) => createArrayStrip3DScene(c, { values: VALUES, cells: 8, markers: ['h1', 'h2'] }),
+      (c) => createArrayStripScene(c, { values: VALUES, cells: 8, markers: ['h1', 'h2'] }),
+      'bloom-filters'
+    ),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('The filter')],
   steps: [
     {

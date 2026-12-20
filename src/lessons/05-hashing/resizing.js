@@ -1,4 +1,6 @@
 import { createArrayStripScene } from './_scene.js';
+import { createArrayStrip3DScene } from './_hash3d.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 import { createCodeCard, createFactsCard, createStepCard } from '../../ui/cards.js';
 
 const VALUES = { cat: 'cat', fox: 'fox', dog: 'dog', bee: 'bee' };
@@ -28,7 +30,13 @@ const makeFacts = (used, cap, note) => ({
 export const resizingLesson = {
   id: 'resizing',
   title: 'Resizing & Rehashing',
-  createScene: (container) => createArrayStripScene(container, { values: VALUES, cells: 4, behind: { cells: 8 } }),
+  createScene: (container) =>
+    createCompare16Scene(
+      container,
+      (c) => createArrayStrip3DScene(c, { values: VALUES, cells: 4, behind: { cells: 8 } }),
+      (c) => createArrayStripScene(c, { values: VALUES, cells: 4, behind: { cells: 8 } }),
+      'resizing'
+    ),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('How full')],
   steps: [
     {
