@@ -1,5 +1,7 @@
 import { createCodeCard, createFactsCard, createStepCard } from '../../ui/cards.js';
 import { createRowScene } from './_scene.js';
+import { createStringSearch3DScene } from '../16-arrays-3d/_scenes/pattern-matching.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 
 const TEXT = [...'ABABAC'];
 const PATTERN = [...'ABAC'];
@@ -31,7 +33,13 @@ const makeFacts = (startAt, compared, note) => ({
 export const patternMatchingLesson = {
   id: 'pattern-matching',
   title: 'Pattern Matching',
-  createScene: (container) => createRowScene(container, { values: VALUES, cells: 6, behind: { cells: 6 } }),
+  createScene: (container) =>
+    createCompare16Scene(
+      container,
+      (c) => createStringSearch3DScene(c, { title: 'Pattern Matching' }),
+      (c) => createRowScene(c, { values: VALUES, cells: 6, behind: { cells: 6 } }),
+      'pattern-matching'
+    ),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('The search')],
   steps: [
     {

@@ -8,10 +8,4 @@ const TARGET = 14;
 export const lab16TwoPointersLesson = {
   ...twoPointersLesson,
   id: 'lab16-two-pointers',
-  createScene: (container) =>
-    createCompare16Scene(
-      container,
-      (c) => createTwoPointers3DScene(c, { values: VALUES, target: TARGET }),
-      twoPointersLesson.createScene
-    ),
 };

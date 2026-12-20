@@ -1,5 +1,7 @@
 import { createCodeCard, createFactsCard, createStepCard } from '../../ui/cards.js';
 import { createRowScene } from './_scene.js';
+import { createMaxSubarray3DScene } from '../16-arrays-3d/_scenes/maximum-subarray.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 
 const NUMS = [3, -4, 5, -2, 4, -6, 1];
 const VALUES = Object.fromEntries(NUMS.map((n, i) => [`c${i}`, n < 0 ? `−${-n}` : n]));
@@ -28,7 +30,13 @@ const makeFacts = (run, best, note) => ({
 export const maximumSubarrayLesson = {
   id: 'maximum-subarray',
   title: 'Maximum Subarray',
-  createScene: (container) => createRowScene(container, { values: VALUES, cells: 7, markers: ['here'] }),
+  createScene: (container) =>
+    createCompare16Scene(
+      container,
+      (c) => createMaxSubarray3DScene(c),
+      (c) => createRowScene(c, { values: VALUES, cells: 7, markers: ['here'] }),
+      'maximum-subarray'
+    ),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('Totals')],
   steps: [
     {

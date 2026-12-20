@@ -14,6 +14,8 @@ import {
   valueBlockMarkup,
 } from '../../engine/shapes.js';
 import { createCodeCard, createFactsCard, createStepCard } from '../../ui/cards.js';
+import { createTwoPointers3DScene } from '../15-lab/two-pointers-3d.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 
 const STAGE_VIEW = [0, 0, 640, 430];
 const STAGE_ORIGIN = [140, 86];
@@ -199,7 +201,13 @@ const makeFacts = (looks, note) => ({
 export const twoPointersLesson = {
   id: 'two-pointers',
   title: 'Two Pointers',
-  createScene: (container) => createTwoPointersScene(container, { values: VALUES, target: TARGET }),
+  createScene: (container) =>
+    createCompare16Scene(
+      container,
+      (c) => createTwoPointers3DScene(c, { values: VALUES, target: TARGET }),
+      (c) => createTwoPointersScene(c, { values: VALUES, target: TARGET }),
+      'two-pointers'
+    ),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('How many looks')],
   steps: [
     {

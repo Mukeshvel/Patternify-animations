@@ -10,6 +10,8 @@ import {
   wireframeEdges,
 } from '../../engine/shapes.js';
 import { createCodeCard, createFactsCard, createStepCard } from '../../ui/cards.js';
+import { createRecursion3DScene } from './_foundations3d.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 
 const FLOOR_Z = -40;
 const FRAME_SIZE = { w: 80, d: 80, h: 30 };
@@ -275,7 +277,13 @@ const makeFacts = (running, waiting, note) => ({
 export const recursionLesson = {
   id: 'recursion',
   title: 'Recursion',
-  createScene: (container) => createRecursionScene(container, RECURSION_CONFIG),
+  createScene: (container) =>
+    createCompare16Scene(
+      container,
+      (c) => createRecursion3DScene(c, RECURSION_CONFIG),
+      (c) => createRecursionScene(c, RECURSION_CONFIG),
+      'recursion'
+    ),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('Who is waiting')],
   steps: [
     {

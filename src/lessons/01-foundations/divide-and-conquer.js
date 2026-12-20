@@ -1,4 +1,6 @@
 import { createTreeScene } from '../../engine/tree.js';
+import { createTree3DScene } from '../06-trees/_tree3d.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 import { createCodeCard, createFactsCard, createStepCard } from '../../ui/cards.js';
 
 const PATHS = ['', 'L', 'R', 'LL', 'LR', 'RL', 'RR', 'LLL', 'LLR', 'LRL', 'LRR', 'RLL', 'RLR', 'RRL', 'RRR'];
@@ -29,7 +31,13 @@ const makeFacts = (pieces, size, levels, note) => ({
 export const divideAndConquerLesson = {
   id: 'divide-and-conquer',
   title: 'Divide & Conquer',
-  createScene: (container) => createTreeScene(container, { labels: LABELS, spread: SPREAD_HALF, room: SPREAD_FULL }),
+  createScene: (container) =>
+    createCompare16Scene(
+      container,
+      (c) => createTree3DScene(c, { labels: LABELS, spread: SPREAD_HALF }),
+      (c) => createTreeScene(c, { labels: LABELS, spread: SPREAD_HALF, room: SPREAD_FULL }),
+      'divide-and-conquer'
+    ),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('The shape of the work')],
   steps: [
     {

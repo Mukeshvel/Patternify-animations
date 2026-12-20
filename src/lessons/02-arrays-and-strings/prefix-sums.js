@@ -12,6 +12,8 @@ import {
   valueBlockMarkup,
 } from '../../engine/shapes.js';
 import { createCodeCard, createFactsCard, createStepCard } from '../../ui/cards.js';
+import { createPrefixSums3DScene } from '../16-arrays-3d/_scenes/prefix-sums.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 import { WINDOW_BAND } from './_scene.js';
 
 const FRONT_Y = 192.5;
@@ -234,7 +236,13 @@ const makeFacts = (slow, fast, note) => ({
 export const prefixSumsLesson = {
   id: 'prefix-sums',
   title: 'Prefix Sums',
-  createScene: (container) => createPrefixSumsScene(container, VALUES),
+  createScene: (container) =>
+    createCompare16Scene(
+      container,
+      (c) => createPrefixSums3DScene(c),
+      (c) => createPrefixSumsScene(c, VALUES),
+      'prefix-sums'
+    ),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('Check it')],
   steps: [
     {

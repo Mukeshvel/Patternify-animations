@@ -13,6 +13,8 @@ import {
   valueBlockMarkup,
 } from '../../engine/shapes.js';
 import { createCodeCard, createFactsCard, createStepCard } from '../../ui/cards.js';
+import { createSlidingWindow3DScene } from '../15-lab/sliding-window-3d/viewport.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 import { WINDOW_BAND } from './_scene.js';
 
 const STAGE_VIEW = [0, 0, 640, 430];
@@ -213,7 +215,13 @@ const makeFacts = (sums, note) => {
 export const slidingWindowLesson = {
   id: 'sliding-window',
   title: 'Sliding Window',
-  createScene: (container) => createSlidingWindowScene(container, { values: VALUES, size: WINDOW_SIZE }),
+  createScene: (container) =>
+    createCompare16Scene(
+      container,
+      (c) => createSlidingWindow3DScene(c),
+      (c) => createSlidingWindowScene(c, { values: VALUES, size: WINDOW_SIZE }),
+      'sliding-window'
+    ),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('Window sums')],
   steps: [
     {

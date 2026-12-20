@@ -13,6 +13,8 @@ import {
   valueBlockMarkup,
 } from '../../engine/shapes.js';
 import { createCodeCard, createFactsCard, createStepCard } from '../../ui/cards.js';
+import { createDynamicArrays3DScene } from '../16-arrays-3d/_scenes/dynamic-arrays.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 
 const FRONT_Y = 192.5;
 const STAGE_VIEW = [0, 0, 734, 456];
@@ -312,7 +314,13 @@ const makeFacts = (size, capacity, appends, moved, note) => ({
 export const dynamicArraysLesson = {
   id: 'dynamic-arrays',
   title: 'Dynamic Arrays',
-  createScene: (container) => createDynamicArraysScene(container, DYNAMIC_CONFIG),
+  createScene: (container) =>
+    createCompare16Scene(
+      container,
+      (c) => createDynamicArrays3DScene(c),
+      (c) => createDynamicArraysScene(c, DYNAMIC_CONFIG),
+      'dynamic-arrays'
+    ),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('Size and capacity')],
   steps: [
     {

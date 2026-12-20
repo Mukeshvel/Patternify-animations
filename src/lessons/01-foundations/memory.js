@@ -17,6 +17,8 @@ import {
   valueBlockMarkup,
 } from '../../engine/shapes.js';
 import { createCodeCard, createFactsCard, createStepCard } from '../../ui/cards.js';
+import { createMemory3DScene } from './_foundations3d.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 
 const STAGE_VIEW = [0, 0, 640, 430];
 const STAGE_ORIGIN = [140, 86];
@@ -277,7 +279,13 @@ const makeFacts = (rows, note) => ({
 export const memoryLesson = {
   id: 'memory',
   title: 'Memory & Pointers',
-  createScene: (container) => createMemoryScene(container, MEMORY_CONFIG),
+  createScene: (container) =>
+    createCompare16Scene(
+      container,
+      (c) => createMemory3DScene(c, MEMORY_CONFIG),
+      (c) => createMemoryScene(c, MEMORY_CONFIG),
+      'memory'
+    ),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('Who holds what')],
   steps: [
     {

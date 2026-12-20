@@ -1,5 +1,7 @@
 import { createCodeCard, createFactsCard, createStepCard } from '../../ui/cards.js';
 import { createTableScene } from './_scene.js';
+import { createMergeIntervals3DScene } from '../16-arrays-3d/_scenes/merge-intervals.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 
 const spanKeys = (row, start, end) => Array.from({ length: end - start + 1 }, (_, i) => `${row},${start + i}`);
 const fillSpan = (row, start, end, val) => Object.fromEntries(spanKeys(row, start, end).map((k) => [k, val]));
@@ -43,12 +45,18 @@ export const mergeIntervalsLesson = {
   id: 'merge-intervals',
   title: 'Merge Intervals',
   createScene: (container) =>
-    createTableScene(container, {
-      rows: 4,
-      cols: 8,
-      across: ['0', '1', '2', '3', '4', '5', '6', '7'],
-      down: ['A', 'B', 'C', 'merged'],
-    }),
+    createCompare16Scene(
+      container,
+      (c) => createMergeIntervals3DScene(c),
+      (c) =>
+        createTableScene(c, {
+          rows: 4,
+          cols: 8,
+          across: ['0', '1', '2', '3', '4', '5', '6', '7'],
+          down: ['A', 'B', 'C', 'merged'],
+        }),
+      'merge-intervals'
+    ),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('On the timeline')],
   steps: [
     {

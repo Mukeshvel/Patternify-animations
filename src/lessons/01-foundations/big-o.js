@@ -9,6 +9,8 @@ import {
   updateSlabShell,
 } from '../../engine/shapes.js';
 import { createCodeCard, createFactsCard, createStepCard } from '../../ui/cards.js';
+import { createBigO3DScene } from './_foundations3d.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 
 const STEP = 27.5;
 const CUBE = { w: 21, d: 21, h: 16 };
@@ -246,7 +248,13 @@ const makeFacts = (n, focus = null) => ({
 export const bigOLesson = {
   id: 'big-o',
   title: 'Big-O Notation',
-  createScene: (container) => createBigOScene(container),
+  createScene: (container) =>
+    createCompare16Scene(
+      container,
+      (c) => createBigO3DScene(c),
+      (c) => createBigOScene(c),
+      'big-o'
+    ),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('Steps taken')],
   steps: [
     {

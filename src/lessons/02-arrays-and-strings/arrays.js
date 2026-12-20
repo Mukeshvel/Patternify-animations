@@ -13,6 +13,8 @@ import {
   valueBlockMarkup,
 } from '../../engine/shapes.js';
 import { createCodeCard, createStepCard } from '../../ui/cards.js';
+import { createArrays3DScene } from '../16-arrays-3d/_scenes/arrays.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 
 const FLOOR_Z = -30;
 const CAPACITY = 7;
@@ -383,7 +385,13 @@ append(x):
 export const arraysLesson = {
   id: 'arrays',
   title: 'Arrays',
-  createScene: (container) => createArraysScene(container, ARRAY_VALUES),
+  createScene: (container) =>
+    createCompare16Scene(
+      container,
+      (c) => createArrays3DScene(c),
+      (c) => createArraysScene(c, ARRAY_VALUES),
+      'arrays'
+    ),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createCostCard],
   steps: [
     {

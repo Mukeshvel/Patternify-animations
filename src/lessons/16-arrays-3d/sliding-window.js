@@ -5,6 +5,4 @@ import { createCompare16Scene } from './_compare16.js';
 export const lab16SlidingWindowLesson = {
   ...slidingWindowLesson,
   id: 'lab16-sliding-window',
-  createScene: (container) =>
-    createCompare16Scene(container, createSlidingWindow3DScene, slidingWindowLesson.createScene),
 };

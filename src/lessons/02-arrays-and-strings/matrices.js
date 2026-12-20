@@ -1,4 +1,6 @@
 import { createTableScene } from './_scene.js';
+import { createMatrices3DScene } from '../16-arrays-3d/_scenes/matrices.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 import { createStepCard, createFactsCard } from '../../ui/cards.js';
 
 const ROWS = 3;
@@ -12,12 +14,19 @@ const colCells = (c) => Array.from({ length: ROWS }, (_, r) => `${r},${c}`);
 export const matricesLesson = {
   id: "matrices",
   title: "2D Arrays",
-  createScene: (container) => createTableScene(container, {
-    rows: ROWS,
-    cols: COLS,
-    across: ['0', '1', '2', '3'],
-    down: ['row 0', 'row 1', 'row 2'],
-  }),
+  createScene: (container) =>
+    createCompare16Scene(
+      container,
+      (c) => createMatrices3DScene(c),
+      (c) =>
+        createTableScene(c, {
+          rows: ROWS,
+          cols: COLS,
+          across: ['0', '1', '2', '3'],
+          down: ['row 0', 'row 1', 'row 2'],
+        }),
+      'matrices'
+    ),
   cards: [createStepCard, createFactsCard("Finding a cell")],
   steps: [
   {

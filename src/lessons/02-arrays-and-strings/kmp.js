@@ -1,5 +1,7 @@
 import { createCodeCard, createFactsCard, createStepCard } from '../../ui/cards.js';
 import { createRowScene } from './_scene.js';
+import { createStringSearch3DScene } from '../16-arrays-3d/_scenes/pattern-matching.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 
 const TEXT = [...'ABABAC'];
 const PATTERN = [...'ABAC'];
@@ -41,7 +43,13 @@ const makeFacts = (startAt, compared, note) => ({
 export const kmpLesson = {
   id: 'kmp',
   title: 'KMP Search',
-  createScene: (container) => createRowScene(container, { values: VALUES, cells: TEXT.length, behind: { cells: TEXT.length } }),
+  createScene: (container) =>
+    createCompare16Scene(
+      container,
+      (c) => createStringSearch3DScene(c, { title: 'KMP Search' }),
+      (c) => createRowScene(c, { values: VALUES, cells: TEXT.length, behind: { cells: TEXT.length } }),
+      'kmp'
+    ),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('The search')],
   steps: [
     {
