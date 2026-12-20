@@ -214,7 +214,7 @@ export function createGraph3DScene(container, { nodes, edges, directed = false, 
   });
 
   curBadge = createPointerBadge3D(studio, redrawQueue, { label: 'cur', color: 0xd97706, width: 0.92, mono: true, stemLen: 0.3 });
-  sayBadge = createPointerBadge3D(studio, redrawQueue, { label: 'found', color: 0x059669, width: 1.15, mono: true, stemLen: 0.3 });
+  sayBadge = createPointerBadge3D(studio, redrawQueue, { label: 'found', color: 0x059669, width: 1.85, mono: false, stemLen: 0.3 });
   curBadge.visible = false;
   sayBadge.visible = false;
 
@@ -596,11 +596,14 @@ export function createGrid3DScene(container, { rows, cols, across = [], down = [
     }
   }
 
+  const gridSayBadge = createPointerBadge3D(studio, redrawQueue, { label: 'note', color: 0x059669, width: 2.05, mono: false, stemLen: 0.3 });
+  gridSayBadge.visible = false;
+
   studio.compile();
 
   return {
     show(state = {}) {
-      const { cells = {}, values = {}, lit = [], found = [], dim = [] } = state;
+      const { cells = {}, values = {}, lit = [], found = [], dim = [], say = null } = state;
       const valMap = Object.keys(cells).length ? cells : values;
       const litSet = new Set(lit);
       const foundSet = new Set(found);
@@ -631,8 +634,17 @@ export function createGrid3DScene(container, { rows, cols, across = [], down = [
         else cell.role = 'base';
       });
 
+      if (say && say.at && cellMap.has(say.at)) {
+        const sc = cellMap.get(say.at);
+        if (say.text) gridSayBadge.setLabel(say.text);
+        gridSayBadge.visible = true;
+        gridSayBadge.position.set(sc.grp.position.x, DECK_Y + 1.55, sc.grp.position.z);
+      } else {
+        gridSayBadge.visible = false;
+      }
+
       studio.setReadout(
-        `<span>grid = <strong>${rows}×${cols}</strong></span>`,
+        `<span>grid = <strong>${rows}×${cols}</strong>${say?.text ? ` · <strong style="color:#059669;">${say.text}</strong>` : ''}</span>`,
         `<span>filled = <strong>${Object.keys(valMap).length}</strong></span>`
       );
       studio.requestRender();
