@@ -991,6 +991,7 @@ export function createRecursion3DScene(container, config = {}) {
           const target = new THREE.Vector3(0, DECK_Y + i * STACK_STEP_Y, 0);
           const wasVis = b.visible;
           b.visible = true;
+          b.hideOnArrive = false;
           if (intro || !animate) {
             b.group.position.copy(target);
             b.startPos.copy(target);
