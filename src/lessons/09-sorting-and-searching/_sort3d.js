@@ -218,6 +218,9 @@ export function createArraySort3DScene(container, { values, cells, face = null, 
 
   const markerBadges = new Map();
   let sayBadge;
+  const bandFrames = [];
+  let scriptTimer = 0;
+  let showToken = 0;
 
   const studio = initPedestal(
     container,
@@ -266,14 +269,34 @@ export function createArraySort3DScene(container, { values, cells, face = null, 
     markerBadges.set(m, { badge, tier: idx });
   });
 
-  sayBadge = createPointerBadge3D(studio, redrawQueue, { label: 'pivot', color: 0x7c3aed, width: 1.05, mono: true, stemLen: 0.28 });
+  sayBadge = createPointerBadge3D(studio, redrawQueue, { label: 'pivot', color: 0x7c3aed, width: 1.85, mono: false, stemLen: 0.28 });
   sayBadge.visible = false;
+
+  [0x6d28d9, 0x0f766e].forEach((hex) => {
+    const grp = new THREE.Group();
+    const box = new THREE.Mesh(
+      studio.track(new THREE.BoxGeometry(1, 0.14, 1.56)),
+      studio.track(new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.18, depthWrite: false }))
+    );
+    const edges = new THREE.LineSegments(
+      studio.track(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 0.14, 1.56))),
+      studio.track(new THREE.LineBasicMaterial({ color: hex, transparent: true, opacity: 0.85 }))
+    );
+    grp.add(box, edges);
+    grp.visible = false;
+    scene.add(grp);
+    bandFrames.push(grp);
+  });
 
   studio.compile();
 
   return {
     show(state = {}, { animate = true, intro = false } = {}) {
-      const { row = [], piles = [], held = null, marks = {}, lit = [], found = [], dim = [], say = null } = state;
+      showToken += 1;
+      const myToken = showToken;
+      window.clearTimeout(scriptTimer);
+
+      const { row = [], piles = [], held = null, marks = {}, bands = [], lit = [], found = [], dim = [], say = null, script = [] } = state;
       const litSet = new Set(lit);
       const foundSet = new Set(found);
       const dimSet = new Set(dim);
@@ -362,13 +385,55 @@ export function createArraySort3DScene(container, { values, cells, face = null, 
         sayBadge.visible = false;
       }
 
+      bandFrames.forEach((bf, idx) => {
+        const b = bands[idx];
+        if (Array.isArray(b) && b.length === 2) {
+          const [l, r] = b;
+          const cx = (frontSlotX(l) + frontSlotX(r)) / 2;
+          const spanW = Math.max(1.4, (r - l) * PITCH + 1.52);
+          bf.visible = true;
+          bf.scale.set(spanW, 1, 1);
+          bf.position.set(cx, DECK_Y + 0.04, FRONT_Z);
+        } else {
+          bf.visible = false;
+        }
+      });
+
+      // Play intermediate script highlights/say annotations if present
+      const scriptSays = animate && !intro ? script.map((s) => s?.targets?.say).filter((sy) => sy?.text) : [];
+      if (scriptSays.length > 0) {
+        let sIdx = 0;
+        const stepS = () => {
+          if (myToken !== showToken) return;
+          const sy = scriptSays[sIdx];
+          sayBadge.setLabel(sy.text);
+          sayBadge.visible = true;
+          if (typeof sy.over === 'number') sayBadge.position.set(frontSlotX(sy.over), DECK_Y + 1.65, FRONT_Z);
+          studio.requestRender();
+          if (sIdx < scriptSays.length - 1) {
+            sIdx++;
+            scriptTimer = window.setTimeout(stepS, 420);
+          } else if (!say) {
+            scriptTimer = window.setTimeout(() => {
+              if (myToken !== showToken) return;
+              sayBadge.visible = false;
+              studio.requestRender();
+            }, 600);
+          }
+        };
+        stepS();
+      }
+
+      const bandStr = bands.length ? ` · [${bands.map(([l, r]) => `${l}..${r}`).join(', ')}]` : '';
       studio.setReadout(
-        `<span>cells = <strong>${cells}</strong></span>`,
-        `<span>active = <strong>${targets.size}</strong></span>`
+        `<span>cells = <strong>${cells}</strong>${bandStr}</span>`,
+        `<span>${say?.text ? say.text : `active = <strong>${targets.size}</strong>`}</span>`
       );
       studio.requestRender();
     },
     destroy() {
+      showToken += 1;
+      window.clearTimeout(scriptTimer);
       studio.dispose();
     },
   };
