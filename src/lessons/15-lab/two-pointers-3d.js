@@ -1,9 +1,9 @@
 import * as THREE from 'three';
+import { createStandingIndexMarkers } from '../16-arrays-3d/_array3d.js';
 import {
   createCeramicMaps,
   createChamferedRectGeometry,
   createContactShadowTexture,
-  createIndexStripTexture,
   createLabelTexture,
   createPointerBadge3D,
   createStudio3D,
@@ -17,11 +17,11 @@ const DECK_TOP_Y = 0.6;
 const BAY_PAD_H = 0.055;
 
 const PALETTES = {
-  neutral: { body: new THREE.Color('#6366F1'), cap: new THREE.Color('#4338CA'), collar: new THREE.Color('#312E81') },
-  left: { body: new THREE.Color('#0EA5E9'), cap: new THREE.Color('#0284C7'), collar: new THREE.Color('#0369A1') },
-  right: { body: new THREE.Color('#EC4899'), cap: new THREE.Color('#BE185D'), collar: new THREE.Color('#9D174D') },
-  found: { body: new THREE.Color('#10B981'), cap: new THREE.Color('#047857'), collar: new THREE.Color('#065F46') },
-  out: { body: new THREE.Color('#64748B'), cap: new THREE.Color('#475569'), collar: new THREE.Color('#334155') },
+  neutral: { body: new THREE.Color('#2563EB'), cap: new THREE.Color('#1D4ED8'), collar: new THREE.Color('#1E3A8A') },
+  left: { body: new THREE.Color('#06B6D4'), cap: new THREE.Color('#0891B2'), collar: new THREE.Color('#155E75') },
+  right: { body: new THREE.Color('#EC4899'), cap: new THREE.Color('#DB2777'), collar: new THREE.Color('#9D174D') },
+  found: { body: new THREE.Color('#10B981'), cap: new THREE.Color('#059669'), collar: new THREE.Color('#065F46') },
+  out: { body: new THREE.Color('#475569'), cap: new THREE.Color('#334155'), collar: new THREE.Color('#1E293B') },
 };
 
 export function createTwoPointers3DScene(container, { values, target }) {
@@ -142,20 +142,12 @@ export function createTwoPointers3DScene(container, { values, target }) {
 
   createStudioPedestal(studio, { width: platformW, depth: platformD, deckColor: 0xc7d2fe, plinthColor: 0x334155 });
 
-  const idxTex = createIndexStripTexture(
+  createStandingIndexMarkers(
+    studio,
+    redrawQueue,
     values.map((_, i) => i),
-    PITCH,
-    indexPlateW,
-    maxAniso
+    { getPos: (i) => new THREE.Vector3(slotX(i), 0.02, platformD / 2 + 0.46) }
   );
-  track(idxTex.texture);
-  redrawQueue.push(idxTex.redraw);
-  const indexPlate = new THREE.Mesh(
-    track(new THREE.BoxGeometry(indexPlateW, 0.016, 0.56)),
-    track(new THREE.MeshStandardMaterial({ map: idxTex.texture, roughness: 0.42, metalness: 0.22 }))
-  );
-  indexPlate.position.set(0, DECK_TOP_Y + 0.008, 1.32);
-  scene.add(indexPlate);
 
   // Blocks
   const collarGeo = track(createChamferedRectGeometry(BLOCK_W + 0.14, BAY_PAD_H, BLOCK_D + 0.14, 0.04, 0.008));

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createCeramicMaps, createChamferedRectGeometry, createContactShadowTexture, createLabelTexture, createPointerBadge3D, createStudio3D, createStudioPedestal } from '../../15-lab/_studio3d.js';
-import { ARRAY3D_PALETTES } from '../_array3d.js';
+import { ARRAY3D_PALETTES, createStandingIndexMarkers } from '../_array3d.js';
 
 const ROWS = 3;
 const COLS = 4;
@@ -84,6 +84,24 @@ export function createMatrices3DScene(container) {
 
   createStudioPedestal(studio, { width: platformW, depth: platformD, deckColor: 0xc7d2fe, plinthColor: 0x334155 });
 
+  // Standing column indices (0..3) outside front edge & row labels (r0..r2) outside left edge
+  createStandingIndexMarkers(
+    studio,
+    redrawQueue,
+    Array.from({ length: COLS }, (_, c) => c),
+    { getPos: (c) => new THREE.Vector3((c - (COLS - 1) / 2) * PITCH, 0.02, platformD / 2 + 0.48) }
+  );
+  createStandingIndexMarkers(
+    studio,
+    redrawQueue,
+    Array.from({ length: ROWS }, (_, r) => `r${r}`),
+    {
+      getPos: (r) => new THREE.Vector3(-(platformW / 2 + 0.56), 0.02, (r - (ROWS - 1) / 2) * PITCH),
+      rotY: -Math.PI / 2,
+      plaqueW: 0.78,
+    }
+  );
+
   for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) {
       const id = `${r},${c}`;
@@ -149,7 +167,7 @@ export function createMatrices3DScene(container) {
           cell.role = 'emerald';
           cell.lifted = true;
         } else if (litSet.has(id)) {
-          cell.role = 'sky';
+          cell.role = 'amber';
           cell.lifted = true;
         } else {
           cell.role = 'indigo';

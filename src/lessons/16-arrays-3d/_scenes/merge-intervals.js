@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createCeramicMaps, createChamferedRectGeometry, createContactShadowTexture, createIndexStripTexture, createLabelTexture, createPointerBadge3D, createStudio3D, createStudioPedestal } from '../../15-lab/_studio3d.js';
-import { ARRAY3D_PALETTES } from '../_array3d.js';
+import { ARRAY3D_PALETTES, createStandingIndexMarkers } from '../_array3d.js';
 
 const ROWS = 4;
 const COLS = 8;
@@ -89,31 +89,21 @@ export function createMergeIntervals3DScene(container) {
 
   createStudioPedestal(studio, { width: platformW, depth: platformD, deckColor: 0xc7d2fe, plinthColor: 0x334155 });
 
-  const idxTex = createIndexStripTexture(
-    Array.from({ length: COLS }, (_, i) => i),
-    PITCH,
-    COLS * PITCH + 0.2,
-    maxAniso
-  );
-  track(idxTex.texture);
-  redrawQueue.push(idxTex.redraw);
-
-  const idxPlate = new THREE.Mesh(
-    track(new THREE.BoxGeometry(COLS * PITCH + 0.2, 0.02, 0.6)),
-    track(new THREE.MeshStandardMaterial({ map: idxTex.texture, roughness: 0.38, metalness: 0.18 }))
-  );
-  idxPlate.position.set(0, 0.612, platformD / 2 - 0.55);
-  scene.add(idxPlate);
-
-  const frontApron = new THREE.Mesh(
-    track(new THREE.PlaneGeometry(COLS * PITCH + 0.2, 0.28)),
-    track(new THREE.MeshBasicMaterial({ map: idxTex.texture, polygonOffset: true, polygonOffsetFactor: -1 }))
-  );
-  frontApron.position.set(0, 0.24, platformD / 2 + 0.03);
-  scene.add(frontApron);
-
   const slotX = (c) => (c - (COLS - 1) / 2) * PITCH;
-  const slotZ = (r) => (r - (ROWS - 1) / 2) * PITCH - 0.3;
+  const slotZ = (r) => (r - (ROWS - 1) / 2) * PITCH;
+
+  // Standing timeline numbers (0..7) outside front edge & row labels (A, B, C, out) outside left edge
+  createStandingIndexMarkers(
+    studio,
+    redrawQueue,
+    Array.from({ length: COLS }, (_, i) => i),
+    { getPos: (i) => new THREE.Vector3(slotX(i), 0.02, platformD / 2 + 0.48) }
+  );
+  createStandingIndexMarkers(studio, redrawQueue, ['A', 'B', 'C', 'out'], {
+    getPos: (r) => new THREE.Vector3(-(platformW / 2 + 0.56), 0.02, slotZ(r)),
+    rotY: -Math.PI / 2,
+    plaqueW: 0.78,
+  });
 
   // Visible recessed cell slots for every (r, c) so empty slots (like column 5) are clearly visible!
   const slotGeo = track(new THREE.PlaneGeometry(CELL_SIZE + 0.08, CELL_SIZE + 0.08));
@@ -209,13 +199,16 @@ export function createMergeIntervals3DScene(container) {
         }
 
         if (foundSet.has(id)) {
-          cell.role = 'teal';
+          cell.role = 'emerald';
           cell.lifted = true;
         } else if (litSet.has(id)) {
-          cell.role = 'sky';
+          cell.role = 'amber';
           cell.lifted = true;
         } else if (cell.r === 3) {
-          cell.role = 'emerald';
+          cell.role = 'teal';
+          cell.lifted = false;
+        } else if (cell.r === 2) {
+          cell.role = 'pink';
           cell.lifted = false;
         } else if (cell.r === 1) {
           cell.role = 'violet';

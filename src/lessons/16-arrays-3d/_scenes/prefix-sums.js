@@ -85,14 +85,14 @@ export function createPrefixSums3DScene(container) {
         }
 
         for (let i = 0; i < totals; i++) {
-          let role = recap ? 'teal' : 'sky';
+          let role = recap ? 'emerald' : 'sky';
           if (query) {
-            if (i === qEnd) role = 'teal';
+            if (i === qEnd) role = 'emerald';
             else if (qStart > 0 && i === qStart - 1) role = 'amber';
           }
           const isFresh = i >= prevTotals;
           layout.set(`t${i}`, {
-            pos: new THREE.Vector3(backTrack.slotX(i), backTrack.deckY + (role === 'teal' || role === 'amber' ? 0.14 : 0), -2.0),
+            pos: new THREE.Vector3(backTrack.slotX(i), backTrack.deckY + (role === 'emerald' || role === 'amber' ? 0.14 : 0), -2.0),
             role,
             dropFromY: isFresh ? backTrack.deckY + 1.8 : undefined,
             delay: isFresh ? i * 0.14 : 0,

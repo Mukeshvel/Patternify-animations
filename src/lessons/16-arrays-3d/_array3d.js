@@ -10,24 +10,69 @@ import {
 
 export const ARRAY3D_PALETTES = {
   neutral: { body: new THREE.Color('#64748B'), cap: new THREE.Color('#475569'), collar: new THREE.Color('#334155') },
-  indigo: { body: new THREE.Color('#6366F1'), cap: new THREE.Color('#4338CA'), collar: new THREE.Color('#312E81') },
-  violet: { body: new THREE.Color('#8B5CF6'), cap: new THREE.Color('#6D28D9'), collar: new THREE.Color('#4C1D95') },
-  sky: { body: new THREE.Color('#0EA5E9'), cap: new THREE.Color('#0284C7'), collar: new THREE.Color('#0369A1') },
-  teal: { body: new THREE.Color('#0D9488'), cap: new THREE.Color('#0F766E'), collar: new THREE.Color('#115E59') },
-  emerald: { body: new THREE.Color('#10B981'), cap: new THREE.Color('#059669'), collar: new THREE.Color('#047857') },
-  amber: { body: new THREE.Color('#EA580C'), cap: new THREE.Color('#C2410C'), collar: new THREE.Color('#9A3412') },
-  pink: { body: new THREE.Color('#EC4899'), cap: new THREE.Color('#BE185D'), collar: new THREE.Color('#9D174D') },
-  rose: { body: new THREE.Color('#F43F5E'), cap: new THREE.Color('#BE123C'), collar: new THREE.Color('#881337') },
+  indigo: { body: new THREE.Color('#2563EB'), cap: new THREE.Color('#1D4ED8'), collar: new THREE.Color('#1E3A8A') },
+  violet: { body: new THREE.Color('#9333EA'), cap: new THREE.Color('#7E22CE'), collar: new THREE.Color('#581C87') },
+  sky: { body: new THREE.Color('#06B6D4'), cap: new THREE.Color('#0891B2'), collar: new THREE.Color('#155E75') },
+  teal: { body: new THREE.Color('#14B8A6'), cap: new THREE.Color('#0D9488'), collar: new THREE.Color('#115E59') },
+  emerald: { body: new THREE.Color('#10B981'), cap: new THREE.Color('#059669'), collar: new THREE.Color('#065F46') },
+  amber: { body: new THREE.Color('#F59E0B'), cap: new THREE.Color('#D97706'), collar: new THREE.Color('#92400E') },
+  pink: { body: new THREE.Color('#EC4899'), cap: new THREE.Color('#DB2777'), collar: new THREE.Color('#9D174D') },
+  rose: { body: new THREE.Color('#EF4444'), cap: new THREE.Color('#DC2626'), collar: new THREE.Color('#991B1B') },
   dim: { body: new THREE.Color('#475569'), cap: new THREE.Color('#334155'), collar: new THREE.Color('#1E293B') },
 };
 
 const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
-export function createTrackWithIndices(studio, redrawQueue, { count, pitch = 1.6, z = 0, labels = null, deckColor = 0xc7d2fe }) {
+export function createStandingIndexMarkers(
+  studio,
+  redrawQueue,
+  labels,
+  { getPos, rotY = 0, plaqueW = 0.64, plaqueH = 0.44, bgColor = 0x1e293b } = {}
+) {
   const { scene, maxAniso, track } = studio;
+  const boardGeo = track(createChamferedRectGeometry(plaqueW, plaqueH, 0.08, 0.08, 0.015));
+  const boardMat = track(new THREE.MeshStandardMaterial({ color: bgColor, metalness: 0.42, roughness: 0.36 }));
+  const footGeo = track(createChamferedRectGeometry(plaqueW * 0.68, 0.06, 0.24, 0.04, 0.01));
+  const footMat = track(new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.55, roughness: 0.35 }));
+
+  labels.forEach((lbl, i) => {
+    const pos = getPos(i);
+    const g = new THREE.Group();
+    g.position.copy(pos);
+    g.rotation.y = rotY;
+    scene.add(g);
+
+    const foot = new THREE.Mesh(footGeo, footMat);
+    foot.position.set(0, 0.03, 0);
+    foot.receiveShadow = true;
+    g.add(foot);
+
+    const plaque = new THREE.Group();
+    plaque.position.set(0, plaqueH / 2 + 0.06, 0);
+    plaque.rotation.x = -0.32;
+    g.add(plaque);
+
+    const card = new THREE.Mesh(boardGeo, boardMat);
+    card.castShadow = true;
+    plaque.add(card);
+
+    const tex = createLabelTexture(String(lbl), '#F8FAFC', { fontSize: 132, mono: true, maxAniso });
+    track(tex.texture);
+    redrawQueue.push(tex.redraw);
+
+    const decal = new THREE.Mesh(
+      track(new THREE.PlaneGeometry(plaqueW * 0.88, plaqueH * 0.86)),
+      track(new THREE.MeshBasicMaterial({ map: tex.texture, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }))
+    );
+    decal.position.set(0, 0, 0.048);
+    plaque.add(decal);
+  });
+}
+
+export function createTrackWithIndices(studio, redrawQueue, { count, pitch = 1.6, z = 0, labels = null, deckColor = 0xc7d2fe }) {
+  const { scene, track } = studio;
   const platformW = count * pitch + 1.4;
-  const platformD = 3.2;
-  const indexPlateW = count * pitch + 0.2;
+  const platformD = 3.0;
 
   const contactTex = createContactShadowTexture();
   track(contactTex);
@@ -40,37 +85,33 @@ export function createTrackWithIndices(studio, redrawQueue, { count, pitch = 1.6
   scene.add(shadow);
 
   createStudioPedestal(studio, { width: platformW, depth: platformD, x: 0, deckColor, plinthColor: 0x334155 });
-  // Shift pedestal group in Z if needed via a dedicated wrapper
   if (z !== 0) {
-    // Move the last 3 added pedestal meshes to z
     const children = scene.children;
     for (let i = children.length - 3; i < children.length; i++) {
       children[i].position.z = z;
     }
   }
 
-  const idxLabels = labels || Array.from({ length: count }, (_, i) => i);
-  const idxTex = createIndexStripTexture(idxLabels, pitch, indexPlateW, maxAniso);
-  track(idxTex.texture);
-  redrawQueue.push(idxTex.redraw);
-  const plate = new THREE.Mesh(
-    track(new THREE.BoxGeometry(indexPlateW, 0.02, 0.62)),
-    track(new THREE.MeshStandardMaterial({ map: idxTex.texture, roughness: 0.38, metalness: 0.18 }))
-  );
-  plate.position.set(0, 0.612, z + 1.15);
-  scene.add(plate);
+  // Subtle recessed slot pads on the board so empty cells are never blank white
+  const slotPadGeo = track(createChamferedRectGeometry(1.3, 0.04, 1.3, 0.08, 0.01));
+  const slotPadMat = track(new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.35, roughness: 0.45 }));
+  const slotX = (i) => (i - (count - 1) / 2) * pitch;
+  for (let i = 0; i < count; i++) {
+    const pad = new THREE.Mesh(slotPadGeo, slotPadMat);
+    pad.position.set(slotX(i), 0.61, z);
+    pad.receiveShadow = true;
+    scene.add(pad);
+  }
 
-  // Front vertical apron index strip so indices are crisp from low angles too
-  const frontStrip = new THREE.Mesh(
-    track(new THREE.PlaneGeometry(indexPlateW, 0.28)),
-    track(new THREE.MeshBasicMaterial({ map: idxTex.texture, polygonOffset: true, polygonOffsetFactor: -1 }))
-  );
-  frontStrip.position.set(0, 0.24, z + platformD / 2 + 0.03);
-  scene.add(frontStrip);
+  // Standing index markers outside the front edge of the board
+  const idxLabels = labels || Array.from({ length: count }, (_, i) => i);
+  createStandingIndexMarkers(studio, redrawQueue, idxLabels, {
+    getPos: (i) => new THREE.Vector3(slotX(i), 0.02, z + platformD / 2 + 0.46),
+  });
 
   return {
-    slotX: (i) => (i - (count - 1) / 2) * pitch,
-    deckY: 0.6,
+    slotX,
+    deckY: 0.62,
   };
 }
 
