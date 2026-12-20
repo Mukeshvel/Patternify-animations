@@ -177,7 +177,7 @@ export function createPointerBadge3D(
   return g;
 }
 
-export function createStudioPedestal(studio, { width, depth, x = 0, deckColor = 0xc7d2fe, plinthColor = 0x334155 }) {
+export function createStudioPedestal(studio, { width, depth, x = 0, deckColor = 0xeef2ff, plinthColor = 0x475569 }) {
   const { scene, track } = studio;
   const plinth = new THREE.Mesh(
     track(createChamferedRectGeometry(width, 0.34, depth, 0.16, 0.03)),
@@ -504,11 +504,11 @@ export function createStudio3D(
 
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.08;
+  renderer.toneMappingExposure = 1.22;
   renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
   renderer.shadowMap.enabled = !isSoftwareGl;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.setClearColor(0xe8ecf1, 1);
+  renderer.setClearColor(0xf1f5f9, 1);
 
   const rect = canvasHost.getBoundingClientRect();
   const initW = Math.max(1, rect.width || 680);
@@ -519,8 +519,8 @@ export function createStudio3D(
   canvasHost.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#E8ECF1');
-  scene.fog = new THREE.Fog('#E8ECF1', 36, 78);
+  scene.background = new THREE.Color('#F1F5F9');
+  scene.fog = new THREE.Fog('#F1F5F9', 38, 82);
 
   const pmremGenerator = new THREE.PMREMGenerator(renderer);
   const roomEnv = new RoomEnvironment();
@@ -566,11 +566,11 @@ export function createStudio3D(
   keyLight.shadow.radius = 3;
   scene.add(keyLight);
 
-  const fillLight = new THREE.DirectionalLight(0xdbeafe, 0.65);
+  const fillLight = new THREE.DirectionalLight(0xe0f2fe, 0.85);
   fillLight.position.set(-12, 8, 8);
   scene.add(fillLight);
 
-  const rimLight = new THREE.DirectionalLight(0xf5f0ff, 0.72);
+  const rimLight = new THREE.DirectionalLight(0xf5f3ff, 0.9);
   rimLight.position.set(-4, 10, -14);
   scene.add(rimLight);
 

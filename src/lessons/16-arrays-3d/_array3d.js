@@ -9,16 +9,16 @@ import {
 } from '../15-lab/_studio3d.js';
 
 export const ARRAY3D_PALETTES = {
-  neutral: { body: new THREE.Color('#64748B'), cap: new THREE.Color('#475569'), collar: new THREE.Color('#334155') },
-  indigo: { body: new THREE.Color('#2563EB'), cap: new THREE.Color('#1D4ED8'), collar: new THREE.Color('#1E3A8A') },
-  violet: { body: new THREE.Color('#9333EA'), cap: new THREE.Color('#7E22CE'), collar: new THREE.Color('#581C87') },
-  sky: { body: new THREE.Color('#06B6D4'), cap: new THREE.Color('#0891B2'), collar: new THREE.Color('#155E75') },
-  teal: { body: new THREE.Color('#14B8A6'), cap: new THREE.Color('#0D9488'), collar: new THREE.Color('#115E59') },
-  emerald: { body: new THREE.Color('#10B981'), cap: new THREE.Color('#059669'), collar: new THREE.Color('#065F46') },
-  amber: { body: new THREE.Color('#F59E0B'), cap: new THREE.Color('#D97706'), collar: new THREE.Color('#92400E') },
-  pink: { body: new THREE.Color('#EC4899'), cap: new THREE.Color('#DB2777'), collar: new THREE.Color('#9D174D') },
-  rose: { body: new THREE.Color('#EF4444'), cap: new THREE.Color('#DC2626'), collar: new THREE.Color('#991B1B') },
-  dim: { body: new THREE.Color('#475569'), cap: new THREE.Color('#334155'), collar: new THREE.Color('#1E293B') },
+  neutral: { body: new THREE.Color('#64748B'), cap: new THREE.Color('#94A3B8'), collar: new THREE.Color('#475569') },
+  indigo: { body: new THREE.Color('#3B82F6'), cap: new THREE.Color('#60A5FA'), collar: new THREE.Color('#2563EB') },
+  violet: { body: new THREE.Color('#8B5CF6'), cap: new THREE.Color('#A78BFA'), collar: new THREE.Color('#7C3AED') },
+  sky: { body: new THREE.Color('#0EA5E9'), cap: new THREE.Color('#38BDF8'), collar: new THREE.Color('#0284C7') },
+  teal: { body: new THREE.Color('#14B8A6'), cap: new THREE.Color('#2DD4BF'), collar: new THREE.Color('#0D9488') },
+  emerald: { body: new THREE.Color('#10B981'), cap: new THREE.Color('#34D399'), collar: new THREE.Color('#059669') },
+  amber: { body: new THREE.Color('#F59E0B'), cap: new THREE.Color('#FBBF24'), collar: new THREE.Color('#D97706') },
+  pink: { body: new THREE.Color('#EC4899'), cap: new THREE.Color('#F472B6'), collar: new THREE.Color('#DB2777') },
+  rose: { body: new THREE.Color('#F43F5E'), cap: new THREE.Color('#FB7185'), collar: new THREE.Color('#E11D48') },
+  dim: { body: new THREE.Color('#64748B'), cap: new THREE.Color('#94A3B8'), collar: new THREE.Color('#475569') },
 };
 
 const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);

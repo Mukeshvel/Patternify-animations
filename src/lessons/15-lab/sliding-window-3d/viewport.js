@@ -133,11 +133,11 @@ export function createSlidingWindow3DScene(container) {
 
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.08;
+  renderer.toneMappingExposure = 1.22;
   renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
   renderer.shadowMap.enabled = !isSoftwareGl;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.setClearColor(0xe8ecf1, 1);
+  renderer.setClearColor(0xf1f5f9, 1);
 
   const rect = canvasHost.getBoundingClientRect();
   const initW = Math.max(1, rect.width || 680);
@@ -151,8 +151,8 @@ export function createSlidingWindow3DScene(container) {
   canvasHost.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#E8ECF1');
-  scene.fog = new THREE.Fog('#E8ECF1', 36, 78);
+  scene.background = new THREE.Color('#F1F5F9');
+  scene.fog = new THREE.Fog('#F1F5F9', 38, 82);
 
   const pmremGenerator = new THREE.PMREMGenerator(renderer);
   const roomEnv = new RoomEnvironment();
