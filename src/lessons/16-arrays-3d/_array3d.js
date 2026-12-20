@@ -68,7 +68,7 @@ export function createStandingIndexMarkers(
       ctx.stroke();
 
       ctx.fillStyle = '#FFFFFF';
-      const px = str.length <= 2 ? 104 : str.length <= 3 ? 84 : 68;
+      const px = str.length <= 2 ? 104 : str.length <= 4 ? 76 : Math.max(44, Math.floor(210 / (str.length * 0.56)));
       ctx.font = `800 ${px}px ui-monospace, SFMono-Regular, Menlo, monospace`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -88,7 +88,8 @@ export function createStandingIndexMarkers(
       track(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: true, depthWrite: false }))
     );
     sprite.position.set(0, 0.68, 0);
-    sprite.scale.set(str.length > 2 ? plaqueW * 1.25 : plaqueW, plaqueH, 1);
+    const wScale = str.length > 3 ? Math.max(plaqueW * 1.25, Math.min(1.6, str.length * 0.2)) : str.length > 2 ? plaqueW * 1.25 : plaqueW;
+    sprite.scale.set(wScale, plaqueH, 1);
     sprite.renderOrder = 14;
     g.add(sprite);
   });

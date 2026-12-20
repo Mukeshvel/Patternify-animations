@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createStandingIndexMarkers } from '../16-arrays-3d/_array3d.js';
 import {
   createCeramicMaps,
   createChamferedRectGeometry,
@@ -204,18 +205,12 @@ function addCellPads(studio, redrawQueue, count, pitch, z, { rows = 1, maxAniso 
       scene.add(pad);
     }
   }
-  for (let i = 0; i < count; i++) {
-    const lbl = createLabelTexture(String(i), '#0F172A', { maxAniso, mono: true });
-    track(lbl.texture);
-    redrawQueue.push(lbl.redraw);
-    const plane = new THREE.Mesh(
-      track(new THREE.PlaneGeometry(0.5, 0.5)),
-      track(new THREE.MeshBasicMaterial({ map: lbl.texture, transparent: true, depthWrite: false }))
-    );
-    plane.rotation.x = -Math.PI / 2;
-    plane.position.set(slotX(i), DECK_Y + 0.015, z + 1.05);
-    scene.add(plane);
-  }
+  createStandingIndexMarkers(
+    studio,
+    redrawQueue,
+    Array.from({ length: count }, (_, i) => i),
+    { getPos: (i) => new THREE.Vector3(slotX(i), 0.02, z + (z < 0 ? 1.35 : 1.75)) }
+  );
   return slotX;
 }
 

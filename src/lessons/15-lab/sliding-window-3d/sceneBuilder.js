@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createStandingIndexMarkers } from '../../16-arrays-3d/_array3d.js';
 
 export const TRACK_CONFIG = {
   count: 7,
@@ -292,41 +293,12 @@ export function buildSlidingWindowScene(values, textures, isSoftwareGl) {
     platformGroup.add(div);
   }
 
-  const indexPlateGeo = track(new THREE.BoxGeometry(indexPlateWidth, 0.016, 0.58));
-  const indexPlateMat = track(
-    new THREE.MeshStandardMaterial({
-      map: textures.indexPlateTexture,
-      roughness: 0.42,
-      metalness: 0.22,
-      polygonOffset: true,
-      polygonOffsetFactor: -1,
-      polygonOffsetUnits: -1,
-    })
+  createStandingIndexMarkers(
+    { scene: platformGroup, maxAniso: 4, track },
+    [],
+    values.map((_, i) => i),
+    { getPos: (i) => new THREE.Vector3(getSlotX(i), 0.02, platformDepth / 2 + 0.62) }
   );
-  const indexPlateMesh = new THREE.Mesh(indexPlateGeo, [
-    midAnodizedMat,
-    midAnodizedMat,
-    indexPlateMat,
-    midAnodizedMat,
-    midAnodizedMat,
-    midAnodizedMat,
-  ]);
-  indexPlateMesh.position.set(0, deckTopY + 0.008, 1.44);
-  indexPlateMesh.receiveShadow = true;
-  platformGroup.add(indexPlateMesh);
-
-  const frontVerticalIndexGeo = track(new THREE.PlaneGeometry(indexPlateWidth, 0.24));
-  const frontVerticalIndexMat = track(
-    new THREE.MeshBasicMaterial({
-      map: textures.indexPlateTexture,
-      polygonOffset: true,
-      polygonOffsetFactor: -1,
-      polygonOffsetUnits: -1,
-    })
-  );
-  const frontVerticalIndex = new THREE.Mesh(frontVerticalIndexGeo, frontVerticalIndexMat);
-  frontVerticalIndex.position.set(0, 0.255, platformDepth / 2 + 0.026);
-  platformGroup.add(frontVerticalIndex);
 
   const rearScaleGeo = track(new THREE.BoxGeometry(indexPlateWidth, 0.016, 0.36));
   const rearScaleMat = track(

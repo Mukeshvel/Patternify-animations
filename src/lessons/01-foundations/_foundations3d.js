@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createStandingIndexMarkers } from '../16-arrays-3d/_array3d.js';
 import {
   createCeramicMaps,
   createChamferedRectGeometry,
@@ -102,17 +103,10 @@ export function createBigO3DScene(container) {
     pad.position.set(l.x, DECK_Y - 0.06, 0);
     pad.receiveShadow = true;
     scene.add(pad);
-
-    const lbl = createLabelTexture(l.label, '#0F172A', { maxAniso, mono: true });
-    track(lbl.texture);
-    redrawQueue.push(lbl.redraw);
-    const pl = new THREE.Mesh(
-      track(new THREE.PlaneGeometry(1.65, 0.48)),
-      track(new THREE.MeshBasicMaterial({ map: lbl.texture, transparent: true, depthWrite: false }))
-    );
-    pl.rotation.x = -Math.PI / 2;
-    pl.position.set(l.x, DECK_Y + 0.015, 1.78);
-    scene.add(pl);
+  });
+  createStandingIndexMarkers(studio, redrawQueue, lanes.map((l) => l.label), {
+    getPos: (i) => new THREE.Vector3(lanes[i].x, 0.02, 2.7 + 0.56),
+    plaqueW: 1.05,
   });
 
   studio.compile();
@@ -376,18 +370,11 @@ export function createMemory3DScene(container, config = {}) {
     pad.receiveShadow = true;
     scene.add(pad);
     padMeshes.push(pad);
-
-    const lbl = createLabelTexture(String(addresses[i]), '#0F172A', { maxAniso, mono: true });
-    track(lbl.texture);
-    redrawQueue.push(lbl.redraw);
-    const pl = new THREE.Mesh(
-      track(new THREE.PlaneGeometry(0.85, 0.42)),
-      track(new THREE.MeshBasicMaterial({ map: lbl.texture, transparent: true, depthWrite: false }))
-    );
-    pl.rotation.x = -Math.PI / 2;
-    pl.position.set(x, DECK_Y + 0.015, 1.15);
-    scene.add(pl);
   }
+  createStandingIndexMarkers(studio, redrawQueue, addresses, {
+    getPos: (i) => new THREE.Vector3(slotX(i), 0.02, 2.6 + 0.56),
+    plaqueW: 0.78,
+  });
 
   for (const [name, cellIdx] of Object.entries(nameDefs)) {
     const isPtr = Object.values(blockDefs).some((b) => b.pointer && b.cell === cellIdx);

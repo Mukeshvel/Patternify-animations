@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createStandingIndexMarkers } from '../16-arrays-3d/_array3d.js';
 import {
   createCeramicMaps,
   createChamferedRectGeometry,
@@ -648,18 +649,13 @@ export function createArrayCells3DScene(container, { values, cells = 6, markers 
     pad.position.set(x, DECK_Y - 0.06, 0);
     pad.receiveShadow = true;
     scene.add(pad);
-
-    const idxLbl = createLabelTexture(String(i), '#0F172A', { maxAniso, mono: true });
-    track(idxLbl.texture);
-    redrawQueue.push(idxLbl.redraw);
-    const idxPlane = new THREE.Mesh(
-      track(new THREE.PlaneGeometry(0.54, 0.54)),
-      track(new THREE.MeshBasicMaterial({ map: idxLbl.texture, transparent: true, depthWrite: false }))
-    );
-    idxPlane.rotation.x = -Math.PI / 2;
-    idxPlane.position.set(x, DECK_Y + 0.015, 1.25);
-    scene.add(idxPlane);
   }
+  createStandingIndexMarkers(
+    studio,
+    redrawQueue,
+    Array.from({ length: cells }, (_, i) => i),
+    { getPos: (i) => new THREE.Vector3(slotX(i), 0.02, 2.6 + 0.56) }
+  );
 
   // Wrap-around arrow from last cell back to cell 0 for Circular Buffer
   if (!isWindow) {

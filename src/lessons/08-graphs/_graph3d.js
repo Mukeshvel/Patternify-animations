@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createStandingIndexMarkers } from '../16-arrays-3d/_array3d.js';
 import {
   createCeramicMaps,
   createChamferedRectGeometry,
@@ -522,30 +523,12 @@ export function createGrid3DScene(container, { rows, cols, across = [], down = [
   const bodyGeo = track(createChamferedRectGeometry(1.34, 0.62, 1.34, 0.12, 0.022));
   const capGeo = track(createChamferedRectGeometry(1.2, 0.04, 1.2, 0.08, 0.012));
 
-  across.forEach((lbl, c) => {
-    const tex = createLabelTexture(String(lbl), '#0F172A', { maxAniso, mono: true });
-    track(tex.texture);
-    redrawQueue.push(tex.redraw);
-    const pl = new THREE.Mesh(
-      track(new THREE.PlaneGeometry(0.95, 0.42)),
-      track(new THREE.MeshBasicMaterial({ map: tex.texture, transparent: true, depthWrite: false }))
-    );
-    pl.rotation.x = -Math.PI / 2;
-    pl.position.set(slotX(c), DECK_Y + 0.02, slotZ(rows - 1) + 1.15);
-    scene.add(pl);
+  createStandingIndexMarkers(studio, redrawQueue, across, {
+    getPos: (c) => new THREE.Vector3(slotX(c), 0.02, pedD / 2 + 0.58),
   });
-
-  down.forEach((lbl, r) => {
-    const tex = createLabelTexture(String(lbl), '#0F172A', { maxAniso, mono: true });
-    track(tex.texture);
-    redrawQueue.push(tex.redraw);
-    const pl = new THREE.Mesh(
-      track(new THREE.PlaneGeometry(1.45, 0.42)),
-      track(new THREE.MeshBasicMaterial({ map: tex.texture, transparent: true, depthWrite: false }))
-    );
-    pl.rotation.x = -Math.PI / 2;
-    pl.position.set(slotX(0) - 1.65, DECK_Y + 0.02, slotZ(r));
-    scene.add(pl);
+  createStandingIndexMarkers(studio, redrawQueue, down, {
+    getPos: (r) => new THREE.Vector3(-(pedW / 2 + 0.72), 0.02, slotZ(r)),
+    plaqueW: 0.92,
   });
 
   for (let r = 0; r < rows; r++) {
