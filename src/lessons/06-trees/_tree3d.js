@@ -30,18 +30,19 @@ export function createTree3DScene(container, { labels, spread = [192.5, 96.25] }
   const branchGroup = new THREE.Group();
   let branchDisposables = [];
 
-  const scaleSpread = spread.map((s) => s * 0.022);
-  const DEPTH_Z = 2.05;
-
-  const pathToPos = (path) => {
+  const baseSpread = spread;
+  const pathToPos = (path, activeSpread = baseSpread) => {
     if (typeof path !== 'string') return new THREE.Vector3(0, DECK_Y, 0);
+    const mult = activeSpread.length >= 3 ? 0.0168 : 0.022;
+    const scaleSpread = activeSpread.map((s) => s * mult);
+    const depthZ = activeSpread.length >= 3 ? 1.85 : 2.05;
     let x = 0;
     for (let i = 0; i < path.length; i++) {
       const step = scaleSpread[i] ?? scaleSpread[scaleSpread.length - 1] * 0.55;
       x += path[i] === 'L' ? -step : step;
     }
-    const maxDepth = Math.max(2, spread.length);
-    const z = (path.length - maxDepth * 0.5) * DEPTH_Z;
+    const maxDepth = Math.max(2, activeSpread.length);
+    const z = (path.length - maxDepth * 0.5) * depthZ;
     return new THREE.Vector3(x, DECK_Y, z);
   };
 
@@ -254,7 +255,7 @@ export function createTree3DScene(container, { labels, spread = [192.5, 96.25] }
   });
 
   curBadge = createPointerBadge3D(studio, redrawQueue, { label: 'cur', color: 0xd97706, width: 0.92, mono: true, stemLen: 0.3 });
-  sayBadge = createPointerBadge3D(studio, redrawQueue, { label: 'found', color: 0x059669, width: 1.15, mono: true, stemLen: 0.3 });
+  sayBadge = createPointerBadge3D(studio, redrawQueue, { label: 'found', color: 0x059669, width: 2.1, mono: false, stemLen: 0.3 });
   curBadge.visible = false;
   sayBadge.visible = false;
 
@@ -279,6 +280,8 @@ export function createTree3DScene(container, { labels, spread = [192.5, 96.25] }
         tree = {},
         walk = [],
         tour = null,
+        spread: stateSpread = null,
+        levels = false,
         notes = [],
         marks = {},
         lit = [],
@@ -292,6 +295,7 @@ export function createTree3DScene(container, { labels, spread = [192.5, 96.25] }
 
       // Normalize deleted/undefined nodes before layout, counting, links, and traversal (preserving '' root)
       const treeEntries = Object.entries(tree).filter(([, path]) => typeof path === 'string');
+      const activeSpread = Array.isArray(stateSpread) && stateSpread.length ? stateSpread : baseSpread;
 
       const litArr = Array.isArray(lit) ? lit : lit ? [lit] : [];
       const litSet = new Set(litArr);
@@ -306,7 +310,7 @@ export function createTree3DScene(container, { labels, spread = [192.5, 96.25] }
       const pathToId = new Map();
       const idToPath = new Map();
       treeEntries.forEach(([id, path]) => {
-        posMap.set(id, pathToPos(path));
+        posMap.set(id, pathToPos(path, activeSpread));
         pathToId.set(path, id);
         idToPath.set(id, path);
       });
@@ -432,6 +436,54 @@ export function createTree3DScene(container, { labels, spread = [192.5, 96.25] }
         sayBadge.position.set(sp.x, sp.y + 2.42, sp.z);
       } else {
         sayBadge.visible = false;
+      }
+
+      if (levels && treeEntries.length > 0) {
+        const byDepth = new Map();
+        treeEntries.forEach(([id, path]) => {
+          const d = path.length;
+          if (!byDepth.has(d)) byDepth.set(d, []);
+          byDepth.get(d).push(id);
+        });
+        [...byDepth.entries()]
+          .sort((a, b) => a[0] - b[0])
+          .forEach(([depth, dIds]) => {
+            const nums = dIds.map((id) => Number(labels[id])).filter((n) => !Number.isNaN(n));
+            const sumText =
+              nums.length === dIds.length && nums.length > 0
+                ? `${dIds.length} × ${nums[0]} = ${nums.reduce((a, b) => a + b, 0)}`
+                : `depth ${depth} (${dIds.length})`;
+            const minX = Math.min(...dIds.map((id) => posMap.get(id).x));
+            const rowZ = posMap.get(dIds[0]).z;
+
+            const canvas = document.createElement('canvas');
+            canvas.width = 320;
+            canvas.height = 88;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#0F172A';
+            ctx.beginPath();
+            ctx.roundRect(10, 10, 300, 68, 18);
+            ctx.fill();
+            ctx.lineWidth = 4;
+            ctx.strokeStyle = '#38BDF8';
+            ctx.stroke();
+            ctx.fillStyle = '#FFFFFF';
+            ctx.font = '700 32px Inter, system-ui, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(sumText, 160, 45);
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.colorSpace = THREE.SRGBColorSpace;
+            tex.anisotropy = maxAniso;
+            const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+            branchDisposables.push(tex, mat);
+            const sp = new THREE.Sprite(mat);
+            sp.scale.set(2.3, 0.63, 1);
+            sp.position.set(minX - 1.9, DECK_Y + 0.95, rowZ);
+            sp.renderOrder = 18;
+            branchGroup.add(sp);
+          });
       }
 
       if (tour && treeEntries.length > 0) {

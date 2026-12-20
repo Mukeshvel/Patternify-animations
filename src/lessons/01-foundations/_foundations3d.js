@@ -656,13 +656,19 @@ export function createMemory3DScene(container, config = {}) {
   };
 }
 
-// 3. Recursion: Call Stack of frames fact(4)..fact(1)
-export function createRecursion3DScene(container) {
+// 3. Recursion: Call Stack of frames fact(4)..fact(1) with unwinding, return values & overflow
+export function createRecursion3DScene(container, config = {}) {
+  const frames = config.frames || ['fact(4)', 'fact(3)', 'fact(2)', 'fact(1)', 'fact(0)', 'fact(−1)'];
+  const limit = config.limit ?? 4;
   const redrawQueue = [];
   const stackGroup = new THREE.Group();
   let disposables = [];
   let curBadge;
   let sayBadge;
+  let gotBadge;
+  let prevCalls = 0;
+  let anim = null;
+  let animToken = 0;
 
   const studio = initPedestal(
     container,
@@ -671,31 +677,48 @@ export function createRecursion3DScene(container) {
         { color: '#0EA5E9', label: 'Waiting frame' },
         { color: '#F59E0B', label: 'Active frame' },
         { color: '#10B981', label: 'Base / Returning' },
+        { color: '#F43F5E', label: 'Overflow' },
       ],
-      minVisibleW: 11.5,
-      minVisibleH: 8.8,
-      cameraTarget: new THREE.Vector3(0, 1.9, 0),
+      minVisibleW: 12.2,
+      minVisibleH: 10.6,
+      cameraTarget: new THREE.Vector3(0, 2.25, 0),
       ariaLabel: 'Interactive 3D recursion call stack visualization',
       onFontsReady: () => redrawQueue.forEach((fn) => fn()),
+      onStepFrame: (dt, reduced) => {
+        if (!anim) return false;
+        anim.t = reduced ? anim.dur : Math.min(anim.dur, anim.t + dt);
+        const p = anim.dur > 0 ? anim.t / anim.dur : 1;
+        anim.update(p);
+        if (p >= 1) {
+          anim = null;
+          return false;
+        }
+        return true;
+      },
     },
-    { width: 9.5, depth: 5.0 }
+    { width: 9.8, depth: 5.0 }
   );
 
   if (!studio) return { show() {}, destroy() {} };
   const { scene, maxAniso, track } = studio;
   scene.add(stackGroup);
 
+  const STEP_Y = 0.78;
+  const sleeveH = limit * STEP_Y + 0.25;
+  const sleeveMat = track(new THREE.LineBasicMaterial({ color: 0x6366f1, transparent: true, opacity: 0.45 }));
   const sleeve = new THREE.LineSegments(
-    track(new THREE.EdgesGeometry(new THREE.BoxGeometry(3.2, 3.6, 2.2))),
-    track(new THREE.LineBasicMaterial({ color: 0x6366f1, transparent: true, opacity: 0.4 }))
+    track(new THREE.EdgesGeometry(new THREE.BoxGeometry(3.2, sleeveH, 2.2))),
+    sleeveMat
   );
-  sleeve.position.set(0, DECK_Y + 1.8, 0);
+  sleeve.position.set(0, DECK_Y + sleeveH / 2, 0);
   scene.add(sleeve);
 
   curBadge = createPointerBadge3D(studio, redrawQueue, { label: 'active', color: 0xd97706, width: 1.05, mono: true, stemLen: 0.28 });
-  sayBadge = createPointerBadge3D(studio, redrawQueue, { label: 'return', color: 0x059669, width: 1.5, mono: true, stemLen: 0.28 });
+  sayBadge = createPointerBadge3D(studio, redrawQueue, { label: 'return', color: 0x059669, width: 1.95, mono: true, stemLen: 0.28 });
+  gotBadge = createPointerBadge3D(studio, redrawQueue, { label: '↩ 1', color: 0x10b981, width: 1.05, mono: true, stemLen: 0.25 });
   curBadge.visible = false;
   sayBadge.visible = false;
+  gotBadge.visible = false;
 
   studio.compile();
 
@@ -705,59 +728,158 @@ export function createRecursion3DScene(container) {
     disposables = [];
   };
 
+  const makeFrameMesh = (label, pal, y, opacity = 1) => {
+    const geo = createChamferedRectGeometry(2.4, 0.66, 1.5, 0.12, 0.022);
+    const mat = new THREE.MeshPhysicalMaterial({
+      color: pal.body,
+      map: studio._ceramic.albedo,
+      roughnessMap: studio._ceramic.roughness,
+      metalness: 0.14,
+      roughness: 0.4,
+      transparent: opacity < 1,
+      opacity,
+    });
+    const lbl = createLabelTexture(label, '#FFFFFF', { maxAniso, mono: true });
+    const dGeo = new THREE.PlaneGeometry(1.75, 0.54);
+    const dMat = new THREE.MeshBasicMaterial({
+      map: lbl.texture,
+      transparent: true,
+      opacity,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+    });
+    disposables.push(geo, mat, lbl.texture, dGeo, dMat);
+
+    const grp = new THREE.Group();
+    grp.position.set(0, y, 0);
+    const m = new THREE.Mesh(geo, mat);
+    m.castShadow = opacity > 0.5;
+    grp.add(m);
+    const fD = new THREE.Mesh(dGeo, dMat);
+    fD.position.set(0, 0, 0.78);
+    grp.add(fD);
+    stackGroup.add(grp);
+    return { grp, mat, dMat };
+  };
+
   return {
-    show(state = {}) {
+    show(state = {}, { animate = true } = {}) {
+      animToken += 1;
+      const myToken = animToken;
+      anim = null;
       clear();
-      const { calls = 1, active = 0, says = [] } = state;
-      const frames = ['fact(4)', 'fact(3)', 'fact(2)', 'fact(1)'];
-      const STEP_Y = 0.78;
+
+      const { calls = 1, active = 0, says = [], got = null, done = false, overflow = false } = state;
+      const wasCalls = prevCalls;
+      prevCalls = calls;
+
+      sleeveMat.color.setHex(overflow ? 0xf43f5e : 0x6366f1);
+      sleeveMat.opacity = overflow ? 0.85 : 0.45;
+
+      const overflowMeshes = [];
+      const frameObjs = [];
 
       for (let i = 0; i < calls; i++) {
         const isAct = i === active;
-        const isBase = i === 3;
-        const pal = isBase ? PALETTES.emerald : isAct ? PALETTES.amber : PALETTES.base;
-        const geo = createChamferedRectGeometry(2.4, 0.66, 1.5, 0.12, 0.022);
-        const mat = new THREE.MeshPhysicalMaterial({ color: pal.body, map: studio._ceramic.albedo, roughnessMap: studio._ceramic.roughness, metalness: 0.14, roughness: 0.4 });
-        const lbl = createLabelTexture(frames[i] || `call(${i})`, '#FFFFFF', { maxAniso, mono: true });
-        const dGeo = new THREE.PlaneGeometry(1.75, 0.54);
-        const dMat = new THREE.MeshBasicMaterial({ map: lbl.texture, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
-        disposables.push(geo, mat, lbl.texture, dGeo, dMat);
+        const isBase = i === limit - 1 && !overflow;
+        const isOver = overflow && i >= limit;
+        const pal = isOver
+          ? PALETTES.rose
+          : done && isAct
+            ? PALETTES.emerald
+            : isBase
+              ? PALETTES.emerald
+              : isAct
+                ? PALETTES.amber
+                : PALETTES.base;
 
         const y = DECK_Y + 0.33 + i * STEP_Y;
-        const m = new THREE.Mesh(geo, mat);
-        m.position.set(0, y, 0);
-        m.castShadow = true;
-        stackGroup.add(m);
+        const obj = makeFrameMesh(frames[i] || `call(${i})`, pal, y);
+        frameObjs.push(obj);
+        if (isOver) overflowMeshes.push(obj.grp);
+      }
 
-        const fD = new THREE.Mesh(dGeo, dMat);
-        fD.position.set(0, y, 0.78);
-        stackGroup.add(fD);
+      // Popping/unwinding ghost frame when returning a value (steps 4, 5, 6)
+      let poppedObj = null;
+      if (animate && got && wasCalls > calls) {
+        const popIdx = wasCalls - 1;
+        const popY = DECK_Y + 0.33 + popIdx * STEP_Y;
+        poppedObj = makeFrameMesh(frames[popIdx] || `call(${popIdx})`, PALETTES.emerald, popY, 0.9);
       }
 
       if (calls > 0) {
-        const ay = DECK_Y + 0.66 + Math.min(active, calls - 1) * STEP_Y;
+        const actIdx = Math.min(active, calls - 1);
+        const ay = DECK_Y + 0.66 + actIdx * STEP_Y;
         curBadge.visible = true;
-        curBadge.position.set(-1.95, ay + 0.35, 0);
+        curBadge.position.set(-1.95, ay + 0.25, 0);
+
         const sayText = says[active];
         if (sayText) {
           sayBadge.setLabel(sayText);
           sayBadge.visible = true;
-          sayBadge.position.set(2.1, ay + 0.35, 0);
+          sayBadge.position.set(2.25, ay + 0.25, 0);
         } else {
           sayBadge.visible = false;
+        }
+
+        if (got) {
+          gotBadge.setLabel(`↩ ${got}`);
+          gotBadge.visible = true;
+          gotBadge.position.set(0, ay + (poppedObj ? 0.95 : 0.45), 0.95);
+        } else {
+          gotBadge.visible = false;
         }
       } else {
         curBadge.visible = false;
         sayBadge.visible = false;
+        gotBadge.visible = false;
+      }
+
+      if (animate && (poppedObj || (overflow && overflowMeshes.length > 0) || (wasCalls > 0 && calls > wasCalls))) {
+        const topFrame = calls > wasCalls ? frameObjs[calls - 1] : null;
+        const topTargetY = topFrame ? topFrame.grp.position.y : 0;
+        if (topFrame) topFrame.grp.position.y = topTargetY + 1.1;
+
+        anim = {
+          dur: overflow ? 0.85 : 0.7,
+          t: 0,
+          update: (p) => {
+            if (myToken !== animToken) return;
+            if (topFrame) {
+              topFrame.grp.position.y = topTargetY + (1 - p) * 1.1;
+            }
+            if (poppedObj) {
+              const popStartY = DECK_Y + 0.33 + (wasCalls - 1) * STEP_Y;
+              poppedObj.grp.position.y = popStartY + p * 1.1;
+              const op = Math.max(0, 1 - p);
+              poppedObj.mat.opacity = op;
+              poppedObj.dMat.opacity = op;
+              if (p >= 1) poppedObj.grp.visible = false;
+
+              const actY = DECK_Y + 0.66 + Math.min(active, calls - 1) * STEP_Y;
+              gotBadge.position.set(0, actY + 0.45 + (1 - p) * 0.65, 0.95);
+            }
+            if (overflow && overflowMeshes.length > 0) {
+              const shake = (1 - p) * Math.sin(p * Math.PI * 10) * 0.14;
+              overflowMeshes.forEach((g) => {
+                g.position.x = shake;
+              });
+              if (p >= 1) overflowMeshes.forEach((g) => (g.position.x = 0));
+            }
+          },
+        };
       }
 
       studio.setReadout(
-        `<span>stack depth = <strong>${calls}</strong></span>`,
-        `<span>call stack</span>`
+        `<span>stack depth = <strong>${calls}</strong>${overflow ? ' <strong style="color:#F43F5E;">(OVERFLOW)</strong>' : ''}</span>`,
+        `<span>${done ? 'fact(4) = 24' : got ? `returned ${got}` : 'call stack'}</span>`
       );
       studio.requestRender();
     },
     destroy() {
+      animToken += 1;
+      anim = null;
       clear();
       studio.dispose();
     },
