@@ -318,6 +318,7 @@ export const LESSON_THEME_MAP = {
   'lab16-matrices': 'indigo',
   'lab16-binary-search-trees': 'teal',
   'lab16-breadth-first-search': 'cyan',
+  'lab16-colors': 'indigo',
 };
 
 export function getLessonTheme(lessonId) {
