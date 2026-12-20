@@ -741,219 +741,294 @@ export function createMemory3DScene(container, config = {}) {
   };
 }
 
-// 3. Recursion: Call Stack of frames fact(4)..fact(1) with unwinding, return values & overflow
+// 3. Recursion: Lab 15 Stack-style 3D Call Stack (acrylic chute, 3 pedestals, arc-over-chute unwinding & Lab 15 palettes)
 export function createRecursion3DScene(container, config = {}) {
   const frames = config.frames || ['fact(4)', 'fact(3)', 'fact(2)', 'fact(1)', 'fact(0)', 'fact(−1)'];
   const limit = config.limit ?? 4;
   const redrawQueue = [];
-  const stackGroup = new THREE.Group();
-  let disposables = [];
-  let curBadge;
-  let sayBadge;
-  let gotBadge;
-  let prevCalls = 0;
-  let anim = null;
-  let animToken = 0;
+  const blockMap = new Map();
 
-  const studio = initPedestal(
-    container,
-    {
-      legend: [
-        { color: '#0EA5E9', label: 'Waiting frame' },
-        { color: '#F59E0B', label: 'Active frame' },
-        { color: '#10B981', label: 'Base / Returning' },
-        { color: '#F43F5E', label: 'Overflow' },
-      ],
-      minVisibleW: 12.2,
-      minVisibleH: 10.6,
-      cameraTarget: new THREE.Vector3(0, 2.25, 0),
-      ariaLabel: 'Interactive 3D recursion call stack visualization',
-      onFontsReady: () => redrawQueue.forEach((fn) => fn()),
-      onStepFrame: (dt, reduced) => {
-        if (!anim) return false;
-        anim.t = reduced ? anim.dur : Math.min(anim.dur, anim.t + dt);
-        const p = anim.dur > 0 ? anim.t / anim.dur : 1;
-        anim.update(p);
-        if (p >= 1) {
-          anim = null;
-          return false;
+  const BLOCK_W = 2.05;
+  const BLOCK_H = 0.68;
+  const BLOCK_D = 1.5;
+  const STACK_STEP_Y = 0.76;
+  const INBOX_X = -3.6;
+  const OUTBOX_X = 3.6;
+  const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+
+  const STACK_PALETTES = {
+    base: { body: new THREE.Color('#0EA5E9'), cap: new THREE.Color('#0284C7') },
+    top: { body: new THREE.Color('#D946EF'), cap: new THREE.Color('#A21CAF') },
+    emerald: { body: new THREE.Color('#10B981'), cap: new THREE.Color('#059669') },
+    out: { body: new THREE.Color('#F43F5E'), cap: new THREE.Color('#BE123C') },
+  };
+
+  let topBadge;
+  let popBadge;
+  let sayBadge;
+  let prevCalls = 0;
+
+  const studio = createStudio3D(container, {
+    legend: [
+      { color: '#0EA5E9', label: 'Waiting frame' },
+      { color: '#D946EF', label: 'Active frame' },
+      { color: '#10B981', label: 'Base / Done' },
+      { color: '#F43F5E', label: 'Returned / Overflow' },
+    ],
+    minVisibleW: 13.8,
+    minVisibleH: 9.2,
+    cameraTarget: new THREE.Vector3(0, 2.05, 0),
+    ariaLabel: 'Interactive 3D recursion call stack visualization',
+    onFontsReady: () => redrawQueue.forEach((fn) => fn()),
+    onStepFrame: (dt, reduced) => {
+      let anim = false;
+      const lambda = reduced ? 100 : 10.5;
+      const alpha = reduced ? 1 : 1 - Math.exp(-lambda * dt);
+
+      for (const b of blockMap.values()) {
+        b.group.visible = b.visible;
+        if (!b.visible) continue;
+
+        if (b.delay > 0 && !reduced) {
+          b.delay = Math.max(0, b.delay - dt);
+          anim = true;
+        } else if (reduced || b.moveT >= 1) {
+          b.group.position.copy(b.targetPos);
+          b.moveT = 1;
+        } else {
+          b.moveT = Math.min(1, b.moveT + dt / 0.58);
+          const e = easeInOut(b.moveT);
+          b.group.position.lerpVectors(b.startPos, b.targetPos, e);
+          if (Math.abs(b.startPos.x - b.targetPos.x) > 0.25) {
+            b.group.position.y += Math.sin(e * Math.PI) * 2.55;
+          }
+          if (b.moveT < 1) anim = true;
         }
-        return true;
-      },
+
+        const pal = STACK_PALETTES[b.role] || STACK_PALETTES.base;
+        const diff =
+          Math.abs(b.bodyMat.color.r - pal.body.r) +
+          Math.abs(b.bodyMat.color.g - pal.body.g) +
+          Math.abs(b.bodyMat.color.b - pal.body.b);
+        if (diff > 0.004) {
+          b.bodyMat.color.lerp(pal.body, alpha);
+          b.capMat.color.lerp(pal.cap, alpha);
+          anim = true;
+        } else {
+          b.bodyMat.color.copy(pal.body);
+          b.capMat.color.copy(pal.cap);
+        }
+      }
+      return anim;
     },
-    { width: 9.8, depth: 5.0 }
-  );
+  });
 
   if (!studio) return { show() {}, destroy() {} };
   const { scene, maxAniso, track } = studio;
-  scene.add(stackGroup);
+  const ceramic = createCeramicMaps(maxAniso);
+  const contactTex = createContactShadowTexture();
+  track(ceramic.albedo);
+  track(ceramic.roughness);
+  track(contactTex);
 
-  const STEP_Y = 0.78;
-  const sleeveH = limit * STEP_Y + 0.25;
-  const sleeveMat = track(new THREE.LineBasicMaterial({ color: 0x6366f1, transparent: true, opacity: 0.45 }));
-  const sleeve = new THREE.LineSegments(
-    track(new THREE.EdgesGeometry(new THREE.BoxGeometry(3.2, sleeveH, 2.2))),
-    sleeveMat
+  const shadowPlane = new THREE.Mesh(
+    track(new THREE.PlaneGeometry(13.5, 6)),
+    track(new THREE.MeshBasicMaterial({ map: contactTex, transparent: true, opacity: 0.65, depthWrite: false }))
   );
-  sleeve.position.set(0, DECK_Y + sleeveH / 2, 0);
-  scene.add(sleeve);
+  shadowPlane.rotation.x = -Math.PI / 2;
+  shadowPlane.position.y = 0.002;
+  scene.add(shadowPlane);
 
-  curBadge = createPointerBadge3D(studio, redrawQueue, { label: 'active', color: 0xd97706, width: 1.05, mono: true, stemLen: 0.28 });
-  sayBadge = createPointerBadge3D(studio, redrawQueue, { label: 'return', color: 0x059669, width: 1.95, mono: true, stemLen: 0.28 });
-  gotBadge = createPointerBadge3D(studio, redrawQueue, { label: '↩ 1', color: 0x10b981, width: 1.05, mono: true, stemLen: 0.25 });
-  curBadge.visible = false;
+  // Three softly blended Lab-15 pedestals
+  createStudioPedestal(studio, { width: 3.1, depth: 2.6, x: 0, deckColor: 0xc4b5fd, plinthColor: 0x334155 });
+  createStudioPedestal(studio, { width: 2.3, depth: 2.2, x: INBOX_X, deckColor: 0xa7f3d0, plinthColor: 0x334155 });
+  createStudioPedestal(studio, { width: 2.3, depth: 2.2, x: OUTBOX_X, deckColor: 0xfecdd3, plinthColor: 0x334155 });
+
+  // Translucent purple acrylic stack chute (matching Lab 15 stacks-3d)
+  const chuteW = 2.48;
+  const chuteH = limit * STACK_STEP_Y + 0.35;
+  const chuteD = 1.92;
+  const wallT = 0.07;
+  const acrylicMat = track(
+    new THREE.MeshPhysicalMaterial({
+      color: 0x7a57c2,
+      metalness: 0.02,
+      roughness: 0.08,
+      clearcoat: 1.0,
+      transparent: true,
+      opacity: 0.22,
+      depthWrite: false,
+    })
+  );
+  const edgeMat = track(new THREE.LineBasicMaterial({ color: 0x5c38a3, transparent: true, opacity: 0.68 }));
+
+  const addWall = (w, h, d, x, y, z) => {
+    const geo = track(new THREE.BoxGeometry(w, h, d));
+    const m = new THREE.Mesh(geo, acrylicMat);
+    m.position.set(x, y, z);
+    m.renderOrder = 8;
+    scene.add(m);
+    const l = new THREE.LineSegments(track(new THREE.EdgesGeometry(geo)), edgeMat);
+    l.position.set(x, y, z);
+    l.renderOrder = 9;
+    scene.add(l);
+  };
+
+  const cy = DECK_Y + chuteH / 2;
+  addWall(chuteW, chuteH, wallT, 0, cy, -chuteD / 2);
+  addWall(chuteW, chuteH, wallT, 0, cy, chuteD / 2);
+  addWall(wallT, chuteH, chuteD, -chuteW / 2, cy, 0);
+  addWall(wallT, chuteH, chuteD, chuteW / 2, cy, 0);
+
+  frames.forEach((label, idx) => {
+    const grp = new THREE.Group();
+    grp.visible = false;
+    scene.add(grp);
+
+    const bodyMat = track(
+      new THREE.MeshPhysicalMaterial({
+        color: STACK_PALETTES.base.body.clone(),
+        map: ceramic.albedo,
+        roughnessMap: ceramic.roughness,
+        metalness: 0.14,
+        roughness: 0.4,
+        clearcoat: 0.24,
+      })
+    );
+    const capMat = track(new THREE.MeshStandardMaterial({ color: STACK_PALETTES.base.cap.clone(), metalness: 0.22, roughness: 0.34 }));
+
+    const body = new THREE.Mesh(track(createChamferedRectGeometry(BLOCK_W, BLOCK_H, BLOCK_D, 0.12, 0.025)), bodyMat);
+    body.castShadow = true;
+    body.receiveShadow = true;
+    grp.add(body);
+
+    const cap = new THREE.Mesh(track(createChamferedRectGeometry(BLOCK_W - 0.14, 0.048, BLOCK_D - 0.14, 0.08, 0.012)), capMat);
+    cap.position.y = BLOCK_H - 0.01;
+    grp.add(cap);
+
+    const fLbl = createLabelTexture(label, '#000000', { fontSize: 120, mono: true, maxAniso });
+    track(fLbl.texture);
+    redrawQueue.push(fLbl.redraw);
+    const frontDecal = new THREE.Mesh(
+      track(new THREE.PlaneGeometry(1.55, 0.56)),
+      track(new THREE.MeshBasicMaterial({ map: fLbl.texture, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }))
+    );
+    frontDecal.position.set(0, BLOCK_H * 0.5, BLOCK_D / 2 + 0.032);
+    frontDecal.renderOrder = 5;
+    grp.add(frontDecal);
+
+    blockMap.set(idx, {
+      idx,
+      label,
+      group: grp,
+      bodyMat,
+      capMat,
+      startPos: new THREE.Vector3(0, DECK_Y, 0),
+      targetPos: new THREE.Vector3(0, DECK_Y, 0),
+      moveT: 1,
+      delay: 0,
+      visible: false,
+      role: 'base',
+    });
+  });
+
+  topBadge = createPointerBadge3D(studio, redrawQueue, { label: 'active', color: 0xa21caf, width: 1.15, mono: true, stemLen: 0.28 });
+  popBadge = createPointerBadge3D(studio, redrawQueue, { label: '− Return', color: 0xe11d48, width: 1.38, stemLen: 0.24 });
+  sayBadge = createPointerBadge3D(studio, redrawQueue, { label: 'needs fact(3)', color: 0x059669, width: 1.95, mono: true, stemLen: 0.26 });
+  topBadge.visible = false;
+  popBadge.visible = false;
   sayBadge.visible = false;
-  gotBadge.visible = false;
 
   studio.compile();
 
-  const clear = () => {
-    while (stackGroup.children.length) stackGroup.remove(stackGroup.children[0]);
-    disposables.forEach((d) => d.dispose());
-    disposables = [];
-  };
-
-  const makeFrameMesh = (label, pal, y, opacity = 1) => {
-    const geo = createChamferedRectGeometry(2.4, 0.66, 1.5, 0.12, 0.022);
-    const mat = new THREE.MeshPhysicalMaterial({
-      color: pal.body,
-      map: studio._ceramic.albedo,
-      roughnessMap: studio._ceramic.roughness,
-      metalness: 0.14,
-      roughness: 0.4,
-      transparent: opacity < 1,
-      opacity,
-    });
-    const lbl = createLabelTexture(label, '#FFFFFF', { maxAniso, mono: true });
-    const dGeo = new THREE.PlaneGeometry(1.75, 0.54);
-    const dMat = new THREE.MeshBasicMaterial({
-      map: lbl.texture,
-      transparent: true,
-      opacity,
-      depthWrite: false,
-      polygonOffset: true,
-      polygonOffsetFactor: -2,
-    });
-    disposables.push(geo, mat, lbl.texture, dGeo, dMat);
-
-    const grp = new THREE.Group();
-    grp.position.set(0, y, 0);
-    const m = new THREE.Mesh(geo, mat);
-    m.castShadow = opacity > 0.5;
-    grp.add(m);
-    const fD = new THREE.Mesh(dGeo, dMat);
-    fD.position.set(0, 0, 0.78);
-    grp.add(fD);
-    stackGroup.add(grp);
-    return { grp, mat, dMat };
-  };
-
   return {
-    show(state = {}, { animate = true } = {}) {
-      animToken += 1;
-      const myToken = animToken;
-      anim = null;
-      clear();
-
+    show(state = {}, { animate = true, intro = false } = {}) {
       const { calls = 1, active = 0, says = [], got = null, done = false, overflow = false } = state;
       const wasCalls = prevCalls;
       prevCalls = calls;
 
-      sleeveMat.color.setHex(overflow ? 0xf43f5e : 0x6366f1);
-      sleeveMat.opacity = overflow ? 0.85 : 0.45;
+      edgeMat.color.setHex(overflow ? 0xf43f5e : 0x5c38a3);
+      acrylicMat.color.setHex(overflow ? 0xf43f5e : 0x7a57c2);
 
-      const overflowMeshes = [];
-      const frameObjs = [];
+      const poppedIdx = got && wasCalls > calls ? wasCalls - 1 : -1;
 
-      for (let i = 0; i < calls; i++) {
-        const isAct = i === active;
-        const isBase = i === limit - 1 && !overflow;
-        const isOver = overflow && i >= limit;
-        const pal = isOver
-          ? PALETTES.rose
-          : done && isAct
-            ? PALETTES.emerald
-            : isBase
-              ? PALETTES.emerald
-              : isAct
-                ? PALETTES.amber
-                : PALETTES.base;
+      blockMap.forEach((b, i) => {
+        if (i < calls) {
+          const isAct = i === active;
+          const isBase = i === limit - 1 && !overflow;
+          const isOver = overflow && i >= limit;
+          b.role = isOver ? 'out' : done && isAct ? 'emerald' : isBase ? 'emerald' : isAct ? 'top' : 'base';
 
-        const y = DECK_Y + 0.33 + i * STEP_Y;
-        const obj = makeFrameMesh(frames[i] || `call(${i})`, pal, y);
-        frameObjs.push(obj);
-        if (isOver) overflowMeshes.push(obj.grp);
-      }
-
-      // Popping/unwinding ghost frame when returning a value (steps 4, 5, 6)
-      let poppedObj = null;
-      if (animate && got && wasCalls > calls) {
-        const popIdx = wasCalls - 1;
-        const popY = DECK_Y + 0.33 + popIdx * STEP_Y;
-        poppedObj = makeFrameMesh(frames[popIdx] || `call(${popIdx})`, PALETTES.emerald, popY, 0.9);
-      }
+          const target = new THREE.Vector3(0, DECK_Y + i * STACK_STEP_Y, 0);
+          const wasVis = b.visible;
+          b.visible = true;
+          if (intro || !animate) {
+            b.group.position.copy(target);
+            b.startPos.copy(target);
+            b.targetPos.copy(target);
+            b.moveT = 1;
+            b.delay = 0;
+            const pal = STACK_PALETTES[b.role];
+            b.bodyMat.color.copy(pal.body);
+            b.capMat.color.copy(pal.cap);
+          } else if (!wasVis) {
+            b.startPos.set(INBOX_X, DECK_Y + 0.5, 0);
+            b.group.position.copy(b.startPos);
+            b.targetPos.copy(target);
+            b.moveT = 0;
+            b.delay = Math.max(0, i - wasCalls) * 0.14;
+          } else {
+            b.startPos.copy(b.group.position);
+            b.targetPos.copy(target);
+            b.moveT = b.startPos.distanceTo(target) > 0.02 ? 0 : 1;
+            b.delay = 0;
+          }
+        } else if (i === poppedIdx) {
+          const target = new THREE.Vector3(OUTBOX_X, DECK_Y, 0);
+          b.role = 'out';
+          b.visible = true;
+          if (intro || !animate) {
+            b.group.position.copy(target);
+            b.startPos.copy(target);
+            b.targetPos.copy(target);
+            b.moveT = 1;
+          } else {
+            b.startPos.copy(b.group.position);
+            b.targetPos.copy(target);
+            b.moveT = 0;
+            b.delay = 0;
+          }
+        } else {
+          b.visible = false;
+          b.moveT = 1;
+        }
+      });
 
       if (calls > 0) {
         const actIdx = Math.min(active, calls - 1);
-        const ay = DECK_Y + 0.66 + actIdx * STEP_Y;
-        curBadge.visible = true;
-        curBadge.position.set(-1.95, ay + 0.25, 0);
+        const ay = DECK_Y + actIdx * STACK_STEP_Y;
+        topBadge.visible = true;
+        topBadge.position.set(0, ay + BLOCK_H + 0.62, -0.22);
 
         const sayText = says[active];
         if (sayText) {
           sayBadge.setLabel(sayText);
           sayBadge.visible = true;
-          sayBadge.position.set(2.25, ay + 0.25, 0);
+          sayBadge.position.set(0, ay + BLOCK_H + 1.68, 0.25);
         } else {
           sayBadge.visible = false;
         }
-
-        if (got) {
-          gotBadge.setLabel(`↩ ${got}`);
-          gotBadge.visible = true;
-          gotBadge.position.set(0, ay + (poppedObj ? 0.95 : 0.45), 0.95);
-        } else {
-          gotBadge.visible = false;
-        }
       } else {
-        curBadge.visible = false;
+        topBadge.visible = false;
         sayBadge.visible = false;
-        gotBadge.visible = false;
       }
 
-      if (animate && (poppedObj || (overflow && overflowMeshes.length > 0) || (wasCalls > 0 && calls > wasCalls))) {
-        const topFrame = calls > wasCalls ? frameObjs[calls - 1] : null;
-        const topTargetY = topFrame ? topFrame.grp.position.y : 0;
-        if (topFrame) topFrame.grp.position.y = topTargetY + 1.1;
-
-        anim = {
-          dur: overflow ? 0.85 : 0.7,
-          t: 0,
-          update: (p) => {
-            if (myToken !== animToken) return;
-            if (topFrame) {
-              topFrame.grp.position.y = topTargetY + (1 - p) * 1.1;
-            }
-            if (poppedObj) {
-              const popStartY = DECK_Y + 0.33 + (wasCalls - 1) * STEP_Y;
-              poppedObj.grp.position.y = popStartY + p * 1.1;
-              const op = Math.max(0, 1 - p);
-              poppedObj.mat.opacity = op;
-              poppedObj.dMat.opacity = op;
-              if (p >= 1) poppedObj.grp.visible = false;
-
-              const actY = DECK_Y + 0.66 + Math.min(active, calls - 1) * STEP_Y;
-              gotBadge.position.set(0, actY + 0.45 + (1 - p) * 0.65, 0.95);
-            }
-            if (overflow && overflowMeshes.length > 0) {
-              const shake = (1 - p) * Math.sin(p * Math.PI * 10) * 0.14;
-              overflowMeshes.forEach((g) => {
-                g.position.x = shake;
-              });
-              if (p >= 1) overflowMeshes.forEach((g) => (g.position.x = 0));
-            }
-          },
-        };
+      if (poppedIdx >= 0) {
+        popBadge.setLabel(`↩ ${got}`);
+        popBadge.visible = true;
+        popBadge.position.set(OUTBOX_X, DECK_Y + BLOCK_H + 0.72, 0);
+      } else {
+        popBadge.visible = false;
       }
 
       studio.setReadout(
@@ -963,9 +1038,6 @@ export function createRecursion3DScene(container, config = {}) {
       studio.requestRender();
     },
     destroy() {
-      animToken += 1;
-      anim = null;
-      clear();
       studio.dispose();
     },
   };
