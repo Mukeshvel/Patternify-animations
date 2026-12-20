@@ -7,6 +7,16 @@ const COLS = 8;
 const PITCH = 1.48;
 const CELL_SIZE = 1.16;
 
+const DARK_INTERVAL_PALETTES = {
+  ...ARRAY3D_PALETTES,
+  indigo: { body: new THREE.Color('#1E40AF'), cap: new THREE.Color('#2563EB'), collar: new THREE.Color('#1E3A8A') },
+  violet: { body: new THREE.Color('#5B21B6'), cap: new THREE.Color('#6D28D9'), collar: new THREE.Color('#4C1D95') },
+  sky: { body: new THREE.Color('#0369A1'), cap: new THREE.Color('#0284C7'), collar: new THREE.Color('#075985') },
+  emerald: { body: new THREE.Color('#047857'), cap: new THREE.Color('#059669'), collar: new THREE.Color('#065F46') },
+  teal: { body: new THREE.Color('#0F766E'), cap: new THREE.Color('#0D9488'), collar: new THREE.Color('#115E59') },
+  amber: { body: new THREE.Color('#B45309'), cap: new THREE.Color('#D97706'), collar: new THREE.Color('#78350F') },
+};
+
 export function createMergeIntervals3DScene(container) {
   const redrawQueue = [];
   const cells = new Map();
@@ -33,7 +43,7 @@ export function createMergeIntervals3DScene(container) {
       for (const c of cells.values()) {
         c.grp.visible = c.visible;
         if (!c.visible) continue;
-        const pal = ARRAY3D_PALETTES[c.role];
+        const pal = DARK_INTERVAL_PALETTES[c.role] || DARK_INTERVAL_PALETTES.indigo;
         const diff =
           Math.abs(c.bodyMat.color.r - pal.body.r) +
           Math.abs(c.bodyMat.color.g - pal.body.g) +
@@ -113,7 +123,7 @@ export function createMergeIntervals3DScene(container) {
   const labelsToCreate = ['A', 'B', 'C', '1', '2'];
   const texByLabel = {};
   labelsToCreate.forEach((ch) => {
-    const l = createLabelTexture(ch, '#000000', { fontSize: 138, borderTick: true, maxAniso });
+    const l = createLabelTexture(ch, '#FFFFFF', { fontSize: 138, borderTick: true, maxAniso });
     track(l.texture);
     redrawQueue.push(l.redraw);
     texByLabel[ch] = l.texture;

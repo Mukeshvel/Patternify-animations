@@ -142,7 +142,7 @@ export function createTrackWithIndices(studio, redrawQueue, { count, pitch = 1.6
   };
 }
 
-export function createDynamicBlockPool(studio, redrawQueue, items, { blockW = 1.2, blockD = 1.2, heightFn = () => 0.92 } = {}) {
+export function createDynamicBlockPool(studio, redrawQueue, items, { blockW = 1.2, blockD = 1.2, heightFn = () => 0.92, palettes = ARRAY3D_PALETTES } = {}) {
   const { scene, maxAniso, track } = studio;
   const ceramic = createCeramicMaps(maxAniso);
   track(ceramic.albedo);
@@ -263,7 +263,7 @@ export function createDynamicBlockPool(studio, redrawQueue, items, { blockW = 1.
           anim = true;
         }
 
-        const pal = ARRAY3D_PALETTES[b.role] || ARRAY3D_PALETTES.indigo;
+        const pal = palettes[b.role] || palettes.indigo || ARRAY3D_PALETTES.indigo;
         const diff =
           Math.abs(b.bodyMat.color.r - pal.body.r) +
           Math.abs(b.bodyMat.color.g - pal.body.g) +
@@ -304,7 +304,7 @@ export function createDynamicBlockPool(studio, redrawQueue, items, { blockW = 1.
           b.targetPos.copy(next.pos);
           b.moveT = 1;
           b.delayLeft = 0;
-          const pal = ARRAY3D_PALETTES[b.role] || ARRAY3D_PALETTES.indigo;
+          const pal = palettes[b.role] || palettes.indigo || ARRAY3D_PALETTES.indigo;
           b.bodyMat.color.copy(pal.body);
           b.capMat.color.copy(pal.cap);
           b.collarMat.color.copy(pal.collar);
@@ -317,7 +317,7 @@ export function createDynamicBlockPool(studio, redrawQueue, items, { blockW = 1.
           b.targetPos.copy(next.pos);
           b.moveT = 0;
           b.delayLeft = next.delay ?? 0;
-          const pal = ARRAY3D_PALETTES[b.role] || ARRAY3D_PALETTES.indigo;
+          const pal = palettes[b.role] || palettes.indigo || ARRAY3D_PALETTES.indigo;
           b.bodyMat.color.copy(pal.body);
           b.capMat.color.copy(pal.cap);
           b.collarMat.color.copy(pal.collar);
