@@ -1,4 +1,6 @@
 import { createTreeScene } from '../../engine/tree.js';
+import { createTree3DScene } from '../06-trees/_tree3d.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 import { createStepCard, createCodeCard, createFactsCard } from '../../ui/cards.js';
 
 const SPREAD = [220, 110, 68.75];
@@ -53,7 +55,13 @@ const makeFacts = (memoList, calls, note) => ({
 export const memoizationLesson = {
   id: 'memoization',
   title: 'Memoization',
-  createScene: (container) => createTreeScene(container, { labels: LABELS, spread: SPREAD }),
+  createScene: (container) =>
+    createCompare16Scene(
+      container,
+      (c) => createTree3DScene(c, { labels: LABELS, spread: SPREAD }),
+      (c) => createTreeScene(c, { labels: LABELS, spread: SPREAD }),
+      'memoization'
+    ),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('What is remembered')],
   steps: [
     {

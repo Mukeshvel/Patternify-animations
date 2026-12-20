@@ -1,4 +1,6 @@
 import { createGridScene } from './_scene.js';
+import { createGrid3DScene } from '../08-graphs/_graph3d.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 import { createStepCard, createCodeCard, createFactsCard } from '../../ui/cards.js';
 
 const FEWEST = [0, 1, 2, 1, 1, 2, 2, 2];
@@ -26,12 +28,24 @@ export const coinChangeLesson = {
   id: 'coin-change',
   title: 'Coin Change',
   createScene: (container) =>
-    createGridScene(container, {
-      rows: 1,
-      cols: 8,
-      across: ['0', '1', '2', '3', '4', '5', '6', '7'],
-      down: ['fewest'],
-    }),
+    createCompare16Scene(
+      container,
+      (c) =>
+        createGrid3DScene(c, {
+          rows: 1,
+          cols: 8,
+          across: ['0', '1', '2', '3', '4', '5', '6', '7'],
+          down: ['fewest'],
+        }),
+      (c) =>
+        createGridScene(c, {
+          rows: 1,
+          cols: 8,
+          across: ['0', '1', '2', '3', '4', '5', '6', '7'],
+          down: ['fewest'],
+        }),
+      'coin-change'
+    ),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('Making change')],
   steps: [
     {

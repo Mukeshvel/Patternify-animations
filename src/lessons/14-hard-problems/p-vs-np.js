@@ -1,4 +1,6 @@
 import { createGraphScene } from './_scene.js';
+import { createGraph3DScene } from '../08-graphs/_graph3d.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 import { createStepCard, createCodeCard, createFactsCard } from '../../ui/cards.js';
 
 const NODES = {
@@ -57,7 +59,13 @@ const makeScaleFacts = (note) => ({
 export const pVsNpLesson = {
   id: 'p-vs-np',
   title: 'P vs NP',
-  createScene: (container) => createGraphScene(container, { nodes: NODES, edges: EDGES }),
+  createScene: (container) =>
+    createCompare16Scene(
+      container,
+      (c) => createGraph3DScene(c, { nodes: NODES, edges: EDGES }),
+      (c) => createGraphScene(c, { nodes: NODES, edges: EDGES }),
+      'p-vs-np'
+    ),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('The round')],
   steps: [
     {

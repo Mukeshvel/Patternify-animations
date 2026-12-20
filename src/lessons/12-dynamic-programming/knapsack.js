@@ -1,4 +1,6 @@
 import { createGridScene } from './_scene.js';
+import { createGrid3DScene } from '../08-graphs/_graph3d.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 import { createStepCard, createCodeCard, createFactsCard } from '../../ui/cards.js';
 
 const TABLE = [
@@ -47,12 +49,24 @@ export const knapsackLesson = {
   id: 'knapsack',
   title: 'Knapsack',
   createScene: (container) =>
-    createGridScene(container, {
-      rows: 4,
-      cols: 6,
-      across: ['0', '1', '2', '3', '4', '5'],
-      down: ['no items', 'A', 'A B', 'A B C'],
-    }),
+    createCompare16Scene(
+      container,
+      (c) =>
+        createGrid3DScene(c, {
+          rows: 4,
+          cols: 6,
+          across: ['0', '1', '2', '3', '4', '5'],
+          down: ['no items', 'A', 'A B', 'A B C'],
+        }),
+      (c) =>
+        createGridScene(c, {
+          rows: 4,
+          cols: 6,
+          across: ['0', '1', '2', '3', '4', '5'],
+          down: ['no items', 'A', 'A B', 'A B C'],
+        }),
+      'knapsack'
+    ),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('The items')],
   steps: [
     {

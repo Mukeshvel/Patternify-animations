@@ -1,4 +1,6 @@
 import { createGridScene } from './_scene.js';
+import { createGrid3DScene } from '../08-graphs/_graph3d.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 import { createStepCard, createCodeCard, createFactsCard } from '../../ui/cards.js';
 
 const TABLE = [
@@ -44,12 +46,24 @@ export const editDistanceLesson = {
   id: 'edit-distance',
   title: 'Edit Distance',
   createScene: (container) =>
-    createGridScene(container, {
-      rows: 4,
-      cols: 4,
-      across: ['–', 'E', 'A', 'T'],
-      down: ['–', 'S', 'SE', 'SEA'],
-    }),
+    createCompare16Scene(
+      container,
+      (c) =>
+        createGrid3DScene(c, {
+          rows: 4,
+          cols: 4,
+          across: ['–', 'E', 'A', 'T'],
+          down: ['–', 'S', 'SE', 'SEA'],
+        }),
+      (c) =>
+        createGridScene(c, {
+          rows: 4,
+          cols: 4,
+          across: ['–', 'E', 'A', 'T'],
+          down: ['–', 'S', 'SE', 'SEA'],
+        }),
+      'edit-distance'
+    ),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('Two words')],
   steps: [
     {

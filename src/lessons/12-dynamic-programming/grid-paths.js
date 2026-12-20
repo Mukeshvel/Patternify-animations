@@ -1,4 +1,6 @@
 import { createGridScene } from './_scene.js';
+import { createGrid3DScene } from '../08-graphs/_graph3d.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 import { createStepCard, createCodeCard, createFactsCard } from '../../ui/cards.js';
 
 const GRID = [
@@ -33,12 +35,24 @@ export const gridPathsLesson = {
   id: 'grid-paths',
   title: 'Grid Paths',
   createScene: (container) =>
-    createGridScene(container, {
-      rows: 3,
-      cols: 4,
-      across: ['0', '1', '2', '3'],
-      down: ['row 0', 'row 1', 'row 2'],
-    }),
+    createCompare16Scene(
+      container,
+      (c) =>
+        createGrid3DScene(c, {
+          rows: 3,
+          cols: 4,
+          across: ['0', '1', '2', '3'],
+          down: ['row 0', 'row 1', 'row 2'],
+        }),
+      (c) =>
+        createGridScene(c, {
+          rows: 3,
+          cols: 4,
+          across: ['0', '1', '2', '3'],
+          down: ['row 0', 'row 1', 'row 2'],
+        }),
+      'grid-paths'
+    ),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('Progress')],
   steps: [
     {

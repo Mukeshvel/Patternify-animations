@@ -1,4 +1,6 @@
 import { createGridScene } from './_scene.js';
+import { createGrid3DScene } from '../08-graphs/_graph3d.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 import { createStepCard, createCodeCard, createFactsCard } from '../../ui/cards.js';
 
 const NUMS = [3, 1, 4, 2, 5];
@@ -33,12 +35,24 @@ export const longestIncreasingSubsequenceLesson = {
   id: 'longest-increasing-subsequence',
   title: 'Longest Increasing Subsequence',
   createScene: (container) =>
-    createGridScene(container, {
-      rows: 2,
-      cols: 5,
-      across: ['0', '1', '2', '3', '4'],
-      down: ['longest', 'number'],
-    }),
+    createCompare16Scene(
+      container,
+      (c) =>
+        createGrid3DScene(c, {
+          rows: 2,
+          cols: 5,
+          across: ['0', '1', '2', '3', '4'],
+          down: ['longest', 'number'],
+        }),
+      (c) =>
+        createGridScene(c, {
+          rows: 2,
+          cols: 5,
+          across: ['0', '1', '2', '3', '4'],
+          down: ['longest', 'number'],
+        }),
+      'longest-increasing-subsequence'
+    ),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('Progress')],
   steps: [
     {

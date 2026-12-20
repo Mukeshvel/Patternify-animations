@@ -1,4 +1,6 @@
 import { createGridScene } from './_scene.js';
+import { createGrid3DScene } from '../08-graphs/_graph3d.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 import { createStepCard, createCodeCard, createFactsCard } from '../../ui/cards.js';
 
 const FIB = [0, 1, 1, 2, 3, 5, 8, 13];
@@ -26,12 +28,24 @@ export const tabulationLesson = {
   id: 'tabulation',
   title: 'Tabulation',
   createScene: (container) =>
-    createGridScene(container, {
-      rows: 1,
-      cols: 8,
-      across: ['0', '1', '2', '3', '4', '5', '6', '7'],
-      down: ['fib'],
-    }),
+    createCompare16Scene(
+      container,
+      (c) =>
+        createGrid3DScene(c, {
+          rows: 1,
+          cols: 8,
+          across: ['0', '1', '2', '3', '4', '5', '6', '7'],
+          down: ['fib'],
+        }),
+      (c) =>
+        createGridScene(c, {
+          rows: 1,
+          cols: 8,
+          across: ['0', '1', '2', '3', '4', '5', '6', '7'],
+          down: ['fib'],
+        }),
+      'tabulation'
+    ),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('The table')],
   steps: [
     {

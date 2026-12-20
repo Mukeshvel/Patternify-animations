@@ -1,4 +1,6 @@
 import { createArrayScene } from './_scene.js';
+import { createArraySort3DScene } from '../09-sorting-and-searching/_sort3d.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 import { createStepCard, createCodeCard, createFactsCard } from '../../ui/cards.js';
 
 const INDICES = [7, 6, 5, 4, 3, 2, 1, 0];
@@ -45,12 +47,24 @@ export const bitsetsLesson = {
   id: 'bitsets',
   title: 'Bitsets',
   createScene: (container) =>
-    createArrayScene(container, {
-      values: VALUES,
-      cells: 8,
-      face: (i) => INDICES[i],
-      behind: { cells: 8, face: (i) => INDICES[i] },
-    }),
+    createCompare16Scene(
+      container,
+      (c) =>
+        createArraySort3DScene(c, {
+          values: VALUES,
+          cells: 8,
+          face: (i) => INDICES[i],
+          behind: { cells: 8, face: (i) => INDICES[i] },
+        }),
+      (c) =>
+        createArrayScene(c, {
+          values: VALUES,
+          cells: 8,
+          face: (i) => INDICES[i],
+          behind: { cells: 8, face: (i) => INDICES[i] },
+        }),
+      'bitsets'
+    ),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('The sets')],
   steps: [
     {

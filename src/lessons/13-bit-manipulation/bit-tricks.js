@@ -1,4 +1,6 @@
 import { createArrayScene } from './_scene.js';
+import { createArraySort3DScene } from '../09-sorting-and-searching/_sort3d.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 import { createStepCard, createCodeCard, createFactsCard } from '../../ui/cards.js';
 
 const bitWeight = (idx) => 2 ** (7 - idx);
@@ -43,12 +45,24 @@ export const bitTricksLesson = {
   id: 'bit-tricks',
   title: 'Bit Tricks',
   createScene: (container) =>
-    createArrayScene(container, {
-      values: VALUES,
-      cells: 8,
-      face: bitWeight,
-      behind: { cells: 8, face: bitWeight },
-    }),
+    createCompare16Scene(
+      container,
+      (c) =>
+        createArraySort3DScene(c, {
+          values: VALUES,
+          cells: 8,
+          face: bitWeight,
+          behind: { cells: 8, face: bitWeight },
+        }),
+      (c) =>
+        createArrayScene(c, {
+          values: VALUES,
+          cells: 8,
+          face: bitWeight,
+          behind: { cells: 8, face: bitWeight },
+        }),
+      'bit-tricks'
+    ),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('The byte')],
   steps: [
     {
