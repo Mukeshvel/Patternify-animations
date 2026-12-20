@@ -1,4 +1,6 @@
 import { createArrayScene } from './_scene.js';
+import { createArraySort3DScene } from './_sort3d.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 import { createStepCard, createCodeCard, createFactsCard } from '../../ui/cards.js';
 
 const VALUES = {
@@ -43,7 +45,12 @@ export const countingRadixSortLesson = {
   id: 'counting-radix-sort',
   title: 'Counting & Radix Sort',
   createScene: (container) =>
-    createArrayScene(container, { values: VALUES, cells: 6, behind: { cells: 6, rows: 2 } }),
+    createCompare16Scene(
+      container,
+      (c) => createArraySort3DScene(c, { values: VALUES, cells: 6, behind: { cells: 6, rows: 2 } }),
+      (c) => createArrayScene(c, { values: VALUES, cells: 6, behind: { cells: 6, rows: 2 } }),
+      'counting-radix-sort'
+    ),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('The work')],
   steps: [
     {

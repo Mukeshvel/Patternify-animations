@@ -1,4 +1,6 @@
 import { createArrayScene } from './_scene.js';
+import { createArraySort3DScene } from './_sort3d.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 import { createStepCard, createFactsCard } from '../../ui/cards.js';
 
 const VALUES = { a3: '3a', one: '1', b3: '3b', two: '2' };
@@ -42,7 +44,13 @@ const makeLimitFacts = (note) => ({
 export const stabilityAndLimitsLesson = {
   id: 'stability-and-limits',
   title: 'Stability & the Sorting Limit',
-  createScene: (container) => createArrayScene(container, { values: VALUES, cells: 4 }),
+  createScene: (container) =>
+    createCompare16Scene(
+      container,
+      (c) => createArraySort3DScene(c, { values: VALUES, cells: 4 }),
+      (c) => createArrayScene(c, { values: VALUES, cells: 4 }),
+      'stability-and-limits'
+    ),
   cards: [createStepCard, createFactsCard('At a glance')],
   steps: [
     {

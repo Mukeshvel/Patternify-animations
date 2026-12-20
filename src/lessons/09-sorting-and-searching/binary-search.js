@@ -1,4 +1,6 @@
 import { createBinarySearchScene } from './_scene.js';
+import { createBinarySearch3DScene } from './_sort3d.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 import { createStepCard } from '../../ui/cards.js';
 
 const VALUES = [4, 9, 15, 21, 28, 34, 42, 51, 60];
@@ -86,7 +88,13 @@ function createScaleCard(ctx) {
 export const binarySearchLesson = {
   id: 'binary-search',
   title: 'Binary Search',
-  createScene: (container) => createBinarySearchScene(container, { values: VALUES, target: TARGET }),
+  createScene: (container) =>
+    createCompare16Scene(
+      container,
+      (c) => createBinarySearch3DScene(c, { values: VALUES, target: TARGET }),
+      (c) => createBinarySearchScene(c, { values: VALUES, target: TARGET }),
+      'binary-search'
+    ),
   cards: [createStepCard, createSearchSpaceCard(VALUES), createScaleCard],
   steps: [
     {

@@ -1,0 +1,460 @@
+import * as THREE from 'three';
+import {
+  createCeramicMaps,
+  createChamferedRectGeometry,
+  createContactShadowTexture,
+  createLabelTexture,
+  createPointerBadge3D,
+  createStudio3D,
+  createStudioPedestal,
+} from '../15-lab/_studio3d.js';
+
+const PALETTES = {
+  base: { body: new THREE.Color('#0EA5E9'), cap: new THREE.Color('#0284C7'), collar: new THREE.Color('#0369A1') },
+  lit: { body: new THREE.Color('#F59E0B'), cap: new THREE.Color('#B45309'), collar: new THREE.Color('#78350F') },
+  found: { body: new THREE.Color('#10B981'), cap: new THREE.Color('#047857'), collar: new THREE.Color('#065F46') },
+  held: { body: new THREE.Color('#8B5CF6'), cap: new THREE.Color('#6D28D9'), collar: new THREE.Color('#4C1D95') },
+  dim: { body: new THREE.Color('#64748B'), cap: new THREE.Color('#475569'), collar: new THREE.Color('#334155') },
+};
+
+const DECK_Y = 0.58;
+const BAY_H = 0.055;
+const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+
+function makeBlock(studio, redrawQueue, label, { w = 1.32, h = 0.74, d = 1.24, maxAniso = 4 } = {}) {
+  const { track, _ceramic } = studio;
+  const grp = new THREE.Group();
+  const pal = PALETTES.base;
+
+  const bodyMat = track(
+    new THREE.MeshPhysicalMaterial({
+      color: pal.body.clone(),
+      map: _ceramic.albedo,
+      roughnessMap: _ceramic.roughness,
+      metalness: 0.14,
+      roughness: 0.4,
+      clearcoat: 0.22,
+      transparent: true,
+      opacity: 1,
+    })
+  );
+  const capMat = track(new THREE.MeshStandardMaterial({ color: pal.cap.clone(), metalness: 0.22, roughness: 0.34, transparent: true, opacity: 1 }));
+  const collarMat = track(new THREE.MeshStandardMaterial({ color: pal.collar.clone(), metalness: 0.48, roughness: 0.36, transparent: true, opacity: 1 }));
+
+  grp.add(new THREE.Mesh(track(createChamferedRectGeometry(w + 0.08, BAY_H, d + 0.08, 0.1, 0.01)), collarMat));
+  const body = new THREE.Mesh(track(createChamferedRectGeometry(w, h, d, 0.12, 0.024)), bodyMat);
+  body.position.y = BAY_H;
+  body.castShadow = true;
+  body.receiveShadow = true;
+  grp.add(body);
+
+  const cap = new THREE.Mesh(track(createChamferedRectGeometry(w - 0.14, 0.044, d - 0.14, 0.08, 0.012)), capMat);
+  cap.position.y = BAY_H + h - 0.008;
+  grp.add(cap);
+
+  const str = String(label);
+  const fLbl = createLabelTexture(str, '#FFFFFF', { maxAniso });
+  const tLbl = createLabelTexture(str, '#FFFFFF', { borderTick: true, maxAniso });
+  track(fLbl.texture);
+  track(tLbl.texture);
+  redrawQueue.push(fLbl.redraw, tLbl.redraw);
+
+  const decalW = Math.min(w * 0.76, 0.9);
+  const decalH = Math.min(h * 0.74, 0.54);
+  const fDecal = new THREE.Mesh(
+    track(new THREE.PlaneGeometry(decalW, decalH)),
+    track(new THREE.MeshBasicMaterial({ map: fLbl.texture, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }))
+  );
+  fDecal.position.set(0, BAY_H + h * 0.54, d / 2 + 0.032);
+  grp.add(fDecal);
+
+  const tDecal = new THREE.Mesh(
+    track(new THREE.PlaneGeometry(decalW, Math.min(d * 0.74, 0.84))),
+    track(new THREE.MeshBasicMaterial({ map: tLbl.texture, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }))
+  );
+  tDecal.rotation.x = -Math.PI / 2;
+  tDecal.position.set(0, BAY_H + h + 0.048, 0);
+  grp.add(tDecal);
+
+  return {
+    grp,
+    bodyMat,
+    capMat,
+    collarMat,
+    fDecalMat: fDecal.material,
+    tDecalMat: tDecal.material,
+    targetPos: new THREE.Vector3(),
+    startPos: new THREE.Vector3(),
+    moveT: 1,
+    delay: 0,
+    arcH: 0,
+    visible: false,
+    faded: false,
+    role: 'base',
+  };
+}
+
+function animateBlocks(blockMap, dt, reduced) {
+  let anim = false;
+  const lambda = reduced ? 100 : 8.5;
+  const alpha = reduced ? 1 : 1 - Math.exp(-lambda * dt);
+
+  for (const b of blockMap.values()) {
+    b.grp.visible = b.visible;
+    if (!b.visible) continue;
+
+    if (b.delay > 0 && !reduced) {
+      b.delay = Math.max(0, b.delay - dt);
+      anim = true;
+    } else if (reduced || b.moveT >= 1) {
+      if (b.grp.position.distanceTo(b.targetPos) > 0.004 && !reduced) {
+        b.grp.position.lerp(b.targetPos, alpha);
+        anim = true;
+      } else {
+        b.grp.position.copy(b.targetPos);
+        b.moveT = 1;
+      }
+    } else {
+      b.moveT = Math.min(1, b.moveT + dt * 1.2);
+      const e = easeInOut(b.moveT);
+      b.grp.position.lerpVectors(b.startPos, b.targetPos, e);
+      b.grp.position.y += Math.sin(e * Math.PI) * b.arcH;
+      anim = true;
+    }
+
+    const targetOp = b.faded ? 0.42 : 1;
+    if (Math.abs(b.bodyMat.opacity - targetOp) > 0.01) {
+      const nextOp = reduced ? targetOp : THREE.MathUtils.lerp(b.bodyMat.opacity, targetOp, alpha);
+      b.bodyMat.opacity = nextOp;
+      b.capMat.opacity = nextOp;
+      b.collarMat.opacity = nextOp;
+      b.fDecalMat.opacity = nextOp;
+      b.tDecalMat.opacity = nextOp;
+      anim = true;
+    }
+
+    const pal = PALETTES[b.role] || PALETTES.base;
+    const diff =
+      Math.abs(b.bodyMat.color.r - pal.body.r) +
+      Math.abs(b.bodyMat.color.g - pal.body.g) +
+      Math.abs(b.bodyMat.color.b - pal.body.b);
+    if (diff > 0.004) {
+      b.bodyMat.color.lerp(pal.body, alpha);
+      b.capMat.color.lerp(pal.cap, alpha);
+      b.collarMat.color.lerp(pal.collar, alpha);
+      anim = true;
+    } else {
+      b.bodyMat.color.copy(pal.body);
+      b.capMat.color.copy(pal.cap);
+      b.collarMat.color.copy(pal.collar);
+    }
+  }
+  return anim;
+}
+
+function initPedestal(container, opts, ped) {
+  const studio = createStudio3D(container, opts);
+  if (!studio) return null;
+  const { scene, maxAniso, track } = studio;
+  const ceramic = createCeramicMaps(maxAniso);
+  const contactTex = createContactShadowTexture();
+  track(ceramic.albedo);
+  track(ceramic.roughness);
+  track(contactTex);
+  studio._ceramic = ceramic;
+
+  const shadow = new THREE.Mesh(
+    track(new THREE.PlaneGeometry(ped.width + 2, ped.depth + 2)),
+    track(new THREE.MeshBasicMaterial({ map: contactTex, transparent: true, opacity: 0.65, depthWrite: false }))
+  );
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = 0.002;
+  scene.add(shadow);
+
+  createStudioPedestal(studio, { width: ped.width, depth: ped.depth, deckColor: 0xe0e7ff, plinthColor: 0x334155 });
+  return studio;
+}
+
+function addCellPads(studio, redrawQueue, count, pitch, z, { rows = 1, face = null, maxAniso = 4 } = {}) {
+  const { scene, track } = studio;
+  const cellGeo = track(createChamferedRectGeometry(1.42, 0.1, 1.42, 0.1, 0.02));
+  const cellMat = track(new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.35, roughness: 0.45 }));
+  const slotX = (i) => (i - (count - 1) / 2) * pitch;
+
+  for (let r = 0; r < rows; r++) {
+    const rz = z - r * 1.55;
+    for (let i = 0; i < count; i++) {
+      const pad = new THREE.Mesh(cellGeo, cellMat);
+      pad.position.set(slotX(i), DECK_Y - 0.05, rz);
+      pad.receiveShadow = true;
+      scene.add(pad);
+    }
+  }
+  for (let i = 0; i < count; i++) {
+    const labelStr = face ? String(face(i)) : String(i);
+    const lbl = createLabelTexture(labelStr, '#0F172A', { maxAniso, mono: true });
+    track(lbl.texture);
+    redrawQueue.push(lbl.redraw);
+    const plane = new THREE.Mesh(
+      track(new THREE.PlaneGeometry(0.54, 0.46)),
+      track(new THREE.MeshBasicMaterial({ map: lbl.texture, transparent: true, depthWrite: false }))
+    );
+    plane.rotation.x = -Math.PI / 2;
+    plane.position.set(slotX(i), DECK_Y + 0.015, z + 1.05);
+    scene.add(plane);
+  }
+  return slotX;
+}
+
+export function createArraySort3DScene(container, { values, cells, face = null, behind = null, markers = [] }) {
+  const keys = Object.keys(values);
+  const blockMap = new Map();
+  const redrawQueue = [];
+
+  const maxCells = Math.max(cells, behind?.cells ?? 0);
+  const PITCH = maxCells >= 8 ? 1.72 : 2.1;
+  const FRONT_Z = behind ? 1.55 : 0;
+  const BACK_Z = -1.35;
+
+  const markerBadges = new Map();
+  let sayBadge;
+
+  const studio = initPedestal(
+    container,
+    {
+      legend: [
+        { color: '#0EA5E9', label: 'Element' },
+        { color: '#F59E0B', label: 'Comparing' },
+        { color: '#10B981', label: 'Sorted / Match' },
+        { color: '#8B5CF6', label: 'Pivot / Held' },
+      ],
+      minVisibleW: Math.max(14.5, maxCells * PITCH + 2.8),
+      minVisibleH: behind ? 9.6 : 8.4,
+      cameraTarget: new THREE.Vector3(0, 1.15, 0),
+      ariaLabel: 'Interactive 3D sorting and partitioning visualization',
+      onFontsReady: () => redrawQueue.forEach((fn) => fn()),
+      onStepFrame: (dt, reduced) => animateBlocks(blockMap, dt, reduced),
+    },
+    { width: Math.max(12.5, maxCells * PITCH + 2.2), depth: behind ? 7.2 : 5.0 }
+  );
+
+  if (!studio) return { show() {}, destroy() {} };
+  const { scene, maxAniso } = studio;
+
+  const frontSlotX = addCellPads(studio, redrawQueue, cells, PITCH, FRONT_Z, { face, maxAniso });
+  const backSlotX = behind
+    ? addCellPads(studio, redrawQueue, behind.cells, PITCH, BACK_Z, { rows: behind.rows ?? 1, maxAniso })
+    : null;
+
+  keys.forEach((k) => {
+    const b = makeBlock(studio, redrawQueue, values[k], { w: 1.24, h: 0.72, d: 1.18, maxAniso });
+    b.grp.visible = false;
+    scene.add(b.grp);
+    blockMap.set(k, b);
+  });
+
+  const badgeColors = [0x6d28d9, 0x0f766e, 0xd97706];
+  markers.forEach((m, idx) => {
+    const badge = createPointerBadge3D(studio, redrawQueue, {
+      label: m,
+      color: badgeColors[idx % badgeColors.length],
+      width: 0.92,
+      mono: true,
+      stemLen: 0.25 + idx * 0.36,
+    });
+    badge.visible = false;
+    markerBadges.set(m, { badge, tier: idx });
+  });
+
+  sayBadge = createPointerBadge3D(studio, redrawQueue, { label: 'pivot', color: 0x7c3aed, width: 1.05, mono: true, stemLen: 0.28 });
+  sayBadge.visible = false;
+
+  studio.compile();
+
+  return {
+    show(state = {}, { animate = true, intro = false } = {}) {
+      const { row = [], piles = [], held = null, marks = {}, lit = [], found = [], dim = [], say = null } = state;
+      const litSet = new Set(lit);
+      const foundSet = new Set(found);
+      const dimSet = new Set(dim);
+      const targets = new Map();
+      let enterIdx = 0;
+
+      row.forEach((id, i) => {
+        if (!id) return;
+        let role = 'base';
+        if (foundSet.has(id)) role = 'found';
+        else if (litSet.has(id)) role = 'lit';
+        else if (dimSet.has(id)) role = 'dim';
+        targets.set(id, { pos: new THREE.Vector3(frontSlotX(i), DECK_Y, FRONT_Z), role, faded: dimSet.has(id), order: enterIdx++ });
+      });
+
+      if (held && held.id) {
+        targets.set(held.id, {
+          pos: new THREE.Vector3(frontSlotX(held.index ?? 0), DECK_Y + 1.15, FRONT_Z),
+          role: 'held',
+          faded: false,
+          order: enterIdx++,
+        });
+      }
+
+      if (backSlotX && Array.isArray(piles)) {
+        piles.forEach((bucketList, col) => {
+          if (!Array.isArray(bucketList)) return;
+          bucketList.forEach((id, rIdx) => {
+            const role = foundSet.has(id) ? 'found' : litSet.has(id) ? 'lit' : 'base';
+            targets.set(id, {
+              pos: new THREE.Vector3(backSlotX(col), DECK_Y, BACK_Z - rIdx * 1.55),
+              role,
+              faded: dimSet.has(id),
+              order: enterIdx++,
+            });
+          });
+        });
+      }
+
+      blockMap.forEach((b, id) => {
+        const t = targets.get(id);
+        if (!t) {
+          b.visible = false;
+          return;
+        }
+        b.role = t.role;
+        b.faded = t.faded;
+        const wasVis = b.visible;
+        b.visible = true;
+        if (intro || !animate) {
+          b.targetPos.copy(t.pos);
+          b.startPos.copy(t.pos);
+          b.grp.position.copy(t.pos);
+          b.moveT = 1;
+          b.delay = 0;
+        } else if (!wasVis) {
+          b.startPos.set(t.pos.x, t.pos.y + 1.75, t.pos.z);
+          b.targetPos.copy(t.pos);
+          b.grp.position.copy(b.startPos);
+          b.moveT = 0;
+          b.delay = t.order * 0.1;
+          b.arcH = 0;
+        } else if (b.targetPos.distanceTo(t.pos) > 0.05) {
+          b.startPos.copy(b.grp.position);
+          b.targetPos.copy(t.pos);
+          b.moveT = 0;
+          b.delay = 0;
+          b.arcH = 0.75;
+        }
+      });
+
+      markerBadges.forEach(({ badge, tier }, m) => {
+        if (marks[m] !== undefined && marks[m] !== null) {
+          badge.visible = true;
+          badge.position.set(frontSlotX(marks[m]), DECK_Y + 1.55 + tier * 0.65, FRONT_Z + (tier === 0 ? -0.2 : 0.2));
+        } else {
+          badge.visible = false;
+        }
+      });
+
+      if (say && say.over !== undefined) {
+        sayBadge.visible = true;
+        sayBadge.position.set(frontSlotX(say.over), DECK_Y + 1.65, FRONT_Z);
+      } else {
+        sayBadge.visible = false;
+      }
+
+      studio.setReadout(
+        `<span>cells = <strong>${cells}</strong></span>`,
+        `<span>active = <strong>${targets.size}</strong></span>`
+      );
+      studio.requestRender();
+    },
+    destroy() {
+      studio.dispose();
+    },
+  };
+}
+
+export function createBinarySearch3DScene(container, { values, target }) {
+  const blockMap = new Map();
+  const redrawQueue = [];
+  const PITCH = 1.72;
+  const slotX = (i) => (i - (values.length - 1) / 2) * PITCH;
+
+  let loBadge;
+  let midBadge;
+  let hiBadge;
+
+  const studio = initPedestal(
+    container,
+    {
+      legend: [
+        { color: '#0EA5E9', label: 'In range' },
+        { color: '#F59E0B', label: 'mid' },
+        { color: '#10B981', label: 'Found' },
+        { color: '#64748B', label: 'Eliminated' },
+      ],
+      minVisibleW: values.length * PITCH + 2.8,
+      minVisibleH: 8.6,
+      cameraTarget: new THREE.Vector3(0, 1.15, 0),
+      ariaLabel: 'Interactive 3D binary search visualization',
+      onFontsReady: () => redrawQueue.forEach((fn) => fn()),
+      onStepFrame: (dt, reduced) => animateBlocks(blockMap, dt, reduced),
+    },
+    { width: values.length * PITCH + 2.2, depth: 5.0 }
+  );
+
+  if (!studio) return { show() {}, destroy() {} };
+  const { scene, maxAniso } = studio;
+
+  addCellPads(studio, redrawQueue, values.length, PITCH, 0, { maxAniso });
+
+  values.forEach((v, i) => {
+    const b = makeBlock(studio, redrawQueue, v, { w: 1.24, h: 0.72, d: 1.18, maxAniso });
+    b.visible = true;
+    b.grp.position.set(slotX(i), DECK_Y, 0);
+    b.targetPos.copy(b.grp.position);
+    scene.add(b.grp);
+    blockMap.set(i, b);
+  });
+
+  loBadge = createPointerBadge3D(studio, redrawQueue, { label: 'low', color: 0x0284c7, width: 0.9, mono: true, stemLen: 0.25 });
+  midBadge = createPointerBadge3D(studio, redrawQueue, { label: 'mid', color: 0xd97706, width: 0.9, mono: true, stemLen: 0.62 });
+  hiBadge = createPointerBadge3D(studio, redrawQueue, { label: 'high', color: 0x6d28d9, width: 0.95, mono: true, stemLen: 0.95 });
+  loBadge.visible = false;
+  midBadge.visible = false;
+  hiBadge.visible = false;
+
+  studio.compile();
+
+  return {
+    show(state = {}) {
+      const { low = null, high = null, mid = null, found = null } = state;
+
+      blockMap.forEach((b, i) => {
+        const outOfRange = low !== null && high !== null && (i < low || i > high);
+        b.faded = outOfRange;
+        if (found === i) b.role = 'found';
+        else if (mid === i) b.role = 'lit';
+        else if (outOfRange) b.role = 'dim';
+        else b.role = 'base';
+      });
+
+      loBadge.visible = low !== null;
+      if (low !== null) loBadge.position.set(slotX(low), DECK_Y + 1.5, -0.25);
+
+      midBadge.visible = mid !== null;
+      if (mid !== null) midBadge.position.set(slotX(mid), DECK_Y + 2.15, 0);
+
+      hiBadge.visible = high !== null;
+      if (high !== null) hiBadge.position.set(slotX(high), DECK_Y + 2.75, 0.25);
+
+      studio.setReadout(
+        `<span>target = <strong style="color:#6D28D9;">${target}</strong></span>`,
+        `<span>${low !== null ? `[${low}..${high}]` : 'sorted'}</span>`
+      );
+      studio.requestRender();
+    },
+    destroy() {
+      studio.dispose();
+    },
+  };
+}

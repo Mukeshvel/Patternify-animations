@@ -1,4 +1,6 @@
 import { createArrayScene } from './_scene.js';
+import { createArraySort3DScene } from './_sort3d.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 import { createStepCard, createCodeCard, createFactsCard } from '../../ui/cards.js';
 
 const MIN_SIZE = 5;
@@ -43,12 +45,24 @@ export const binarySearchOnAnswerLesson = {
   id: 'binary-search-on-answer',
   title: 'Binary Search on the Answer',
   createScene: (container) =>
-    createArrayScene(container, {
-      values: VALUES,
-      cells: 8,
-      face: (i) => i + MIN_SIZE,
-      markers: ['lo', 'hi'],
-    }),
+    createCompare16Scene(
+      container,
+      (c) =>
+        createArraySort3DScene(c, {
+          values: VALUES,
+          cells: 8,
+          face: (i) => i + MIN_SIZE,
+          markers: ['lo', 'hi'],
+        }),
+      (c) =>
+        createArrayScene(c, {
+          values: VALUES,
+          cells: 8,
+          face: (i) => i + MIN_SIZE,
+          markers: ['lo', 'hi'],
+        }),
+      'binary-search-on-answer'
+    ),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('The search')],
   steps: [
     {

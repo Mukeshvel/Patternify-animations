@@ -1,4 +1,6 @@
 import { createArrayScene } from './_scene.js';
+import { createArraySort3DScene } from './_sort3d.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 import { createStepCard, createCodeCard, createFactsCard } from '../../ui/cards.js';
 
 const START_VALS = [5, 2, 8, 3, 7, 1, 6, 4];
@@ -42,7 +44,12 @@ export const quickSortLesson = {
   id: 'quick-sort',
   title: 'Quick Sort',
   createScene: (container) =>
-    createArrayScene(container, { values: VALUES, cells: 8, markers: ['i', 'j'] }),
+    createCompare16Scene(
+      container,
+      (c) => createArraySort3DScene(c, { values: VALUES, cells: 8, markers: ['i', 'j'] }),
+      (c) => createArrayScene(c, { values: VALUES, cells: 8, markers: ['i', 'j'] }),
+      'quick-sort'
+    ),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('Around the pivot')],
   steps: [
     {

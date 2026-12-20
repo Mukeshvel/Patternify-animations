@@ -1,4 +1,6 @@
 import { createArrayScene } from './_scene.js';
+import { createArraySort3DScene } from './_sort3d.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 import { createStepCard, createCodeCard, createFactsCard } from '../../ui/cards.js';
 
 const VALUES = { v5: 5, v2: 2, v8: 8, v3: 3, v1: 1, v6: 6 };
@@ -29,7 +31,13 @@ const makeFacts = (method, count, note) => ({
 export const simpleSortsLesson = {
   id: 'simple-sorts',
   title: 'Simple Sorts',
-  createScene: (container) => createArrayScene(container, { values: VALUES, cells: 6, markers: ['min'] }),
+  createScene: (container) =>
+    createCompare16Scene(
+      container,
+      (c) => createArraySort3DScene(c, { values: VALUES, cells: 6, markers: ['min'] }),
+      (c) => createArrayScene(c, { values: VALUES, cells: 6, markers: ['min'] }),
+      'simple-sorts'
+    ),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('Progress')],
   steps: [
     {
