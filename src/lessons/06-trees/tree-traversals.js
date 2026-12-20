@@ -1,4 +1,6 @@
 import { createTreeScene } from '../../engine/tree.js';
+import { createTree3DScene } from './_tree3d.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 import { createCodeCard, createFactsCard, createStepCard } from '../../ui/cards.js';
 
 const TREE = { a: '', b: 'L', c: 'R', d: 'LL', e: 'LR', f: 'RL', g: 'RR' };
@@ -39,7 +41,13 @@ const makeFacts = (activeIdx, note) => ({
 export const treeTraversalsLesson = {
   id: 'tree-traversals',
   title: 'Tree Traversals',
-  createScene: (container) => createTreeScene(container, { labels: LABELS, spread: [192.5, 96.25] }),
+  createScene: (container) =>
+    createCompare16Scene(
+      container,
+      (c) => createTree3DScene(c, { labels: LABELS, spread: [192.5, 96.25] }),
+      (c) => createTreeScene(c, { labels: LABELS, spread: [192.5, 96.25] }),
+      'tree-traversals'
+    ),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('Orders of visiting')],
   steps: [
     {

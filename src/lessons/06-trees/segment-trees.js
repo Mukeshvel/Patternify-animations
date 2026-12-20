@@ -1,4 +1,6 @@
 import { createTreeScene } from '../../engine/tree.js';
+import { createTree3DScene } from './_tree3d.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 import { createCodeCard, createFactsCard, createStepCard } from '../../ui/cards.js';
 
 const LABELS = {
@@ -43,7 +45,13 @@ const makeFacts = (arr, touched, note) => ({
 export const segmentTreesLesson = {
   id: 'segment-trees',
   title: 'Segment Trees',
-  createScene: (container) => createTreeScene(container, { labels: LABELS, spread: [192.5, 96.25] }),
+  createScene: (container) =>
+    createCompare16Scene(
+      container,
+      (c) => createTree3DScene(c, { labels: LABELS, spread: [192.5, 96.25] }),
+      (c) => createTreeScene(c, { labels: LABELS, spread: [192.5, 96.25] }),
+      'segment-trees'
+    ),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('Work done')],
   steps: [
     {

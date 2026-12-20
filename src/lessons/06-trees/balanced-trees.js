@@ -1,4 +1,6 @@
 import { createTreeScene } from '../../engine/tree.js';
+import { createTree3DScene } from './_tree3d.js';
+import { createCompare16Scene } from '../16-arrays-3d/_compare16.js';
 import { createCodeCard, createFactsCard, createStepCard } from '../../ui/cards.js';
 
 const SPREAD = [220, 110, 68.75];
@@ -30,7 +32,13 @@ const makeFacts = (nodes, height, shortest, note) => ({
 export const balancedTreesLesson = {
   id: 'balanced-trees',
   title: 'Balanced Trees',
-  createScene: (container) => createTreeScene(container, { labels: LABELS, spread: SPREAD }),
+  createScene: (container) =>
+    createCompare16Scene(
+      container,
+      (c) => createTree3DScene(c, { labels: LABELS, spread: SPREAD }),
+      (c) => createTreeScene(c, { labels: LABELS, spread: SPREAD }),
+      'balanced-trees'
+    ),
   cards: [createStepCard, createCodeCard(PSEUDOCODE), createFactsCard('How tall')],
   steps: [
     {
