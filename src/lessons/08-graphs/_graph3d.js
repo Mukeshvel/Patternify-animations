@@ -75,6 +75,8 @@ export function createGraph3DScene(container, { nodes, edges, directed = false, 
     minVisibleW: 16.2,
     minVisibleH: 10.2,
     cameraTarget: new THREE.Vector3(0, 1.0, 0),
+    initialAzimuth: 0,
+    initialElevation: THREE.MathUtils.degToRad(78),
     ariaLabel: 'Interactive 3D graph visualization',
     onFontsReady: () => redrawQueue.forEach((fn) => fn()),
     onStepFrame: (dt, reduced) => {

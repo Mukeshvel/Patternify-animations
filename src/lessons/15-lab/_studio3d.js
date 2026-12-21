@@ -451,6 +451,8 @@ export function createStudio3D(
     minVisibleH = 8.4,
     cameraTarget = new THREE.Vector3(0, 1.05, 0.15),
     cameraRadius = 24,
+    initialAzimuth = PRESET_ANGLES.right.azimuth,
+    initialElevation = PRESET_ANGLES.right.elevation,
     ariaLabel = 'Interactive 3D algorithm visualization',
     onStepFrame = null,
     onFontsReady = null,
@@ -545,7 +547,7 @@ export function createStudio3D(
     camera.position.copy(cameraTarget).add(_camOffset);
     camera.lookAt(cameraTarget);
   };
-  setCameraFromAngles(PRESET_ANGLES.right.azimuth, PRESET_ANGLES.right.elevation);
+  setCameraFromAngles(initialAzimuth, initialElevation);
 
   const hemiLight = new THREE.HemisphereLight(0xf6f9ff, 0xc9cfd8, 0.85);
   hemiLight.position.set(0, 20, 0);
@@ -634,8 +636,8 @@ export function createStudio3D(
   let renderDirty = false;
   let lastTime = performance.now();
   let camTransitionActive = false;
-  let camTargetAzimuth = PRESET_ANGLES.right.azimuth;
-  let camTargetElevation = PRESET_ANGLES.right.elevation;
+  let camTargetAzimuth = initialAzimuth;
+  let camTargetElevation = initialElevation;
   let camTargetZoom = 1.0;
 
   function requestRender() {

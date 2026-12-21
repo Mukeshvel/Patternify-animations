@@ -67,6 +67,8 @@ export function createTree3DScene(container, { labels, spread = [192.5, 96.25] }
     minVisibleW: 16.5,
     minVisibleH: 10.5,
     cameraTarget: new THREE.Vector3(0, 1.0, 0),
+    initialAzimuth: 0,
+    initialElevation: THREE.MathUtils.degToRad(78),
     ariaLabel: 'Interactive 3D tree visualization',
     onFontsReady: () => redrawQueue.forEach((fn) => fn()),
     onStepFrame: (dt, reduced) => {
