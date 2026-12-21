@@ -142,7 +142,7 @@ export function createTrackWithIndices(studio, redrawQueue, { count, pitch = 1.6
   };
 }
 
-export function createDynamicBlockPool(studio, redrawQueue, items, { blockW = 1.2, blockD = 1.2, heightFn = () => 0.92, palettes = ARRAY3D_PALETTES, textColor = '#FFFFFF' } = {}) {
+export function createDynamicBlockPool(studio, redrawQueue, items, { blockW = 1.2, blockD = 1.2, heightFn = () => 0.92, palettes = ARRAY3D_PALETTES, textColor = '#000000' } = {}) {
   const { scene, maxAniso, track } = studio;
   const ceramic = createCeramicMaps(maxAniso);
   track(ceramic.albedo);

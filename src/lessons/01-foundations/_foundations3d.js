@@ -508,7 +508,7 @@ export function createMemory3DScene(container, config = {}) {
         metalness: 0.14,
         roughness: 0.4,
       });
-      const lbl = createLabelTexture(labelStr, '#FFFFFF', { maxAniso });
+      const lbl = createLabelTexture(labelStr, '#000000', { maxAniso });
       const dGeo = new THREE.PlaneGeometry(0.86, 0.86);
       const fGeo = new THREE.PlaneGeometry(0.96, 0.64);
       const dMat = new THREE.MeshBasicMaterial({
@@ -916,7 +916,7 @@ export function createRecursion3DScene(container, config = {}) {
     cap.position.y = BLOCK_H - 0.01;
     grp.add(cap);
 
-    const labelColor = idx === 0 ? '#FFFFFF' : '#000000';
+    const labelColor = '#000000';
     const fLbl = createLabelTexture(label, labelColor, { fontSize: 120, mono: true, maxAniso });
     track(fLbl.texture);
     redrawQueue.push(fLbl.redraw);

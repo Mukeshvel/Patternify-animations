@@ -203,8 +203,8 @@ export function createTree3DScene(container, { labels, spread = [192.5, 96.25] }
     grp.add(endRing);
 
     const str = String(labels[id]);
-    const fLbl = createLabelTexture(str, '#FFFFFF', { maxAniso });
-    const tLbl = createLabelTexture(str, '#FFFFFF', { borderTick: true, maxAniso });
+    const fLbl = createLabelTexture(str, '#000000', { maxAniso });
+    const tLbl = createLabelTexture(str, '#000000', { borderTick: true, maxAniso });
     track(fLbl.texture);
     track(tLbl.texture);
     redrawQueue.push(fLbl.redraw, tLbl.redraw);

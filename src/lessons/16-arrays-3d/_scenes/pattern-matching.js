@@ -62,7 +62,7 @@ export function createStringSearch3DScene(container, { title = 'String Search' }
   const textTrack = createTrackWithIndices(studio, redrawQueue, { count: TEXT.length, pitch: 1.6, z: -2.0, deckColor: 0xc7d2fe });
   const patTrack = createTrackWithIndices(studio, redrawQueue, { count: TEXT.length, pitch: 1.6, z: 2.0, deckColor: 0xddd6fe });
 
-  pool = createDynamicBlockPool(studio, redrawQueue, ITEMS, { heightFn: () => 0.96, palettes: DARK_SEARCH_PALETTES, textColor: '#FFFFFF' });
+  pool = createDynamicBlockPool(studio, redrawQueue, ITEMS, { heightFn: () => 0.96, palettes: DARK_SEARCH_PALETTES, textColor: '#000000' });
   matchBand = createAcrylicWindow3D(studio, { z: -2.0, baseY: 0.62, height: 1.45, depth: 1.56 });
   cmpBadge = createPointerBadge3D(studio, redrawQueue, { label: 'check', color: 0x6d28d9, width: 1.75, stemLen: 0.28 });
   cmpBadge.position.set(0, 2.0, 2.0);

@@ -127,8 +127,8 @@ function makeBlock(studio, redrawQueue, label, { w = 1.55, h = 0.68, d = 1.38, m
   grp.add(cap);
 
   const str = String(label);
-  const fLbl = createLabelTexture(str, '#FFFFFF', { maxAniso });
-  const tLbl = createLabelTexture(str, '#FFFFFF', { borderTick: true, maxAniso });
+  const fLbl = createLabelTexture(str, '#000000', { maxAniso });
+  const tLbl = createLabelTexture(str, '#000000', { borderTick: true, maxAniso });
   track(fLbl.texture);
   track(tLbl.texture);
   redrawQueue.push(fLbl.redraw, tLbl.redraw);

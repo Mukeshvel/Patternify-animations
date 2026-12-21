@@ -180,8 +180,8 @@ function createCompartmentNode(studio, redrawQueue, val, addr, { double = false,
 
   // Value label (shifted to data compartment)
   const dataOffsetX = double ? 0 : -0.18;
-  const fLbl = createLabelTexture(val, '#FFFFFF', { maxAniso });
-  const tLbl = createLabelTexture(val, '#FFFFFF', { borderTick: true, maxAniso });
+  const fLbl = createLabelTexture(val, '#000000', { maxAniso });
+  const tLbl = createLabelTexture(val, '#000000', { borderTick: true, maxAniso });
   track(fLbl.texture);
   track(tLbl.texture);
   redrawQueue.push(fLbl.redraw, tLbl.redraw);
@@ -219,7 +219,7 @@ function createCompartmentNode(studio, redrawQueue, val, addr, { double = false,
 
   // Optional memory address plate on the front-lower plinth of the node
   if (addr) {
-    const aLbl = createLabelTexture(addr, '#E2E8F0', { maxAniso, mono: true });
+    const aLbl = createLabelTexture(addr, '#000000', { maxAniso, mono: true });
     track(aLbl.texture);
     redrawQueue.push(aLbl.redraw);
     const aDecal = new THREE.Mesh(

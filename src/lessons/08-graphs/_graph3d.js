@@ -178,8 +178,8 @@ export function createGraph3DScene(container, { nodes, edges, directed = false, 
     grp.add(cap);
 
     const str = String(nodes[id].label);
-    const fLbl = createLabelTexture(str, '#FFFFFF', { maxAniso });
-    const tLbl = createLabelTexture(str, '#FFFFFF', { borderTick: true, maxAniso });
+    const fLbl = createLabelTexture(str, '#000000', { maxAniso });
+    const tLbl = createLabelTexture(str, '#000000', { borderTick: true, maxAniso });
     track(fLbl.texture);
     track(tLbl.texture);
     redrawQueue.push(fLbl.redraw, tLbl.redraw);
@@ -604,7 +604,7 @@ export function createGrid3DScene(container, { rows, cols, across = [], down = [
           cell.text = str;
           const { ctx, cvs, tex } = cell;
           ctx.clearRect(0, 0, cvs.width, cvs.height);
-          ctx.fillStyle = '#FFFFFF';
+          ctx.fillStyle = '#000000';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.font = `700 ${str.length > 2 ? 42 : 56}px system-ui, sans-serif`;
