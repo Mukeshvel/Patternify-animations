@@ -43,6 +43,16 @@ export const gridPathsLesson = {
           cols: 4,
           across: ['0', '1', '2', '3'],
           down: ['row 0', 'row 1', 'row 2'],
+          padColor: 0xe2e8f0,
+          palette: {
+            base: { body: '#F472B6', cap: '#FBCFE8', collar: '#DB2777' },
+          },
+          legend: [
+            { color: '#F472B6', label: 'Cell' },
+            { color: '#F59E0B', label: 'Reading' },
+            { color: '#10B981', label: 'Optimal / Final' },
+            { color: '#64748B', label: 'Unused' },
+          ],
         }),
       (c) =>
         createGridScene(c, {
