@@ -43,6 +43,9 @@ export const mazeLesson = {
           cols: 4,
           across: ['0', '1', '2', '3'],
           down: ['row 0', 'row 1', 'row 2', 'row 3'],
+          palette: {
+            base: { body: '#F472B6', cap: '#FBCFE8', collar: '#DB2777' },
+          },
         }),
       (c) =>
         createGridScene(c, {
