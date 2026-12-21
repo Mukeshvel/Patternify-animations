@@ -41,7 +41,7 @@ function initPedestal(container, opts, ped) {
   shadow.position.y = 0.002;
   scene.add(shadow);
 
-  createStudioPedestal(studio, { width: ped.width, depth: ped.depth, deckColor: 0x101d36, plinthColor: 0x080f21 });
+  createStudioPedestal(studio, { width: ped.width, depth: ped.depth, deckColor: ped.deckColor ?? 0x93c5fd, plinthColor: ped.plinthColor ?? 0x1e40af });
   return studio;
 }
 
@@ -50,10 +50,10 @@ export function createBigO3DScene(container) {
   const redrawQueue = [];
   const FOCUS_MAP = { constant: 'one', linear: 'lin', one: 'one', log: 'log', lin: 'lin', quad: 'quad' };
   const lanes = [
-    { key: 'one', label: 'O(1)', pal: PALETTES.emerald, x: -5.1 },
+    { key: 'one', label: 'O(1)', pal: PALETTES.emerald, x: -5.55 },
     { key: 'log', label: 'O(log n)', pal: PALETTES.base, x: -1.9 },
-    { key: 'lin', label: 'O(n)', pal: PALETTES.amber, x: 1.3 },
-    { key: 'quad', label: 'O(n²)', pal: PALETTES.rose, x: 4.85 },
+    { key: 'lin', label: 'O(n)', pal: PALETTES.amber, x: 1.75 },
+    { key: 'quad', label: 'O(n²)', pal: PALETTES.rose, x: 5.45 },
   ];
   const barGroup = new THREE.Group();
   let barDisposables = [];
@@ -88,15 +88,15 @@ export function createBigO3DScene(container) {
         return true;
       },
     },
-    { width: 14.8, depth: 5.4 }
+    { width: 16.0, depth: 5.8 }
   );
 
   if (!studio) return { show() {}, destroy() {} };
   const { scene, maxAniso, track } = studio;
   scene.add(barGroup);
 
-  const padGeo = track(createChamferedRectGeometry(2.55, 0.12, 2.75, 0.12, 0.02));
-  const padMat = track(new THREE.MeshStandardMaterial({ color: 0x080f21, metalness: 0.38, roughness: 0.44 }));
+  const padGeo = track(createChamferedRectGeometry(3.15, 0.12, 3.25, 0.12, 0.02));
+  const padMat = track(new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.08, roughness: 0.32 }));
 
   lanes.forEach((l) => {
     const pad = new THREE.Mesh(padGeo, padMat);
@@ -105,7 +105,7 @@ export function createBigO3DScene(container) {
     scene.add(pad);
   });
   createStandingIndexMarkers(studio, redrawQueue, lanes.map((l) => l.label), {
-    getPos: (i) => new THREE.Vector3(lanes[i].x, 0.02, 2.7 + 0.56),
+    getPos: (i) => new THREE.Vector3(lanes[i].x, 0.02, 2.9 + 0.56),
     plaqueW: 1.05,
   });
 
@@ -160,10 +160,10 @@ export function createBigO3DScene(container) {
   };
 
   // Equal work-unit dimensions across all 4 lanes
-  const UNIT_W = 0.24;
-  const UNIT_H = 0.22;
-  const UNIT_D = 0.24;
-  const UNIT_STEP = 0.29;
+  const UNIT_W = 0.34;
+  const UNIT_H = 0.32;
+  const UNIT_D = 0.34;
+  const UNIT_STEP = 0.38;
   const unitGeo = track(createChamferedRectGeometry(UNIT_W, UNIT_H, UNIT_D, 0.04, 0.01));
 
   const getUnitPos = (lane, idx, n) => {
@@ -359,8 +359,8 @@ export function createMemory3DScene(container, config = {}) {
   track(readerOrb.material);
 
   const padGeo = track(createChamferedRectGeometry(1.52, 0.1, 1.52, 0.1, 0.02));
-  const basePadColor = new THREE.Color(0x080f21);
-  const litPadColor = new THREE.Color(0x152841);
+  const basePadColor = new THREE.Color(0xffffff);
+  const litPadColor = new THREE.Color(0xe0e7ff);
 
   for (let i = 0; i < CELLS; i++) {
     const x = slotX(i);
