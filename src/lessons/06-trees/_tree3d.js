@@ -301,7 +301,8 @@ export function createTree3DScene(container, { labels, spread = [192.5, 96.25] }
       const litSet = new Set(litArr);
       const foundSet = new Set(found);
       const dimSet = new Set(dim);
-      const ghostSet = new Set(ghost);
+      const ghostPath = typeof ghost === 'string' && ghost.length > 0 ? ghost : null;
+      const ghostSet = new Set(Array.isArray(ghost) ? ghost : []);
       const endSet = new Set(ends);
       const waitSet = new Set(waiting);
       const walkArr = Array.isArray(walk) ? walk : walk ? [walk] : [];
@@ -347,6 +348,39 @@ export function createTree3DScene(container, { labels, spread = [192.5, 96.25] }
         branchGroup.add(mesh);
         branchByChild.set(id, { mat, parentId });
       });
+
+      let ghostPos = null;
+      if (ghostPath) {
+        ghostPos = pathToPos(ghostPath, activeSpread);
+        const parentPath = ghostPath.slice(0, -1);
+        const parentId = pathToId.get(parentPath);
+        if (parentId && posMap.has(parentId)) {
+          const pp = posMap.get(parentId);
+          const p0 = new THREE.Vector3(pp.x, DECK_Y + 0.32, pp.z);
+          const p1 = new THREE.Vector3(ghostPos.x, DECK_Y + 0.32, ghostPos.z);
+          const dir = p1.clone().sub(p0);
+          const len = dir.length();
+          if (len >= 0.05) {
+            const gMat = new THREE.MeshStandardMaterial({ color: 0xe11d48, transparent: true, opacity: 0.55, roughness: 0.4 });
+            const gGeo = new THREE.CylinderGeometry(0.036, 0.036, len, 10);
+            branchDisposables.push(gMat, gGeo);
+            const tube = new THREE.Mesh(gGeo, gMat);
+            tube.position.copy(p0).addScaledVector(dir, 0.5);
+            tube.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+            branchGroup.add(tube);
+          }
+        }
+        const boxGeo = new THREE.BoxGeometry(1.12, 0.64, 1.12);
+        const edgeGeo = new THREE.EdgesGeometry(boxGeo);
+        const edgeMat = new THREE.LineBasicMaterial({ color: 0xe11d48, transparent: true, opacity: 0.85 });
+        const fillMat = new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.1, depthWrite: false });
+        branchDisposables.push(boxGeo, edgeGeo, edgeMat, fillMat);
+        const wire = new THREE.LineSegments(edgeGeo, edgeMat);
+        wire.position.set(ghostPos.x, DECK_Y + 0.34, ghostPos.z);
+        const fill = new THREE.Mesh(boxGeo, fillMat);
+        fill.position.copy(wire.position);
+        branchGroup.add(wire, fill);
+      }
 
       const applyWalkStep = (walkIdx, activeLitSet = litSet, overrideMarks = null, overrideFound = null, curOverride = null) => {
         const activeWalk = walkIdx >= 0 ? walkArr.slice(0, walkIdx + 1) : [];
@@ -411,8 +445,19 @@ export function createTree3DScene(container, { labels, spread = [192.5, 96.25] }
           }
         });
 
-        const curId = curOverride || (activeWalk.length ? activeWalk[activeWalk.length - 1] : null);
-        if (curId && posMap.has(curId)) {
+        const atGhost = ghostPos && walkIdx >= walkArr.length;
+        const curId = atGhost ? null : curOverride || (activeWalk.length ? activeWalk[activeWalk.length - 1] : null);
+        if (atGhost) {
+          targetCurPos.set(ghostPos.x, ghostPos.y + 1.55, ghostPos.z + 0.16);
+          if (!curBadge.visible || intro || !animate) curBadge.position.copy(targetCurPos);
+          curBadge.visible = true;
+          const noteText = Array.isArray(notes) && notes[walkArr.length] ? notes[walkArr.length] : 'nothing here';
+          if (!(say && say.at)) {
+            sayBadge.setLabel(noteText);
+            sayBadge.position.set(ghostPos.x, ghostPos.y + 2.15, ghostPos.z);
+            sayBadge.visible = true;
+          }
+        } else if (curId && posMap.has(curId)) {
           const cp = posMap.get(curId);
           targetCurPos.set(cp.x, cp.y + 1.85, cp.z + 0.16);
           if (!curBadge.visible || intro || !animate) curBadge.position.copy(targetCurPos);
@@ -572,12 +617,13 @@ export function createTree3DScene(container, { labels, spread = [192.5, 96.25] }
         return;
       }
 
-      if (walkArr.length > 1 && animate) {
+      const maxWalkIdx = ghostPos ? walkArr.length : walkArr.length - 1;
+      if ((walkArr.length > 1 || (walkArr.length >= 1 && ghostPos)) && animate) {
         let idx = 0;
         const stepW = () => {
           if (myToken !== showToken) return;
           applyWalkStep(idx);
-          if (idx < walkArr.length - 1) {
+          if (idx < maxWalkIdx) {
             idx++;
             walkTimer = window.setTimeout(stepW, 720);
           }
@@ -596,7 +642,7 @@ export function createTree3DScene(container, { labels, spread = [192.5, 96.25] }
         };
         stepLit();
       } else {
-        applyWalkStep(walkArr.length - 1);
+        applyWalkStep(maxWalkIdx);
       }
 
       studio.setReadout(
