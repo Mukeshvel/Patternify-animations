@@ -630,6 +630,11 @@ export function createBinarySearch3DScene(container, { values, target }) {
   targetPad.receiveShadow = true;
   scene.add(targetPad);
 
+  createStandingIndexMarkers(studio, redrawQueue, ['TARGET'], {
+    getPos: () => new THREE.Vector3(0, 0.02, TARGET_Z + 1.42),
+    plaqueW: 1.05,
+  });
+
   targetBlock = makeBlock(studio, redrawQueue, target, { w: 1.24, h: 0.72, d: 1.18, maxAniso });
   targetBlock.role = 'held';
   targetBlock.bodyMat.color.copy(PALETTES.held.body);
@@ -793,8 +798,8 @@ export function createBinarySearch3DScene(container, { values, target }) {
         }
       }
 
-      // Target box (34) mirrors 2D: rests on TARGET pad, moves to compare in front of mid, returns on narrow, joins found
-      const compareIdx = found !== null ? found : mid !== null ? mid : null;
+      // Target box (34) mirrors 2D: rests on TARGET pad, compares at mid, returns on Step 3, stays at 6 on Step 5, joins found at 5
+      const compareIdx = found !== null ? found : mid !== null ? mid : over === 6 ? 6 : null;
       if (compareIdx !== null) {
         const tz = found !== null ? 1.25 : 1.45;
         const ty = found !== null ? DECK_Y + (claimed ? 0.42 : 0.34) : DECK_Y + 0.34;
