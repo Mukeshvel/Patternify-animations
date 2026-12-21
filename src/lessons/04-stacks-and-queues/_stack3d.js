@@ -68,13 +68,21 @@ function addFeedArrow(studio, p0, p1, colorHex = 0x475569, { doubleEnded = false
   return g;
 }
 
-function addTrayPad(studio, redrawQueue, x, z, label, { w = 2.25, d = 2.1, outsideZ = 3.22 } = {}) {
+function addTrayPad(studio, redrawQueue, x, z, label, { w = 2.25, d = 2.1, outsideZ = 3.22, rimColor = 0x059669 } = {}) {
   const { scene, track } = studio;
-  const pad = new THREE.Mesh(
-    track(createChamferedRectGeometry(w, 0.14, d, 0.14, 0.02)),
-    track(new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.18, roughness: 0.38 }))
+  const rim = new THREE.Mesh(
+    track(createChamferedRectGeometry(w + 0.12, 0.08, d + 0.12, 0.14, 0.015)),
+    track(new THREE.MeshStandardMaterial({ color: rimColor, metalness: 0.2, roughness: 0.4 }))
   );
-  pad.position.set(x, DECK_Y - 0.06, z);
+  rim.position.set(x, DECK_Y - 0.04, z);
+  rim.receiveShadow = true;
+  scene.add(rim);
+
+  const pad = new THREE.Mesh(
+    track(createChamferedRectGeometry(w, 0.14, d, 0.12, 0.02)),
+    track(new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.05, roughness: 0.28 }))
+  );
+  pad.position.set(x, DECK_Y - 0.02, z);
   pad.receiveShadow = true;
   scene.add(pad);
 
@@ -244,8 +252,8 @@ function initStudioWithPedestal(container, opts, pedOpts = { width: 13.0, depth:
   createStudioPedestal(studio, {
     width: pedOpts.width,
     depth: pedOpts.depth,
-    deckColor: pedOpts.deckColor ?? 0xdbeafe,
-    plinthColor: 0x334155,
+    deckColor: pedOpts.deckColor ?? 0x6ee7b7,
+    plinthColor: pedOpts.plinthColor ?? 0x059669,
   });
   return studio;
 }
@@ -304,7 +312,7 @@ export function createStack3DScene(container, labelsById, { monotonic = false } 
       onFontsReady: () => redrawQueue.forEach((fn) => fn()),
       onStepFrame: (dt, reduced) => animateBlockMap(blockMap, dt, reduced),
     },
-    { width: 13.0, depth: 5.2, deckColor: 0xe0e7ff }
+    { width: 13.0, depth: 5.2, deckColor: 0x6ee7b7, plinthColor: 0x059669 }
   );
 
   if (!studio) return { show() {}, destroy() {} };
@@ -456,7 +464,7 @@ export function createQueue3DScene(container, labelsById, { deque = false } = {}
       onFontsReady: () => redrawQueue.forEach((fn) => fn()),
       onStepFrame: (dt, reduced) => animateBlockMap(blockMap, dt, reduced),
     },
-    { width: 15.2, depth: 5.4, deckColor: 0xdbeafe }
+    { width: 15.2, depth: 5.4, deckColor: 0x93c5fd, plinthColor: 0x2563eb }
   );
 
   if (!studio) return { show() {}, destroy() {} };
@@ -464,9 +472,9 @@ export function createQueue3DScene(container, labelsById, { deque = false } = {}
 
   const LEFT_TRAY_X = -5.65;
   const RIGHT_TRAY_X = 5.65;
-  addTrayPad(studio, redrawQueue, LEFT_TRAY_X, 0, deque ? 'BACK' : 'INPUT', { w: 2.0, d: 2.0, outsideZ: 3.65 });
-  addTrayPad(studio, redrawQueue, 0, 0, deque ? 'DEQUE' : 'QUEUE SYSTEM', { w: 7.4, d: 2.35, outsideZ: 3.65 });
-  addTrayPad(studio, redrawQueue, RIGHT_TRAY_X, 0, deque ? 'FRONT' : 'OUTPUT', { w: 2.0, d: 2.0, outsideZ: 3.65 });
+  addTrayPad(studio, redrawQueue, LEFT_TRAY_X, 0, deque ? 'BACK' : 'INPUT', { w: 2.0, d: 2.0, outsideZ: 3.65, rimColor: 0x2563eb });
+  addTrayPad(studio, redrawQueue, 0, 0, deque ? 'DEQUE' : 'QUEUE SYSTEM', { w: 7.4, d: 2.35, outsideZ: 3.65, rimColor: 0x2563eb });
+  addTrayPad(studio, redrawQueue, RIGHT_TRAY_X, 0, deque ? 'FRONT' : 'OUTPUT', { w: 2.0, d: 2.0, outsideZ: 3.65, rimColor: 0x2563eb });
 
   addFeedArrow(studio, new THREE.Vector3(-4.5, DECK_Y + 0.25, 0), new THREE.Vector3(-3.8, DECK_Y + 0.25, 0), 0x10b981, {
     doubleEnded: deque,
