@@ -570,10 +570,15 @@ export function createGrid3DScene(container, { rows, cols, across = [], down = [
     onStepFrame: (dt, reduced) => {
       let anim = false;
       const alpha = reduced ? 1 : 1 - Math.exp(-9 * dt);
+      const GRID_PALETTES = {
+        ...PALETTES,
+        inf: { body: new THREE.Color('#F8FAFC'), cap: new THREE.Color('#FFFFFF'), collar: new THREE.Color('#CBD5E1') },
+        dim: { body: new THREE.Color('#94A3B8'), cap: new THREE.Color('#CBD5E1'), collar: new THREE.Color('#64748B') },
+      };
       cellMap.forEach((c) => {
         c.grp.visible = c.visible;
         if (!c.visible) return;
-        const pal = PALETTES[c.role] || PALETTES.base;
+        const pal = GRID_PALETTES[c.role] || GRID_PALETTES.base;
         const diff =
           Math.abs(c.bodyMat.color.r - pal.body.r) +
           Math.abs(c.bodyMat.color.g - pal.body.g) +
@@ -582,6 +587,14 @@ export function createGrid3DScene(container, { rows, cols, across = [], down = [
           c.bodyMat.color.lerp(pal.body, alpha);
           c.capMat.color.lerp(pal.cap, alpha);
           c.collarMat.color.lerp(pal.collar, alpha);
+          anim = true;
+        }
+        const targetOp = c.role === 'dim' ? 0.36 : 1;
+        if (Math.abs(c.bodyMat.opacity - targetOp) > 0.01) {
+          const nextOp = reduced ? targetOp : THREE.MathUtils.lerp(c.bodyMat.opacity, targetOp, alpha);
+          c.bodyMat.opacity = nextOp;
+          c.capMat.opacity = nextOp;
+          c.collarMat.opacity = nextOp;
           anim = true;
         }
       });
@@ -637,10 +650,10 @@ export function createGrid3DScene(container, { rows, cols, across = [], down = [
 
       const pal = PALETTES.base;
       const bodyMat = track(
-        new THREE.MeshPhysicalMaterial({ color: pal.body.clone(), map: ceramic.albedo, roughnessMap: ceramic.roughness, metalness: 0.14, roughness: 0.4 })
+        new THREE.MeshPhysicalMaterial({ color: pal.body.clone(), map: ceramic.albedo, roughnessMap: ceramic.roughness, metalness: 0.14, roughness: 0.4, transparent: true, opacity: 1 })
       );
-      const capMat = track(new THREE.MeshStandardMaterial({ color: pal.cap.clone(), metalness: 0.22, roughness: 0.34 }));
-      const collarMat = track(new THREE.MeshStandardMaterial({ color: pal.collar.clone(), metalness: 0.48, roughness: 0.36 }));
+      const capMat = track(new THREE.MeshStandardMaterial({ color: pal.cap.clone(), metalness: 0.22, roughness: 0.34, transparent: true, opacity: 1 }));
+      const collarMat = track(new THREE.MeshStandardMaterial({ color: pal.collar.clone(), metalness: 0.48, roughness: 0.36, transparent: true, opacity: 1 }));
 
       grp.add(new THREE.Mesh(collarGeo, collarMat));
       const body = new THREE.Mesh(bodyGeo, bodyMat);
@@ -706,6 +719,7 @@ export function createGrid3DScene(container, { rows, cols, across = [], down = [
         if (foundSet.has(key)) cell.role = 'found';
         else if (litSet.has(key)) cell.role = 'frontier';
         else if (dimSet.has(key)) cell.role = 'dim';
+        else if (str === '∞') cell.role = 'inf';
         else cell.role = 'base';
       });
 
