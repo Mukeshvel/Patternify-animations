@@ -8,7 +8,7 @@ const SANS_STACK = '"Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
 
 export const PRESET_ANGLES = {
   right: { azimuth: THREE.MathUtils.degToRad(31), elevation: THREE.MathUtils.degToRad(27.5) },
-  left: { azimuth: THREE.MathUtils.degToRad(-31), elevation: THREE.MathUtils.degToRad(27.5) },
+  left: { azimuth: THREE.MathUtils.degToRad(-24), elevation: THREE.MathUtils.degToRad(38) },
 };
 
 const _camOffset = new THREE.Vector3();
@@ -458,8 +458,8 @@ export function createStudio3D(
     minVisibleH = 8.4,
     cameraTarget = new THREE.Vector3(0, 1.05, 0.15),
     cameraRadius = 24,
-    initialAzimuth = PRESET_ANGLES.right.azimuth,
-    initialElevation = PRESET_ANGLES.right.elevation,
+    initialAzimuth = PRESET_ANGLES.left.azimuth,
+    initialElevation = PRESET_ANGLES.left.elevation,
     ariaLabel = 'Interactive 3D algorithm visualization',
     onStepFrame = null,
     onFontsReady = null,
@@ -484,8 +484,8 @@ export function createStudio3D(
         </div>
         <div style="position:absolute;bottom:10px;left:50%;transform:translateX(-50%);pointer-events:auto;display:flex;align-items:center;border-radius:10px;border:1px solid rgba(15,23,42,0.1);background:rgba(255,255,255,0.92);backdrop-filter:blur(8px);padding:3px;box-shadow:0 8px 24px -12px rgba(15,23,42,0.18);">
           <div role="group" aria-label="Camera orientation" style="display:flex;align-items:center;gap:3px;background:rgba(241,245,249,0.9);padding:2px;border-radius:8px;">
-            <button type="button" data-sw3d-cam="left" style="border:0;border-radius:6px;padding:5px 11px;font-size:11.5px;font-weight:600;cursor:pointer;background:transparent;color:#475569;transition:all 0.15s ease;">Left-Facing</button>
-            <button type="button" data-sw3d-cam="right" style="border:0;border-radius:6px;padding:5px 11px;font-size:11.5px;font-weight:600;cursor:pointer;background:#fff;color:#1A202C;box-shadow:0 1px 2px rgba(15,23,42,0.08);transition:all 0.15s ease;">Right-Facing</button>
+            <button type="button" data-sw3d-cam="left" style="border:0;border-radius:6px;padding:5px 11px;font-size:11.5px;font-weight:600;cursor:pointer;background:#fff;color:#1A202C;box-shadow:0 1px 2px rgba(15,23,42,0.08);transition:all 0.15s ease;">Left-Facing</button>
+            <button type="button" data-sw3d-cam="right" style="border:0;border-radius:6px;padding:5px 11px;font-size:11.5px;font-weight:600;cursor:pointer;background:transparent;color:#475569;transition:all 0.15s ease;">Right-Facing</button>
           </div>
         </div>
       </div>
