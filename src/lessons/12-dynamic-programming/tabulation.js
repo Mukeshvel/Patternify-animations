@@ -36,6 +36,19 @@ export const tabulationLesson = {
           cols: 8,
           across: ['0', '1', '2', '3', '4', '5', '6', '7'],
           down: ['fib'],
+          padColor: 0xe2e8f0,
+          palette: {
+            base: { body: '#F472B6', cap: '#FBCFE8', collar: '#DB2777' },
+            frontier: { body: '#EA580C', cap: '#F97316', collar: '#C2410C' },
+            found: { body: '#047857', cap: '#059669', collar: '#065F46' },
+            dim: { body: '#475569', cap: '#64748B', collar: '#334155' },
+          },
+          legend: [
+            { color: '#F472B6', label: 'Filled Cell' },
+            { color: '#F97316', label: 'Reading' },
+            { color: '#059669', label: 'Final Answer' },
+            { color: '#64748B', label: 'Unused' },
+          ],
         }),
       (c) =>
         createGridScene(c, {

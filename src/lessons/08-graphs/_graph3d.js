@@ -555,16 +555,24 @@ export function createGraph3DScene(container, { nodes, edges, directed = false, 
   };
 }
 
-export function createGrid3DScene(container, { rows, cols, across = [], down = [] }) {
+export function createGrid3DScene(container, { rows, cols, across = [], down = [], palette = null, padColor = 0xffffff, legend = null }) {
   const cellMap = new Map();
   const redrawQueue = [];
   const PITCH_X = 2.05;
   const PITCH_Z = 2.05;
   const slotX = (c) => (c - (cols - 1) / 2) * PITCH_X;
   const slotZ = (r) => (r - (rows - 1) / 2) * PITCH_Z;
+  const paletteOverrides = palette
+    ? Object.fromEntries(
+        Object.entries(palette).map(([k, v]) => [
+          k,
+          { body: new THREE.Color(v.body), cap: new THREE.Color(v.cap), collar: new THREE.Color(v.collar) },
+        ])
+      )
+    : null;
 
   const studio = createStudio3D(container, {
-    legend: [
+    legend: legend || [
       { color: '#0EA5E9', label: 'Cell' },
       { color: '#F59E0B', label: 'Updating' },
       { color: '#10B981', label: 'Optimal / Final' },
@@ -584,6 +592,7 @@ export function createGrid3DScene(container, { rows, cols, across = [], down = [
         frontier: { body: new THREE.Color('#EA580C'), cap: new THREE.Color('#F97316'), collar: new THREE.Color('#C2410C') },
         found: { body: new THREE.Color('#047857'), cap: new THREE.Color('#059669'), collar: new THREE.Color('#065F46') },
         dim: { body: new THREE.Color('#334155'), cap: new THREE.Color('#475569'), collar: new THREE.Color('#1E293B') },
+        ...paletteOverrides,
       };
       cellMap.forEach((c) => {
         c.grp.visible = c.visible && !(c.delay > 0 && c.grp.position.y > DECK_Y + 0.5);
@@ -645,7 +654,7 @@ export function createGrid3DScene(container, { rows, cols, across = [], down = [
   createStudioPedestal(studio, { width: pedW, depth: pedD, deckColor: 0x93c5fd, plinthColor: 0x1e40af });
 
   const padGeo = track(createChamferedRectGeometry(1.62, 0.1, 1.62, 0.1, 0.02));
-  const padMat = track(new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.08, roughness: 0.32 }));
+  const padMat = track(new THREE.MeshStandardMaterial({ color: padColor, metalness: 0.08, roughness: 0.32 }));
   const collarGeo = track(createChamferedRectGeometry(1.42, BAY_H, 1.42, 0.1, 0.01));
   const bodyGeo = track(createChamferedRectGeometry(1.34, 0.62, 1.34, 0.12, 0.022));
   const capGeo = track(createChamferedRectGeometry(1.2, 0.04, 1.2, 0.08, 0.012));
@@ -670,7 +679,7 @@ export function createGrid3DScene(container, { rows, cols, across = [], down = [
       grp.visible = false;
       scene.add(grp);
 
-      const pal = PALETTES.base;
+      const pal = paletteOverrides?.base ?? PALETTES.base;
       const bodyMat = track(
         new THREE.MeshPhysicalMaterial({ color: pal.body.clone(), map: ceramic.albedo, roughnessMap: ceramic.roughness, metalness: 0.14, roughness: 0.4, transparent: true, opacity: 1 })
       );
