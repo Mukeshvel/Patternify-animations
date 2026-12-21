@@ -36,12 +36,15 @@ export function createTree3DScene(container, { labels, spread = [192.5, 96.25] }
     const mult = activeSpread.length >= 3 ? 0.0168 : 0.022;
     const scaleSpread = activeSpread.map((s) => s * mult);
     const depthZ = activeSpread.length >= 3 ? 1.85 : 2.05;
+    const maxDepth = Math.max(2, activeSpread.length);
+    if (path === '^') {
+      return new THREE.Vector3(-4.4, DECK_Y, -maxDepth * 0.5 * depthZ);
+    }
     let x = 0;
     for (let i = 0; i < path.length; i++) {
       const step = scaleSpread[i] ?? scaleSpread[scaleSpread.length - 1] * 0.55;
       x += path[i] === 'L' ? -step : step;
     }
-    const maxDepth = Math.max(2, activeSpread.length);
     const z = (path.length - maxDepth * 0.5) * depthZ;
     return new THREE.Vector3(x, DECK_Y, z);
   };
@@ -322,7 +325,7 @@ export function createTree3DScene(container, { labels, spread = [192.5, 96.25] }
       // Build 3D branch cylinders connecting each child to its parent
       const branchByChild = new Map();
       treeEntries.forEach(([id, path]) => {
-        if (!path) return;
+        if (!path || path === '^') return;
         const parentId = pathToId.get(path.slice(0, -1));
         if (!parentId || !posMap.has(parentId)) return;
         const p0 = posMap.get(parentId);
