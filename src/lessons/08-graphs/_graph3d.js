@@ -35,7 +35,7 @@ export function createGraph3DScene(container, { nodes, edges, directed = false, 
   const nodeIds = Object.keys(nodes);
   const rawPts = nodeIds.map((id) => {
     const [r, c] = nodes[id].at;
-    return { id, x: (c + r) * 0.5, z: (c - r) * 0.5 };
+    return { id, x: (r + c) * 0.5, z: (r - c) * 0.5 };
   });
   const xs = rawPts.map((p) => p.x);
   const zs = rawPts.map((p) => p.z);
@@ -260,6 +260,7 @@ export function createGraph3DScene(container, { nodes, edges, directed = false, 
         edgeMarks = {},
         say = null,
         hideNodes = [],
+        weights = true,
       } = state;
 
       const activeNodeSet = new Set(activeNodes);
@@ -350,7 +351,7 @@ export function createGraph3DScene(container, { nodes, edges, directed = false, 
 
         edgeMeshes.push({ key, revKey, a, b, mat, baseColor: color, isDim });
 
-        if (weight !== undefined) {
+        if (weight !== undefined && weights !== false) {
           const wLbl = createLabelTexture(String(weight), '#0F172A', { maxAniso, mono: true });
           const wGeo = new THREE.PlaneGeometry(0.55, 0.42);
           const wMat = new THREE.MeshBasicMaterial({ map: wLbl.texture, transparent: true, depthWrite: false });
