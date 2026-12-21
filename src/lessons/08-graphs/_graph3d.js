@@ -709,7 +709,7 @@ export function createGrid3DScene(container, { rows, cols, across = [], down = [
 
       cellMap.forEach((cell, key) => {
         const val = valMap[key];
-        if (val === undefined || val === null || val === '') {
+        if (val === undefined || val === null) {
           cell.visible = false;
           return;
         }
@@ -719,11 +719,13 @@ export function createGrid3DScene(container, { rows, cols, across = [], down = [
           cell.text = str;
           const { ctx, cvs, tex } = cell;
           ctx.clearRect(0, 0, cvs.width, cvs.height);
-          ctx.fillStyle = '#000000';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.font = `700 ${str.length > 2 ? 42 : 56}px system-ui, sans-serif`;
-          ctx.fillText(str, cvs.width / 2, cvs.height / 2);
+          if (str) {
+            ctx.fillStyle = '#000000';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.font = `700 ${str.length > 2 ? 42 : 56}px system-ui, sans-serif`;
+            ctx.fillText(str, cvs.width / 2, cvs.height / 2);
+          }
           tex.needsUpdate = true;
         }
         if (foundSet.has(key)) cell.role = 'found';
