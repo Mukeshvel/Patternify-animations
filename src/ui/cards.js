@@ -36,15 +36,23 @@ export function createStepCard(ctrl) {
     <footer class="step-card__nav">
       <button class="btn" type="button" data-nav="back">${icon('arrowLeft')}<span>Back</span></button>
       <button class="btn btn--primary" type="button" data-nav="next"><span></span>${icon('arrowRight')}</button>
-    </footer>`;
+    </footer>
+    <div class="step-card__lesson-nav" aria-label="Lesson navigation">
+      <button class="btn step-card__lesson-btn" type="button" data-lesson-nav="prev">${icon('arrowLeft')}<span>Prev Lesson</span></button>
+      <button class="btn step-card__lesson-btn" type="button" data-lesson-nav="next"><span>Next Lesson</span>${icon('arrowRight')}</button>
+    </div>`;
 
   const pages = [...el.querySelectorAll('.step-card__page')];
   const atEl = el.querySelector('.step-card__at');
   const kindEl = el.querySelector('[data-kind]');
   const backBtn = el.querySelector('[data-nav="back"]');
   const nextBtn = el.querySelector('[data-nav="next"]');
+  const prevLessonBtn = el.querySelector('[data-lesson-nav="prev"]');
+  const nextLessonBtn = el.querySelector('[data-lesson-nav="next"]');
 
   let nextLessonObj = null;
+  let prevLessonTarget = null;
+  let nextLessonTarget = null;
   let prevIdx = -1;
 
   function setTicked(node, text, animate) {
@@ -64,6 +72,12 @@ export function createStepCard(ctrl) {
   });
   backBtn.addEventListener('click', () => ctrl.back());
   nextBtn.addEventListener('click', () => (nextLessonObj ? ctrl.open(nextLessonObj.lesson.id) : ctrl.next()));
+  prevLessonBtn.addEventListener('click', () => {
+    if (prevLessonTarget) ctrl.open(prevLessonTarget.lesson.id);
+  });
+  nextLessonBtn.addEventListener('click', () => {
+    if (nextLessonTarget) ctrl.open(nextLessonTarget.lesson.id);
+  });
 
   function update(idx) {
     const oldIdx = prevIdx;
@@ -88,6 +102,16 @@ export function createStepCard(ctrl) {
 
     const nextStep = steps[idx + 1];
     nextLessonObj = nextStep ? null : ctrl.nextLesson();
+    prevLessonTarget = ctrl.prevLesson ? ctrl.prevLesson() : null;
+    nextLessonTarget = ctrl.nextLesson ? ctrl.nextLesson() : null;
+    prevLessonBtn.disabled = !prevLessonTarget || prevLessonTarget.wrapped;
+    nextLessonBtn.disabled = !nextLessonTarget || nextLessonTarget.wrapped;
+    if (prevLessonTarget && !prevLessonTarget.wrapped) {
+      prevLessonBtn.title = `Previous lesson: ${prevLessonTarget.lesson.title}`;
+    }
+    if (nextLessonTarget && !nextLessonTarget.wrapped) {
+      nextLessonBtn.title = `Next lesson: ${nextLessonTarget.lesson.title}`;
+    }
     backBtn.disabled = idx === 0;
     nextBtn.disabled = !nextStep && !nextLessonObj;
     nextBtn.firstElementChild.textContent = nextStep

@@ -1851,6 +1851,20 @@ a.tree__lesson {
   text-overflow: ellipsis;
   overflow: hidden;
 }
+.step-card__lesson-nav {
+  display: flex;
+  gap: 9px;
+  margin-top: 9px;
+  padding-top: 9px;
+  border-top: 1px solid var(--line);
+}
+.step-card__lesson-btn {
+  flex: 1;
+  justify-content: center;
+  min-width: 0;
+  height: 32px;
+  font-size: 12.5px;
+}
 .btn--primary:disabled {
   border-color: var(--line-strong);
   background: var(--paper-sunk);

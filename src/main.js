@@ -52,6 +52,15 @@ const controller = {
       wrapped: idx === ACTIVE_LESSON_IDS.length - 1,
     };
   },
+  prevLesson() {
+    const idx = ACTIVE_LESSON_IDS.indexOf(state.lesson.id);
+    const prevId = ACTIVE_LESSON_IDS[(idx - 1 + ACTIVE_LESSON_IDS.length) % ACTIVE_LESSON_IDS.length];
+    if (prevId === state.lesson.id) return null;
+    return {
+      lesson: { id: prevId, title: getLessonTitle(prevId) },
+      wrapped: idx === 0,
+    };
+  },
 };
 
 function mountShell() {
