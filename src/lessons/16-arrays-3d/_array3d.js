@@ -51,11 +51,11 @@ export function createStandingIndexMarkers(
     post.castShadow = true;
     g.add(post);
 
+    const str = String(lbl);
     const cvs = document.createElement('canvas');
-    cvs.width = 256;
+    cvs.width = str.length > 6 ? 512 : 256;
     cvs.height = 176;
     const ctx = cvs.getContext('2d');
-    const str = String(lbl);
 
     const draw = () => {
       ctx.clearRect(0, 0, cvs.width, cvs.height);
@@ -68,8 +68,13 @@ export function createStandingIndexMarkers(
       ctx.stroke();
 
       ctx.fillStyle = '#FFFFFF';
-      const px = str.length <= 2 ? 104 : str.length <= 4 ? 76 : Math.max(44, Math.floor(210 / (str.length * 0.56)));
+      let px = str.length <= 2 ? 104 : str.length <= 4 ? 76 : 68;
       ctx.font = `800 ${px}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+      const maxTextW = cvs.width - 44;
+      while (px > 20 && ctx.measureText(str).width > maxTextW) {
+        px -= 2;
+        ctx.font = `800 ${px}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+      }
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(str, cvs.width / 2, cvs.height / 2 + 2);
