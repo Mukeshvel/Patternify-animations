@@ -282,7 +282,20 @@ export function createArraySort3DScene(container, { values, cells, face = null, 
       cameraTarget: new THREE.Vector3(0, 1.15, 0),
       ariaLabel: 'Interactive 3D sorting and partitioning visualization',
       onFontsReady: () => redrawQueue.forEach((fn) => fn()),
-      onStepFrame: (dt, reduced) => animateBlocks(blockMap, dt, reduced),
+      onStepFrame: (dt, reduced) => {
+        const blocksAnim = animateBlocks(blockMap, dt, reduced);
+        let bandsAnim = false;
+        for (const bf of bandFrames) {
+          const a = bf.userData.anim;
+          if (!bf.visible || !a || a.t >= 1) continue;
+          a.t = reduced ? 1 : Math.min(1, a.t + dt / a.dur);
+          const e = easeInOut(a.t);
+          bf.position.x = THREE.MathUtils.lerp(a.startX, a.targetX, e);
+          bf.scale.x = THREE.MathUtils.lerp(a.startW, a.targetW, e);
+          if (a.t < 1) bandsAnim = true;
+        }
+        return blocksAnim || bandsAnim;
+      },
     },
     { width: Math.max(12.5, maxCells * PITCH + 2.2), depth: behind ? 7.2 : 5.0 }
   );
@@ -330,6 +343,7 @@ export function createArraySort3DScene(container, { values, cells, face = null, 
     );
     grp.add(box, edges);
     grp.visible = false;
+    grp.userData.anim = { startX: 0, startW: 0.28, targetX: 0, targetW: 1, t: 1, dur: 0.62 };
     scene.add(grp);
     bandFrames.push(grp);
   });
@@ -450,15 +464,36 @@ export function createArraySort3DScene(container, { values, cells, face = null, 
 
       bandFrames.forEach((bf, idx) => {
         const b = bands[idx];
+        const a = bf.userData.anim;
         if (Array.isArray(b) && b.length === 2) {
           const [l, r] = b;
           const cx = (frontSlotX(l) + frontSlotX(r)) / 2;
           const spanW = Math.max(1.4, (r - l) * PITCH + 1.52);
+          const wasVis = bf.visible;
           bf.visible = true;
-          bf.scale.set(spanW, 1, 1);
-          bf.position.set(cx, DECK_Y + 0.04, FRONT_Z);
+          if (!animate || intro) {
+            bf.scale.set(spanW, 1, 1);
+            bf.position.set(cx, DECK_Y + 0.04, FRONT_Z);
+            a.t = 1;
+          } else {
+            if (!wasVis) {
+              const leftEdge = frontSlotX(l) - 0.76;
+              a.startW = 0.28;
+              a.startX = leftEdge + a.startW / 2;
+              bf.scale.set(a.startW, 1, 1);
+              bf.position.set(a.startX, DECK_Y + 0.04, FRONT_Z);
+            } else {
+              a.startW = bf.scale.x;
+              a.startX = bf.position.x;
+            }
+            a.targetW = spanW;
+            a.targetX = cx;
+            a.t = 0;
+            a.dur = 0.62;
+          }
         } else {
           bf.visible = false;
+          a.t = 1;
         }
       });
 
@@ -519,11 +554,15 @@ export function createBinarySearch3DScene(container, { values, target }) {
   let midBadge;
   let hiBadge;
   let comboBadge;
+  let targetBadge;
+  let targetBlock;
 
   const targetLoPos = new THREE.Vector3();
   const targetMidPos = new THREE.Vector3();
   const targetHiPos = new THREE.Vector3();
   const targetComboPos = new THREE.Vector3();
+  const targetBlockGoal = new THREE.Vector3();
+  const targetBadgeGoal = new THREE.Vector3();
 
   let saySprite = null;
   let sayTexture = null;
@@ -560,16 +599,50 @@ export function createBinarySearch3DScene(container, { values, target }) {
         moveBadge(midBadge, targetMidPos);
         moveBadge(hiBadge, targetHiPos);
         moveBadge(comboBadge, targetComboPos);
+        if (targetBlock) {
+          if (reduced) {
+            targetBlock.grp.position.copy(targetBlockGoal);
+          } else if (targetBlock.grp.position.distanceTo(targetBlockGoal) > 0.004) {
+            targetBlock.grp.position.lerp(targetBlockGoal, alpha);
+            anim = true;
+          } else {
+            targetBlock.grp.position.copy(targetBlockGoal);
+          }
+          if (targetBadge) moveBadge(targetBadge, targetBadgeGoal);
+        }
         return anim;
       },
     },
-    { width: values.length * PITCH + 2.2, depth: 5.4 }
+    { width: values.length * PITCH + 2.2, depth: 6.8 }
   );
 
   if (!studio) return { show() {}, destroy() {} };
-  const { scene, maxAniso } = studio;
+  const { scene, maxAniso, track } = studio;
 
   addCellPads(studio, redrawQueue, values.length, PITCH, 0, { maxAniso });
+
+  const TARGET_Z = 2.05;
+  const targetPad = new THREE.Mesh(
+    track(createChamferedRectGeometry(1.52, 0.1, 1.52, 0.1, 0.02)),
+    track(new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.08, roughness: 0.32 }))
+  );
+  targetPad.position.set(0, DECK_Y - 0.05, TARGET_Z);
+  targetPad.receiveShadow = true;
+  scene.add(targetPad);
+
+  targetBlock = makeBlock(studio, redrawQueue, target, { w: 1.24, h: 0.72, d: 1.18, maxAniso });
+  targetBlock.role = 'held';
+  targetBlock.bodyMat.color.copy(PALETTES.held.body);
+  targetBlock.capMat.color.copy(PALETTES.held.cap);
+  targetBlock.collarMat.color.copy(PALETTES.held.collar);
+  targetBlock.visible = true;
+  targetBlock.grp.position.set(0, DECK_Y, TARGET_Z);
+  targetBlockGoal.copy(targetBlock.grp.position);
+  scene.add(targetBlock.grp);
+
+  targetBadge = createPointerBadge3D(studio, redrawQueue, { label: 'target', color: 0x5b21b6, width: 1.05, mono: true, stemLen: 0.25 });
+  targetBadge.position.set(0, DECK_Y + 1.45, TARGET_Z);
+  targetBadgeGoal.copy(targetBadge.position);
 
   values.forEach((v, i) => {
     const b = makeBlock(studio, redrawQueue, v, { w: 1.24, h: 0.72, d: 1.18, maxAniso });
@@ -718,6 +791,29 @@ export function createBinarySearch3DScene(container, { values, target }) {
           targetHiPos.set(slotX(high), DECK_Y + 1.5, 0.22);
           if (hiWasHidden || !animate || intro) hiBadge.position.copy(targetHiPos);
         }
+      }
+
+      // Target box (34) mirrors 2D: rests on TARGET pad, moves to compare in front of mid, returns on narrow, joins found
+      const compareIdx = found !== null ? found : mid !== null ? mid : null;
+      if (compareIdx !== null) {
+        const tz = found !== null ? 1.25 : 1.45;
+        const ty = found !== null ? DECK_Y + (claimed ? 0.42 : 0.34) : DECK_Y + 0.34;
+        targetBlockGoal.set(slotX(compareIdx), ty, tz);
+        targetBadgeGoal.set(slotX(compareIdx), ty + 1.45, tz);
+        const pal = found !== null ? PALETTES.found : PALETTES.held;
+        targetBlock.bodyMat.color.copy(pal.body);
+        targetBlock.capMat.color.copy(pal.cap);
+        targetBlock.collarMat.color.copy(pal.collar);
+      } else {
+        targetBlockGoal.set(0, DECK_Y, TARGET_Z);
+        targetBadgeGoal.set(0, DECK_Y + 1.45, TARGET_Z);
+        targetBlock.bodyMat.color.copy(PALETTES.held.body);
+        targetBlock.capMat.color.copy(PALETTES.held.cap);
+        targetBlock.collarMat.color.copy(PALETTES.held.collar);
+      }
+      if (!animate || intro) {
+        targetBlock.grp.position.copy(targetBlockGoal);
+        targetBadge.position.copy(targetBadgeGoal);
       }
 
       // Preserve comparison context without depending on playback history
