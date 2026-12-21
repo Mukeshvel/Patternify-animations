@@ -53,8 +53,8 @@ function makeBlock(studio, redrawQueue, label, { w = 1.36, h = 0.72, d = 1.24, m
   grp.add(cap);
 
   const str = String(label);
-  const fLbl = createLabelTexture(str, '#FFFFFF', { maxAniso });
-  const tLbl = createLabelTexture(str, '#FFFFFF', { borderTick: true, maxAniso });
+  const fLbl = createLabelTexture(str, '#000000', { maxAniso });
+  const tLbl = createLabelTexture(str, '#000000', { borderTick: true, maxAniso });
   track(fLbl.texture);
   track(tLbl.texture);
   redrawQueue.push(fLbl.redraw, tLbl.redraw);
@@ -831,13 +831,13 @@ export function createArrayStrip3DScene(container, { values, cells, behind = nul
     {
       legend: behind
         ? [
-            { color: '#0EA5E9', label: 'Table entry' },
-            { color: '#F59E0B', label: 'Collision / Rehash' },
+            { color: '#0369A1', label: 'Table entry' },
+            { color: '#92400E', label: 'Collision / Rehash' },
           ]
         : [
-            { color: '#475569', label: 'Bit = 0' },
-            { color: '#10B981', label: 'Bit = 1' },
-            { color: '#F59E0B', label: 'Checked' },
+            { color: '#1E293B', label: 'Bit = 0' },
+            { color: '#047857', label: 'Bit = 1' },
+            { color: '#92400E', label: 'Checked' },
           ],
       minVisibleW: 15.6,
       minVisibleH: 9.0,
@@ -846,14 +846,53 @@ export function createArrayStrip3DScene(container, { values, cells, behind = nul
       onFontsReady: () => redrawQueue.forEach((fn) => fn()),
       onStepFrame: (dt, reduced) => animateBlocks(blockMap, dt, reduced),
     },
-    { width: 14.8, depth: behind ? 6.4 : 4.8 }
+    null
   );
 
   if (!studio) return { show() {}, destroy() {} };
-  const { scene, maxAniso } = studio;
+  const { scene, maxAniso, track } = studio;
 
-  const frontSlotX = addCellPads(studio, redrawQueue, cells, PITCH, FRONT_Z, { maxAniso, slotW: 1.38 });
-  const backSlotX = behind ? addCellPads(studio, redrawQueue, behind.cells, PITCH, BACK_Z, { maxAniso, slotW: 1.38 }) : null;
+  const addBoardAt = (w, d, zPos, deckColor, plinthColor) => {
+    const shadow = new THREE.Mesh(
+      track(new THREE.PlaneGeometry(w + 2, d + 2)),
+      track(new THREE.MeshBasicMaterial({ map: studio._contactTex, transparent: true, opacity: 0.65, depthWrite: false }))
+    );
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.position.set(0, 0.002, zPos);
+    scene.add(shadow);
+
+    const before = scene.children.length;
+    createStudioPedestal(studio, { width: w, depth: d, deckColor, plinthColor });
+    for (let i = before; i < scene.children.length; i++) {
+      scene.children[i].position.z = zPos;
+    }
+  };
+
+  if (behind) {
+    addBoardAt(cells * PITCH + 1.4, 2.75, FRONT_Z, 0x93c5fd, 0x1e40af);
+    addBoardAt(behind.cells * PITCH + 1.4, 2.75, BACK_Z, 0xc4b5fd, 0x5b21b6);
+  } else {
+    addBoardAt(cells * PITCH + 1.4, 3.2, 0, 0x99f6e4, 0x0f766e);
+  }
+
+  const frontSlotX = addCellPads(studio, redrawQueue, cells, PITCH, FRONT_Z, {
+    maxAniso,
+    slotW: 1.38,
+    padColor: 0xffffff,
+    padMetalness: 0.08,
+    padRoughness: 0.32,
+    markerZ: FRONT_Z + (behind ? 1.85 : 2.05),
+  });
+  const backSlotX = behind
+    ? addCellPads(studio, redrawQueue, behind.cells, PITCH, BACK_Z, {
+        maxAniso,
+        slotW: 1.38,
+        padColor: 0xffffff,
+        padMetalness: 0.08,
+        padRoughness: 0.32,
+        markerZ: BACK_Z + 1.82,
+      })
+    : null;
 
   keys.forEach((k) => {
     const b = makeBlock(studio, redrawQueue, values[k], { w: 1.24, h: 0.72, d: 1.18, maxAniso });
