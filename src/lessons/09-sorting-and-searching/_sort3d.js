@@ -299,7 +299,18 @@ export function createArraySort3DScene(container, { values, cells, face = null, 
           bf.scale.x = THREE.MathUtils.lerp(a.startW, a.targetW, e);
           if (a.t < 1) bandsAnim = true;
         }
-        return blocksAnim || bandsAnim;
+        let markersAnim = false;
+        const mAlpha = reduced ? 1 : 1 - Math.exp(-10 * dt);
+        markerBadges.forEach((entry) => {
+          if (!entry.badge.visible || !entry.targetPos) return;
+          if (reduced) {
+            entry.badge.position.copy(entry.targetPos);
+          } else if (entry.badge.position.distanceTo(entry.targetPos) > 0.004) {
+            entry.badge.position.lerp(entry.targetPos, mAlpha);
+            markersAnim = true;
+          }
+        });
+        return blocksAnim || bandsAnim || markersAnim;
       },
     },
     { width: Math.max(12.5, maxCells * PITCH + 2.2), depth: behind ? 7.2 : 5.0 }
@@ -330,7 +341,7 @@ export function createArraySort3DScene(container, { values, cells, face = null, 
       stemLen: 0.25 + idx * 0.36,
     });
     badge.visible = false;
-    markerBadges.set(m, { badge, tier: idx });
+    markerBadges.set(m, { badge, tier: idx, targetPos: new THREE.Vector3() });
   });
 
   sayBadge = createPointerBadge3D(studio, redrawQueue, { label: 'pivot', color: 0x7c3aed, width: 1.85, mono: false, stemLen: 0.28 });
@@ -461,10 +472,13 @@ export function createArraySort3DScene(container, { values, cells, face = null, 
       };
 
       const applyFinalMarkersAndSay = () => {
-        markerBadges.forEach(({ badge, tier }, m) => {
+        markerBadges.forEach((entry, m) => {
+          const { badge, tier, targetPos } = entry;
           if (marks[m] !== undefined && marks[m] !== null) {
+            const wasVis = badge.visible;
+            targetPos.set(frontSlotX(marks[m]), DECK_Y + 1.55 + tier * 0.65, FRONT_Z + (tier === 0 ? -0.2 : 0.2));
+            if (!wasVis || !animate || intro) badge.position.copy(targetPos);
             badge.visible = true;
-            badge.position.set(frontSlotX(marks[m]), DECK_Y + 1.55 + tier * 0.65, FRONT_Z + (tier === 0 ? -0.2 : 0.2));
           } else {
             badge.visible = false;
           }
@@ -574,12 +588,14 @@ export function createArraySort3DScene(container, { values, cells, face = null, 
               Object.entries(s.mark).forEach(([m, slotIdx]) => {
                 const entry = markerBadges.get(m);
                 if (entry) {
-                  entry.badge.visible = true;
-                  entry.badge.position.set(
+                  const wasVis = entry.badge.visible;
+                  entry.targetPos.set(
                     frontSlotX(slotIdx),
                     DECK_Y + 1.55 + entry.tier * 0.65,
                     FRONT_Z + (entry.tier === 0 ? -0.2 : 0.2)
                   );
+                  if (!wasVis) entry.badge.position.copy(entry.targetPos);
+                  entry.badge.visible = true;
                 }
               });
             }
@@ -592,7 +608,7 @@ export function createArraySort3DScene(container, { values, cells, face = null, 
             } else {
               sayBadge.visible = false;
             }
-            stepWait = 480;
+            stepWait = s.note ? 780 : 580;
           } else if (Array.isArray(s.swap) && s.swap.length === 2) {
             restoreLookRoles();
             sayBadge.visible = false;
@@ -615,7 +631,7 @@ export function createArraySort3DScene(container, { values, cells, face = null, 
               bB.delay = 0;
               bB.arcH = 0.45;
             }
-            stepWait = 820;
+            stepWait = 920;
           } else if (s.lift) {
             restoreLookRoles();
             sayBadge.visible = false;
