@@ -10,13 +10,13 @@ import {
 } from '../15-lab/_studio3d.js';
 
 const PALETTES = {
-  base: { body: new THREE.Color('#1D4ED8'), cap: new THREE.Color('#1E40AF'), collar: new THREE.Color('#1E3A8A') },
-  walk: { body: new THREE.Color('#B45309'), cap: new THREE.Color('#92400E'), collar: new THREE.Color('#78350F') },
-  lit: { body: new THREE.Color('#6D28D9'), cap: new THREE.Color('#5B21B6'), collar: new THREE.Color('#4C1D95') },
-  found: { body: new THREE.Color('#047857'), cap: new THREE.Color('#065F46'), collar: new THREE.Color('#064E3B') },
-  dim: { body: new THREE.Color('#334155'), cap: new THREE.Color('#1E293B'), collar: new THREE.Color('#0F172A') },
-  ghost: { body: new THREE.Color('#BE123C'), cap: new THREE.Color('#9F1239'), collar: new THREE.Color('#881337') },
-  end: { body: new THREE.Color('#9D174D'), cap: new THREE.Color('#831843'), collar: new THREE.Color('#500724') },
+  base: { body: new THREE.Color('#1D4ED8'), cap: new THREE.Color('#2563EB'), collar: new THREE.Color('#1E3A8A') },
+  walk: { body: new THREE.Color('#92400E'), cap: new THREE.Color('#B45309'), collar: new THREE.Color('#78350F') },
+  lit: { body: new THREE.Color('#5B21B6'), cap: new THREE.Color('#6D28D9'), collar: new THREE.Color('#4C1D95') },
+  found: { body: new THREE.Color('#047857'), cap: new THREE.Color('#059669'), collar: new THREE.Color('#065F46') },
+  dim: { body: new THREE.Color('#1E293B'), cap: new THREE.Color('#334155'), collar: new THREE.Color('#0F172A') },
+  ghost: { body: new THREE.Color('#991B1B'), cap: new THREE.Color('#B91C1C'), collar: new THREE.Color('#7F1D1D') },
+  end: { body: new THREE.Color('#9D174D'), cap: new THREE.Color('#BE185D'), collar: new THREE.Color('#831843') },
 };
 
 const DECK_Y = 0.58;
@@ -150,7 +150,7 @@ export function createTree3DScene(container, { labels, spread = [192.5, 96.25] }
   shadow.position.y = 0.002;
   scene.add(shadow);
 
-  createStudioPedestal(studio, { width: 15.6, depth: 9.2, deckColor: 0xdbeafe, plinthColor: 0x334155 });
+  createStudioPedestal(studio, { width: 15.6, depth: 9.2, deckColor: 0xbae6fd, plinthColor: 0x0f766e });
   scene.add(branchGroup);
 
   const w = 1.15;

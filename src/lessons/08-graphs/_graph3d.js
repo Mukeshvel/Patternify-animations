@@ -11,13 +11,13 @@ import {
 } from '../15-lab/_studio3d.js';
 
 const PALETTES = {
-  base: { body: new THREE.Color('#38BDF8'), cap: new THREE.Color('#7DD3FC'), collar: new THREE.Color('#0284C7') },
-  visited: { body: new THREE.Color('#2DD4BF'), cap: new THREE.Color('#5EEAD4'), collar: new THREE.Color('#0D9488') },
-  frontier: { body: new THREE.Color('#FBBF24'), cap: new THREE.Color('#FDE68A'), collar: new THREE.Color('#D97706') },
-  found: { body: new THREE.Color('#34D399'), cap: new THREE.Color('#6EE7B7'), collar: new THREE.Color('#059669') },
-  lit: { body: new THREE.Color('#A78BFA'), cap: new THREE.Color('#C4B5FD'), collar: new THREE.Color('#7C3AED') },
-  dim: { body: new THREE.Color('#94A3B8'), cap: new THREE.Color('#CBD5E1'), collar: new THREE.Color('#475569') },
-  bad: { body: new THREE.Color('#FB7185'), cap: new THREE.Color('#FDA4AF'), collar: new THREE.Color('#E11D48') },
+  base: { body: new THREE.Color('#0369A1'), cap: new THREE.Color('#0284C7'), collar: new THREE.Color('#0C4A6E') },
+  visited: { body: new THREE.Color('#0F766E'), cap: new THREE.Color('#0D9488'), collar: new THREE.Color('#115E59') },
+  frontier: { body: new THREE.Color('#92400E'), cap: new THREE.Color('#B45309'), collar: new THREE.Color('#78350F') },
+  found: { body: new THREE.Color('#047857'), cap: new THREE.Color('#059669'), collar: new THREE.Color('#065F46') },
+  lit: { body: new THREE.Color('#5B21B6'), cap: new THREE.Color('#6D28D9'), collar: new THREE.Color('#4C1D95') },
+  dim: { body: new THREE.Color('#1E293B'), cap: new THREE.Color('#334155'), collar: new THREE.Color('#0F172A') },
+  bad: { body: new THREE.Color('#991B1B'), cap: new THREE.Color('#B91C1C'), collar: new THREE.Color('#7F1D1D') },
 };
 
 const GROUP_PALETTES = [
@@ -135,7 +135,7 @@ export function createGraph3DScene(container, { nodes, edges, directed = false, 
   shadow.position.y = 0.002;
   scene.add(shadow);
 
-  createStudioPedestal(studio, { width: 15.4, depth: 9.0, deckColor: 0xe0e7ff, plinthColor: 0x334155 });
+  createStudioPedestal(studio, { width: 15.4, depth: 9.0, deckColor: 0xc7d2fe, plinthColor: 0x3730a3 });
   scene.add(edgeGroup);
 
   const w = 1.15;
@@ -515,10 +515,10 @@ export function createGrid3DScene(container, { rows, cols, across = [], down = [
   shadow.position.y = 0.002;
   scene.add(shadow);
 
-  createStudioPedestal(studio, { width: pedW, depth: pedD, deckColor: 0xe0e7ff, plinthColor: 0x334155 });
+  createStudioPedestal(studio, { width: pedW, depth: pedD, deckColor: 0x93c5fd, plinthColor: 0x1e40af });
 
   const padGeo = track(createChamferedRectGeometry(1.62, 0.1, 1.62, 0.1, 0.02));
-  const padMat = track(new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.35, roughness: 0.45 }));
+  const padMat = track(new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.08, roughness: 0.32 }));
   const collarGeo = track(createChamferedRectGeometry(1.42, BAY_H, 1.42, 0.1, 0.01));
   const bodyGeo = track(createChamferedRectGeometry(1.34, 0.62, 1.34, 0.12, 0.022));
   const capGeo = track(createChamferedRectGeometry(1.2, 0.04, 1.2, 0.08, 0.012));

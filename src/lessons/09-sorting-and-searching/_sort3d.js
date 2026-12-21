@@ -12,11 +12,11 @@ import {
 
 const PALETTES = {
   base: { body: new THREE.Color('#1E40AF'), cap: new THREE.Color('#1D4ED8'), collar: new THREE.Color('#172554') },
-  lit: { body: new THREE.Color('#D97706'), cap: new THREE.Color('#F59E0B'), collar: new THREE.Color('#B45309') },
-  found: { body: new THREE.Color('#34D399'), cap: new THREE.Color('#6EE7B7'), collar: new THREE.Color('#059669') },
-  foundDark: { body: new THREE.Color('#059669'), cap: new THREE.Color('#10B981'), collar: new THREE.Color('#047857') },
-  held: { body: new THREE.Color('#7C3AED'), cap: new THREE.Color('#8B5CF6'), collar: new THREE.Color('#5B21B6') },
-  dim: { body: new THREE.Color('#64748B'), cap: new THREE.Color('#94A3B8'), collar: new THREE.Color('#475569') },
+  lit: { body: new THREE.Color('#92400E'), cap: new THREE.Color('#B45309'), collar: new THREE.Color('#78350F') },
+  found: { body: new THREE.Color('#047857'), cap: new THREE.Color('#059669'), collar: new THREE.Color('#065F46') },
+  foundDark: { body: new THREE.Color('#064E3B'), cap: new THREE.Color('#065F46'), collar: new THREE.Color('#022C22') },
+  held: { body: new THREE.Color('#5B21B6'), cap: new THREE.Color('#6D28D9'), collar: new THREE.Color('#4C1D95') },
+  dim: { body: new THREE.Color('#1E293B'), cap: new THREE.Color('#334155'), collar: new THREE.Color('#0F172A') },
 };
 
 const DECK_Y = 0.58;
@@ -226,7 +226,7 @@ function initPedestal(container, opts, ped) {
   shadow.position.y = 0.002;
   scene.add(shadow);
 
-  createStudioPedestal(studio, { width: ped.width, depth: ped.depth, deckColor: 0xe0e7ff, plinthColor: 0x334155 });
+  createStudioPedestal(studio, { width: ped.width, depth: ped.depth, deckColor: 0x93c5fd, plinthColor: 0x1e40af });
   return studio;
 }
 

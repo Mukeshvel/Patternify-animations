@@ -120,7 +120,7 @@ export function createTrackWithIndices(studio, redrawQueue, { count, pitch = 1.6
 
   // Subtle recessed slot pads on the board so empty cells are never blank white
   const slotPadGeo = track(createChamferedRectGeometry(1.3, 0.04, 1.3, 0.08, 0.01));
-  const slotPadMat = track(new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.35, roughness: 0.45 }));
+  const slotPadMat = track(new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.08, roughness: 0.32 }));
   const slotX = (i) => (i - (count - 1) / 2) * pitch;
   for (let i = 0; i < count; i++) {
     const pad = new THREE.Mesh(slotPadGeo, slotPadMat);
