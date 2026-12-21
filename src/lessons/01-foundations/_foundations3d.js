@@ -11,11 +11,11 @@ import {
 } from '../15-lab/_studio3d.js';
 
 const PALETTES = {
-  base: { body: new THREE.Color('#11234A'), cap: new THREE.Color('#1B365F'), collar: new THREE.Color('#091630') },
-  emerald: { body: new THREE.Color('#1C365B'), cap: new THREE.Color('#29466B'), collar: new THREE.Color('#152841') },
-  violet: { body: new THREE.Color('#202A58'), cap: new THREE.Color('#111C39'), collar: new THREE.Color('#151A3A') },
-  amber: { body: new THREE.Color('#233E68'), cap: new THREE.Color('#31517C'), collar: new THREE.Color('#122743') },
-  rose: { body: new THREE.Color('#26355F'), cap: new THREE.Color('#354672'), collar: new THREE.Color('#171F40') },
+  base: { body: new THREE.Color('#1D4ED8'), cap: new THREE.Color('#2563EB'), collar: new THREE.Color('#1E3A8A') },
+  emerald: { body: new THREE.Color('#047857'), cap: new THREE.Color('#059669'), collar: new THREE.Color('#065F46') },
+  violet: { body: new THREE.Color('#5B21B6'), cap: new THREE.Color('#6D28D9'), collar: new THREE.Color('#4C1D95') },
+  amber: { body: new THREE.Color('#92400E'), cap: new THREE.Color('#B45309'), collar: new THREE.Color('#78350F') },
+  rose: { body: new THREE.Color('#991B1B'), cap: new THREE.Color('#B91C1C'), collar: new THREE.Color('#7F1D1D') },
   dim: { body: new THREE.Color('#0B1429'), cap: new THREE.Color('#101D36'), collar: new THREE.Color('#070E20') },
 };
 

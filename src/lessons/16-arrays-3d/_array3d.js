@@ -9,16 +9,16 @@ import {
 } from '../15-lab/_studio3d.js';
 
 export const ARRAY3D_PALETTES = {
-  neutral: { body: new THREE.Color('#64748B'), cap: new THREE.Color('#94A3B8'), collar: new THREE.Color('#475569') },
-  indigo: { body: new THREE.Color('#3B82F6'), cap: new THREE.Color('#60A5FA'), collar: new THREE.Color('#2563EB') },
-  violet: { body: new THREE.Color('#8B5CF6'), cap: new THREE.Color('#A78BFA'), collar: new THREE.Color('#7C3AED') },
-  sky: { body: new THREE.Color('#0EA5E9'), cap: new THREE.Color('#38BDF8'), collar: new THREE.Color('#0284C7') },
-  teal: { body: new THREE.Color('#14B8A6'), cap: new THREE.Color('#2DD4BF'), collar: new THREE.Color('#0D9488') },
-  emerald: { body: new THREE.Color('#10B981'), cap: new THREE.Color('#34D399'), collar: new THREE.Color('#059669') },
-  amber: { body: new THREE.Color('#F59E0B'), cap: new THREE.Color('#FBBF24'), collar: new THREE.Color('#D97706') },
-  pink: { body: new THREE.Color('#EC4899'), cap: new THREE.Color('#F472B6'), collar: new THREE.Color('#DB2777') },
-  rose: { body: new THREE.Color('#F43F5E'), cap: new THREE.Color('#FB7185'), collar: new THREE.Color('#E11D48') },
-  dim: { body: new THREE.Color('#64748B'), cap: new THREE.Color('#94A3B8'), collar: new THREE.Color('#475569') },
+  neutral: { body: new THREE.Color('#334155'), cap: new THREE.Color('#475569'), collar: new THREE.Color('#1E293B') },
+  indigo: { body: new THREE.Color('#3730A3'), cap: new THREE.Color('#4338CA'), collar: new THREE.Color('#312E81') },
+  violet: { body: new THREE.Color('#5B21B6'), cap: new THREE.Color('#6D28D9'), collar: new THREE.Color('#4C1D95') },
+  sky: { body: new THREE.Color('#0369A1'), cap: new THREE.Color('#0284C7'), collar: new THREE.Color('#0C4A6E') },
+  teal: { body: new THREE.Color('#0F766E'), cap: new THREE.Color('#0D9488'), collar: new THREE.Color('#115E59') },
+  emerald: { body: new THREE.Color('#047857'), cap: new THREE.Color('#059669'), collar: new THREE.Color('#065F46') },
+  amber: { body: new THREE.Color('#92400E'), cap: new THREE.Color('#B45309'), collar: new THREE.Color('#78350F') },
+  pink: { body: new THREE.Color('#9D174D'), cap: new THREE.Color('#BE185D'), collar: new THREE.Color('#831843') },
+  rose: { body: new THREE.Color('#991B1B'), cap: new THREE.Color('#B91C1C'), collar: new THREE.Color('#7F1D1D') },
+  dim: { body: new THREE.Color('#1E293B'), cap: new THREE.Color('#334155'), collar: new THREE.Color('#0F172A') },
 };
 
 const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
@@ -142,7 +142,7 @@ export function createTrackWithIndices(studio, redrawQueue, { count, pitch = 1.6
   };
 }
 
-export function createDynamicBlockPool(studio, redrawQueue, items, { blockW = 1.2, blockD = 1.2, heightFn = () => 0.92, palettes = ARRAY3D_PALETTES, textColor = '#000000' } = {}) {
+export function createDynamicBlockPool(studio, redrawQueue, items, { blockW = 1.2, blockD = 1.2, heightFn = () => 0.92, palettes = ARRAY3D_PALETTES, textColor = '#FFFFFF' } = {}) {
   const { scene, maxAniso, track } = studio;
   const ceramic = createCeramicMaps(maxAniso);
   track(ceramic.albedo);
