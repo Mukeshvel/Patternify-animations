@@ -17,10 +17,10 @@ export const PROJECT_COLORS = [
   { id: 'rose', name: 'Rose', group: 'purple', hex: '#F43F5E', cap: '#FB7185', collar: '#E11D48', textColor: '#0F172A' },
 
   // Greens & Teals (4)
-  { id: 'teal', name: 'Teal', group: 'green', hex: '#14B8A6', cap: '#2DD4BF', collar: '#0D9488', textColor: '#0F172A' },
-  { id: 'deep-teal', name: 'Pine', group: 'green', hex: '#0D9488', cap: '#14B8A6', collar: '#0F766E', textColor: '#FFFFFF' },
-  { id: 'emerald', name: 'Emerald', group: 'green', hex: '#10B981', cap: '#34D399', collar: '#059669', textColor: '#0F172A' },
-  { id: 'forest', name: 'Forest', group: 'green', hex: '#047857', cap: '#10B981', collar: '#065F46', textColor: '#FFFFFF' },
+  { id: 'teal', name: 'Teal', group: 'green', hex: '#14B8A6', cap: '#2DD4BF', collar: '#0D9488', textColor: '#000000' },
+  { id: 'deep-teal', name: 'Pine', group: 'green', hex: '#0D9488', cap: '#14B8A6', collar: '#0F766E', textColor: '#000000' },
+  { id: 'emerald', name: 'Emerald', group: 'green', hex: '#10B981', cap: '#34D399', collar: '#059669', textColor: '#000000' },
+  { id: 'forest', name: 'Forest', group: 'green', hex: '#047857', cap: '#10B981', collar: '#065F46', textColor: '#000000' },
 
   // Yellows, Oranges & Reds (5)
   { id: 'yellow', name: 'Yellow', group: 'warm', hex: '#FBBF24', cap: '#FDE68A', collar: '#D97706', textColor: '#0F172A' },
@@ -56,10 +56,10 @@ export const DARK_VIBRANT_COLORS = [
   { id: 'rose', name: 'Dark Rose', group: 'purple', hex: '#9F1239', cap: '#BE123C', collar: '#881337', textColor: '#FFFFFF' },
 
   // Greens & Teals (4)
-  { id: 'teal', name: 'Deep Teal', group: 'green', hex: '#115E59', cap: '#0F766E', collar: '#134E4A', textColor: '#FFFFFF' },
-  { id: 'deep-teal', name: 'Pine', group: 'green', hex: '#0F766E', cap: '#0D9488', collar: '#115E59', textColor: '#FFFFFF' },
-  { id: 'emerald', name: 'Jade', group: 'green', hex: '#047857', cap: '#059669', collar: '#065F46', textColor: '#FFFFFF' },
-  { id: 'forest', name: 'Forest', group: 'green', hex: '#064E3B', cap: '#065F46', collar: '#022C22', textColor: '#FFFFFF' },
+  { id: 'teal', name: 'Deep Teal', group: 'green', hex: '#115E59', cap: '#0F766E', collar: '#134E4A', textColor: '#000000' },
+  { id: 'deep-teal', name: 'Pine', group: 'green', hex: '#0F766E', cap: '#0D9488', collar: '#115E59', textColor: '#000000' },
+  { id: 'emerald', name: 'Jade', group: 'green', hex: '#047857', cap: '#059669', collar: '#065F46', textColor: '#000000' },
+  { id: 'forest', name: 'Forest', group: 'green', hex: '#064E3B', cap: '#065F46', collar: '#022C22', textColor: '#000000' },
 
   // Yellows, Oranges & Reds (5)
   { id: 'yellow', name: 'Dark Gold', group: 'warm', hex: '#A16207', cap: '#CA8A04', collar: '#854D0E', textColor: '#FFFFFF' },
