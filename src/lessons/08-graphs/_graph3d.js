@@ -224,6 +224,7 @@ export function createGraph3DScene(container, { nodes, edges, directed = false, 
   studio.compile();
 
   let prevVisibleEdgeKeys = new Set();
+  let prevMarkedIds = new Set();
   let edgeTimers = [];
   let edgeRafs = [];
   let showToken = 0;
@@ -280,6 +281,12 @@ export function createGraph3DScene(container, { nodes, edges, directed = false, 
       const tourArr = rawTour.map((item) =>
         typeof item === 'string' ? { to: item, from: null } : item
       );
+      const fullTourTargets = new Set(tourArr.map((t) => t.to));
+      const alreadyMarked = prevMarkedIds;
+      const nextMarked = new Set(
+        Object.keys(marks).filter((k) => marks[k] !== undefined && marks[k] !== null)
+      );
+      prevMarkedIds = nextMarked;
 
       const edgeMeshes = [];
       const nextVisibleEdgeKeys = new Set();
@@ -436,7 +443,7 @@ export function createGraph3DScene(container, { nodes, edges, directed = false, 
           const showMark =
             markVal !== undefined &&
             markVal !== null &&
-            (!tourArr.length || tourSet.has(id) || foundSet.has(id) || litSet.has(id));
+            (alreadyMarked.has(id) || !fullTourTargets.has(id) || tourSet.has(id));
           if (showMark) {
             n.markBadge.setLabel(String(markVal));
             n.markBadge.visible = true;
