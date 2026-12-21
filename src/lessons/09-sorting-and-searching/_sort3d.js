@@ -608,7 +608,7 @@ export function createArraySort3DScene(container, { values, cells, face = null, 
             } else {
               sayBadge.visible = false;
             }
-            stepWait = s.note ? 780 : 580;
+            stepWait = s.note ? 850 : 580;
           } else if (Array.isArray(s.swap) && s.swap.length === 2) {
             restoreLookRoles();
             sayBadge.visible = false;
@@ -631,7 +631,7 @@ export function createArraySort3DScene(container, { values, cells, face = null, 
               bB.delay = 0;
               bB.arcH = 0.45;
             }
-            stepWait = 920;
+            stepWait = 950;
           } else if (s.lift) {
             restoreLookRoles();
             sayBadge.visible = false;
@@ -647,7 +647,7 @@ export function createArraySort3DScene(container, { values, cells, face = null, 
               b.delay = 0;
               b.arcH = 0;
             }
-            stepWait = 460;
+            stepWait = 620;
           } else if (s.shift) {
             const b = blockMap.get(s.shift);
             const p = curPos.get(s.shift);
@@ -661,7 +661,7 @@ export function createArraySort3DScene(container, { values, cells, face = null, 
               b.delay = 0;
               b.arcH = 0.3;
             }
-            stepWait = 360;
+            stepWait = 520;
           } else if (s.hop) {
             const b = blockMap.get(s.hop);
             const t = targets.get(s.hop);
@@ -674,7 +674,7 @@ export function createArraySort3DScene(container, { values, cells, face = null, 
               b.delay = 0;
               b.arcH = 0.65;
             }
-            stepWait = 600;
+            stepWait = 760;
           }
 
           studio.requestRender();
