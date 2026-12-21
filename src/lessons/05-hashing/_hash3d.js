@@ -53,8 +53,8 @@ function makeBlock(studio, redrawQueue, label, { w = 1.36, h = 0.72, d = 1.24, m
   grp.add(cap);
 
   const str = String(label);
-  const fLbl = createLabelTexture(str, '#000000', { maxAniso });
-  const tLbl = createLabelTexture(str, '#000000', { borderTick: true, maxAniso });
+  const fLbl = createLabelTexture(str, '#FFFFFF', { maxAniso });
+  const tLbl = createLabelTexture(str, '#FFFFFF', { borderTick: true, maxAniso });
   track(fLbl.texture);
   track(tLbl.texture);
   redrawQueue.push(fLbl.redraw, tLbl.redraw);
@@ -167,6 +167,118 @@ function scheduleMove(b, targetPos, { animate, intro, delay = 0, arcH = 0.45 }) 
   }
 }
 
+function createBoardPedestal(studio, { width, depth, x = 0, z = 0, deckColor = 0xe0e7ff, plinthColor = 0x334155, trimColor = 0x94a3b8 }) {
+  const { scene, track } = studio;
+  const contactTex = studio._contactTex;
+  const shadow = new THREE.Mesh(
+    track(new THREE.PlaneGeometry(width + 1.8, depth + 1.8)),
+    track(new THREE.MeshBasicMaterial({ map: contactTex, transparent: true, opacity: 0.58, depthWrite: false }))
+  );
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.set(x, 0.002, z);
+  scene.add(shadow);
+
+  const plinth = new THREE.Mesh(
+    track(createChamferedRectGeometry(width, 0.34, depth, 0.16, 0.03)),
+    track(new THREE.MeshStandardMaterial({ color: plinthColor, metalness: 0.42, roughness: 0.38 }))
+  );
+  plinth.position.set(x, 0.06, z);
+  plinth.castShadow = true;
+  plinth.receiveShadow = true;
+  scene.add(plinth);
+
+  const trim = new THREE.Mesh(
+    track(createChamferedRectGeometry(width - 0.06, 0.04, depth - 0.06, 0.14, 0.01)),
+    track(new THREE.MeshStandardMaterial({ color: trimColor, metalness: 0.45, roughness: 0.28 }))
+  );
+  trim.position.set(x, 0.39, z);
+  scene.add(trim);
+
+  const deck = new THREE.Mesh(
+    track(createChamferedRectGeometry(width - 0.14, 0.17, depth - 0.14, 0.14, 0.025)),
+    track(new THREE.MeshStandardMaterial({ color: deckColor, metalness: 0.12, roughness: 0.52 }))
+  );
+  deck.position.set(x, 0.42, z);
+  deck.castShadow = true;
+  deck.receiveShadow = true;
+  scene.add(deck);
+}
+
+function createSumCallout3D(studio, redrawQueue, trayPos, maxAniso) {
+  const { scene, track } = studio;
+  const grp = new THREE.Group();
+  grp.visible = false;
+  scene.add(grp);
+
+  let line1 = '';
+  let line2 = '';
+
+  const cvs = document.createElement('canvas');
+  cvs.width = 480;
+  cvs.height = 148;
+  const ctx = cvs.getContext('2d');
+
+  const draw = () => {
+    ctx.clearRect(0, 0, cvs.width, cvs.height);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.roundRect(8, 8, cvs.width - 16, cvs.height - 16, 24);
+    ctx.fill();
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = '#0284C7';
+    ctx.stroke();
+
+    ctx.fillStyle = '#0F172A';
+    ctx.font = '800 36px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(line1, cvs.width / 2, 50);
+
+    ctx.fillStyle = '#0369A1';
+    ctx.font = '800 34px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.fillText(line2, cvs.width / 2, 100);
+  };
+
+  draw();
+  const tex = track(new THREE.CanvasTexture(cvs));
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAniso;
+  redrawQueue.push(() => {
+    draw();
+    tex.needsUpdate = true;
+  });
+
+  const cardPos = new THREE.Vector3(trayPos.x - 2.75, DECK_Y + 1.88, trayPos.z + 0.42);
+  const anchorPos = new THREE.Vector3(trayPos.x - 0.62, DECK_Y + 0.68, trayPos.z);
+
+  const sprite = new THREE.Sprite(
+    track(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }))
+  );
+  sprite.position.copy(cardPos);
+  sprite.scale.set(3.85, 1.18, 1);
+  sprite.renderOrder = 22;
+  grp.add(sprite);
+
+  const linePts = [anchorPos, new THREE.Vector3(cardPos.x + 1.35, cardPos.y - 0.2, cardPos.z)];
+  const tubeGeo = track(new THREE.TubeGeometry(new THREE.LineCurve3(linePts[0], linePts[1]), 4, 0.025, 8, false));
+  const lineMat = track(new THREE.MeshBasicMaterial({ color: 0x0284c7 }));
+  grp.add(new THREE.Mesh(tubeGeo, lineMat));
+
+  const dot = new THREE.Mesh(track(new THREE.SphereGeometry(0.065, 12, 12)), lineMat);
+  dot.position.copy(anchorPos);
+  grp.add(dot);
+
+  return {
+    grp,
+    setText(l1, l2) {
+      line1 = l1 || '';
+      line2 = l2 || '';
+      draw();
+      tex.needsUpdate = true;
+    },
+  };
+}
+
 function initPedestal(container, opts, ped) {
   const studio = createStudio3D(container, opts);
   if (!studio) return null;
@@ -177,23 +289,26 @@ function initPedestal(container, opts, ped) {
   track(ceramic.roughness);
   track(contactTex);
   studio._ceramic = ceramic;
+  studio._contactTex = contactTex;
 
-  const shadow = new THREE.Mesh(
-    track(new THREE.PlaneGeometry(ped.width + 2, ped.depth + 2)),
-    track(new THREE.MeshBasicMaterial({ map: contactTex, transparent: true, opacity: 0.65, depthWrite: false }))
-  );
-  shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = 0.002;
-  scene.add(shadow);
+  if (ped) {
+    const shadow = new THREE.Mesh(
+      track(new THREE.PlaneGeometry(ped.width + 2, ped.depth + 2)),
+      track(new THREE.MeshBasicMaterial({ map: contactTex, transparent: true, opacity: 0.65, depthWrite: false }))
+    );
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.position.y = 0.002;
+    scene.add(shadow);
 
-  createStudioPedestal(studio, { width: ped.width, depth: ped.depth, deckColor: 0xe0e7ff, plinthColor: 0x334155 });
+    createStudioPedestal(studio, { width: ped.width, depth: ped.depth, deckColor: 0xe0e7ff, plinthColor: 0x334155 });
+  }
   return studio;
 }
 
-function addCellPads(studio, redrawQueue, count, pitch, z, { rows = 1, maxAniso = 4, slotW = 1.48 } = {}) {
+function addCellPads(studio, redrawQueue, count, pitch, z, { rows = 1, maxAniso = 4, slotW = 1.48, padColor = 0x334155, padMetalness = 0.35, padRoughness = 0.45, markerZ = null, markerBg = '#0F172A' } = {}) {
   const { scene, track } = studio;
   const cellGeo = track(createChamferedRectGeometry(slotW, 0.1, slotW, 0.1, 0.02));
-  const cellMat = track(new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.35, roughness: 0.45 }));
+  const cellMat = track(new THREE.MeshStandardMaterial({ color: padColor, metalness: padMetalness, roughness: padRoughness }));
   const slotX = (i) => (i - (count - 1) / 2) * pitch;
 
   for (let r = 0; r < rows; r++) {
@@ -209,7 +324,10 @@ function addCellPads(studio, redrawQueue, count, pitch, z, { rows = 1, maxAniso 
     studio,
     redrawQueue,
     Array.from({ length: count }, (_, i) => i),
-    { getPos: (i) => new THREE.Vector3(slotX(i), 0.02, z + (z < 0 ? 1.35 : 1.75)) }
+    {
+      bgColor: markerBg,
+      getPos: (i) => new THREE.Vector3(slotX(i), 0.02, markerZ !== null ? markerZ : z + (z < 0 ? 1.35 : 1.75)),
+    }
   );
   return slotX;
 }
@@ -223,12 +341,18 @@ export function createHashTable3DScene(container, { keys, cells, rows = 1 }) {
   let linkDisposables = [];
 
   const PITCH = cells > 6 ? 1.82 : 2.1;
-  const TABLE_Z = rows > 1 ? -0.45 : -0.95;
-  const TRAY_POS = new THREE.Vector3(0, DECK_Y, 2.25);
+  const TABLE_Z = rows > 1 ? -1.05 : -1.25;
+  const TABLE_BOARD_Z = rows > 1 ? -1.85 : -1.25;
+  const BOARD_W = cells * PITCH + 1.05;
+  const BOARD_D = rows > 1 ? 4.25 : 2.6;
+  const TRAY_POS = new THREE.Vector3(0, DECK_Y, rows > 1 ? 2.45 : 2.35);
 
   let lookBadge;
   let hashBadge;
   let clashBadge;
+  let hashSayBadge;
+  let sumCallout;
+  let lookupOrb;
 
   const studio = initPedestal(
     container,
@@ -239,41 +363,74 @@ export function createHashTable3DScene(container, { keys, cells, rows = 1 }) {
         { color: '#10B981', label: 'Lookup hit' },
         { color: '#F43F5E', label: 'Collision' },
       ],
-      minVisibleW: 15.8,
-      minVisibleH: 9.2,
-      cameraTarget: new THREE.Vector3(0, 1.15, 0.3),
+      minVisibleW: 16.0,
+      minVisibleH: 10.2,
+      cameraTarget: new THREE.Vector3(0, 1.05, 0.35),
       ariaLabel: 'Interactive 3D hash table visualization',
       onFontsReady: () => redrawQueue.forEach((fn) => fn()),
       onStepFrame: (dt, reduced) => animateBlocks(blockMap, dt, reduced),
     },
-    { width: 14.8, depth: 6.8 }
+    null
   );
 
   if (!studio) return { show() {}, destroy() {} };
   const { scene, maxAniso, track } = studio;
   scene.add(linkGroup);
 
-  const slotX = addCellPads(studio, redrawQueue, cells, PITCH, TABLE_Z, { rows, maxAniso, slotW: 1.42 });
+  // Main bucket board (2D-matched blue border, lighter blue deck, very light pads)
+  createBoardPedestal(studio, {
+    width: BOARD_W,
+    depth: BOARD_D,
+    z: TABLE_BOARD_Z,
+    plinthColor: 0x0284c7,
+    trimColor: 0x38bdf8,
+    deckColor: 0xbae6fd,
+  });
 
-  // HASH tray pad in front
+  const slotX = addCellPads(studio, redrawQueue, cells, PITCH, TABLE_Z, {
+    rows,
+    maxAniso,
+    slotW: 1.42,
+    padColor: 0xf0f9ff,
+    padMetalness: 0.08,
+    padRoughness: 0.34,
+    markerZ: TABLE_BOARD_Z + BOARD_D / 2 + 0.38,
+    markerBg: '#0284C7',
+  });
+
+  // Separate HASH box in front with its own stick labeled HASH
+  createBoardPedestal(studio, {
+    width: 2.35,
+    depth: 2.15,
+    x: TRAY_POS.x,
+    z: TRAY_POS.z,
+    plinthColor: 0x0284c7,
+    trimColor: 0x38bdf8,
+    deckColor: 0xbae6fd,
+  });
+
   const trayPad = new THREE.Mesh(
-    track(createChamferedRectGeometry(2.1, 0.14, 1.9, 0.12, 0.02)),
-    track(new THREE.MeshStandardMaterial({ color: 0x312e81, metalness: 0.4, roughness: 0.4 }))
+    track(createChamferedRectGeometry(1.62, 0.1, 1.52, 0.1, 0.02)),
+    track(new THREE.MeshStandardMaterial({ color: 0xf0f9ff, metalness: 0.08, roughness: 0.34 }))
   );
-  trayPad.position.set(TRAY_POS.x, DECK_Y - 0.06, TRAY_POS.z);
+  trayPad.position.set(TRAY_POS.x, DECK_Y - 0.05, TRAY_POS.z);
   trayPad.receiveShadow = true;
   scene.add(trayPad);
 
-  const trayLbl = createLabelTexture('HASH TRAY', '#C7D2FE', { maxAniso, mono: true });
-  track(trayLbl.texture);
-  redrawQueue.push(trayLbl.redraw);
-  const trayPlane = new THREE.Mesh(
-    track(new THREE.PlaneGeometry(1.5, 0.36)),
-    track(new THREE.MeshBasicMaterial({ map: trayLbl.texture, transparent: true, depthWrite: false }))
+  createStandingIndexMarkers(studio, redrawQueue, ['HASH'], {
+    bgColor: '#0284C7',
+    plaqueW: 1.08,
+    getPos: () => new THREE.Vector3(TRAY_POS.x, 0.02, TRAY_POS.z + 1.32),
+  });
+
+  sumCallout = createSumCallout3D(studio, redrawQueue, TRAY_POS, maxAniso);
+
+  lookupOrb = new THREE.Mesh(
+    track(new THREE.SphereGeometry(0.16, 16, 16)),
+    track(new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x059669, emissiveIntensity: 0.65, roughness: 0.25 }))
   );
-  trayPlane.rotation.x = -Math.PI / 2;
-  trayPlane.position.set(TRAY_POS.x, DECK_Y + 0.015, TRAY_POS.z + 1.18);
-  scene.add(trayPlane);
+  lookupOrb.visible = false;
+  scene.add(lookupOrb);
 
   keyIds.forEach((id) => {
     const b = makeBlock(studio, redrawQueue, keys[id].label, { w: 1.28, h: 0.7, d: 1.18, maxAniso });
@@ -285,7 +442,7 @@ export function createHashTable3DScene(container, { keys, cells, rows = 1 }) {
   hashBadge = createPointerBadge3D(studio, redrawQueue, { label: 'hash()', color: 0x6d28d9, width: 1.15, mono: true, stemLen: 0.25 });
   lookBadge = createPointerBadge3D(studio, redrawQueue, { label: 'lookup', color: 0x059669, width: 1.65, mono: true, stemLen: 0.28 });
   clashBadge = createPointerBadge3D(studio, redrawQueue, { label: 'collision', color: 0xe11d48, width: 1.35, mono: true, stemLen: 0.28 });
-  const hashSayBadge = createPointerBadge3D(studio, redrawQueue, { label: 'note', color: 0x0284c7, width: 1.85, stemLen: 0.28 });
+  hashSayBadge = createPointerBadge3D(studio, redrawQueue, { label: 'note', color: 0x0284c7, width: 1.85, stemLen: 0.28 });
   hashBadge.visible = false;
   lookBadge.visible = false;
   clashBadge.visible = false;
@@ -293,8 +450,26 @@ export function createHashTable3DScene(container, { keys, cells, rows = 1 }) {
 
   studio.compile();
 
-  let lookTimer = 0;
+  let activeTimers = [];
   let showToken = 0;
+  let prevBoardIds = new Set();
+
+  const clearTimers = () => {
+    activeTimers.forEach((t) => window.clearTimeout(t));
+    activeTimers = [];
+  };
+
+  const showSumForKey = (id) => {
+    const info = keys[id];
+    if (!info?.sum) {
+      sumCallout.grp.visible = false;
+      return;
+    }
+    const sumTotal = info.sum.includes(' = ') ? info.sum.split(' = ')[1] : '';
+    const line2 = sumTotal ? `${sumTotal} mod ${cells} = ${info.index}` : `bucket ${info.index}`;
+    sumCallout.setText(info.sum, line2);
+    sumCallout.grp.visible = true;
+  };
 
   const clearLinks = () => {
     while (linkGroup.children.length) linkGroup.remove(linkGroup.children[0]);
@@ -306,25 +481,39 @@ export function createHashTable3DScene(container, { keys, cells, rows = 1 }) {
     show(state = {}, { animate = true, intro = false } = {}) {
       showToken += 1;
       const myToken = showToken;
-      window.clearTimeout(lookTimer);
+      clearTimers();
       clearLinks();
+      lookupOrb.visible = false;
       const { table = {}, tray = null, over = null, look = null, values = null, say = null } = state;
       const targets = new Map();
+      const feedQueue = [];
       let enterIdx = 0;
 
       const lookPath = Array.isArray(look?.path) ? look.path : typeof look === 'number' ? [[look, 0]] : [];
       const finalLook = lookPath.length ? lookPath[lookPath.length - 1] : null;
 
+      const shouldFeedFromHash = animate && !intro && !tray && !over && prevBoardIds.size > 0;
+      const nextBoardIds = new Set();
+
       for (const [colStr, list] of Object.entries(table)) {
         const col = +colStr;
         list.forEach((id, rowIdx) => {
+          nextBoardIds.add(id);
           const z = TABLE_Z - rowIdx * 1.65;
           const isFoundCol = finalLook && finalLook[0] === col && finalLook[1] === rowIdx && look?.found !== false;
-          targets.set(id, {
-            pos: new THREE.Vector3(slotX(col), DECK_Y, z),
-            role: isFoundCol ? 'found' : 'base',
-            order: enterIdx++,
-          });
+          const destPos = new THREE.Vector3(slotX(col), DECK_Y, z);
+          const wasOnBoard = prevBoardIds.has(id);
+          const existingBlock = blockMap.get(id);
+
+          if (shouldFeedFromHash && !wasOnBoard && !existingBlock?.visible) {
+            feedQueue.push({ id, destPos, role: isFoundCol ? 'found' : 'base' });
+          } else {
+            targets.set(id, {
+              pos: destPos,
+              role: isFoundCol ? 'found' : 'base',
+              order: enterIdx++,
+            });
+          }
 
           // Render map value chip when state.values is provided (sets-and-maps steps 4-6)
           if (values && values[id] !== undefined) {
@@ -358,7 +547,7 @@ export function createHashTable3DScene(container, { keys, cells, rows = 1 }) {
         });
         // Draw chaining link arrow between row 0 and row 1
         if (list.length > 1) {
-          const mat = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, metalness: 0.45, roughness: 0.35 });
+          const mat = new THREE.MeshStandardMaterial({ color: 0x0284c7, metalness: 0.35, roughness: 0.35 });
           linkDisposables.push(mat);
           const geo = new THREE.CylinderGeometry(0.045, 0.045, 0.52, 10);
           linkDisposables.push(geo);
@@ -368,6 +557,8 @@ export function createHashTable3DScene(container, { keys, cells, rows = 1 }) {
           linkGroup.add(link);
         }
       }
+
+      prevBoardIds = nextBoardIds;
 
       if (tray) {
         targets.set(tray, { pos: TRAY_POS.clone(), role: 'tray', order: enterIdx++ });
@@ -395,10 +586,96 @@ export function createHashTable3DScene(container, { keys, cells, rows = 1 }) {
         });
       });
 
-      hashBadge.visible = Boolean(tray);
-      if (tray) hashBadge.position.set(TRAY_POS.x, DECK_Y + 1.45, TRAY_POS.z);
+      if (tray) {
+        hashBadge.visible = true;
+        hashBadge.position.set(TRAY_POS.x, DECK_Y + 1.45, TRAY_POS.z);
+        showSumForKey(tray);
+      } else {
+        hashBadge.visible = false;
+        sumCallout.grp.visible = false;
+      }
+
+      // Step 4 style sequential feed: each new key appears on HASH box, shows sum, then arcs to its bucket
+      if (feedQueue.length > 0) {
+        feedQueue.forEach(({ id, destPos, role }, idx) => {
+          const b = blockMap.get(id);
+          if (!b) return;
+          const tStart = idx * 1450;
+          const tLaunch = tStart + 650;
+
+          activeTimers.push(
+            window.setTimeout(() => {
+              if (myToken !== showToken) return;
+              b.role = 'tray';
+              scheduleMove(b, TRAY_POS.clone(), { animate: true, intro: false, delay: 0, arcH: 0 });
+              hashBadge.visible = true;
+              hashBadge.position.set(TRAY_POS.x, DECK_Y + 1.45, TRAY_POS.z);
+              showSumForKey(id);
+              studio.requestRender();
+            }, tStart)
+          );
+
+          activeTimers.push(
+            window.setTimeout(() => {
+              if (myToken !== showToken) return;
+              b.role = role;
+              scheduleMove(b, destPos, { animate: true, intro: false, delay: 0, arcH: 1.65 });
+              if (idx === feedQueue.length - 1) {
+                activeTimers.push(
+                  window.setTimeout(() => {
+                    if (myToken !== showToken) return;
+                    hashBadge.visible = false;
+                    sumCallout.grp.visible = false;
+                    studio.requestRender();
+                  }, 550)
+                );
+              }
+              studio.requestRender();
+            }, tLaunch)
+          );
+        });
+      }
 
       if (lookPath.length > 0) {
+        const ptrColor = look?.found === false ? 0x0284c7 : 0x10b981;
+        const ptrMat = new THREE.MeshStandardMaterial({
+          color: ptrColor,
+          emissive: ptrColor,
+          emissiveIntensity: 0.25,
+          roughness: 0.3,
+        });
+        linkDisposables.push(ptrMat);
+
+        const buildArc = (p0, p1, peakY) => {
+          const mid = new THREE.Vector3((p0.x + p1.x) / 2, peakY, (p0.z + p1.z) / 2);
+          const curve = new THREE.QuadraticBezierCurve3(p0, mid, p1);
+          const tubeGeo = new THREE.TubeGeometry(curve, 24, 0.06, 8, false);
+          linkDisposables.push(tubeGeo);
+          linkGroup.add(new THREE.Mesh(tubeGeo, ptrMat));
+        };
+
+        const startPt = new THREE.Vector3(TRAY_POS.x, DECK_Y + 0.88, TRAY_POS.z - 0.15);
+        const pathPts = lookPath.map(([c, r = 0]) => new THREE.Vector3(slotX(c), DECK_Y + 0.86, TABLE_Z - r * 1.65));
+
+        buildArc(startPt, pathPts[0], DECK_Y + 2.05);
+        for (let i = 1; i < pathPts.length; i++) {
+          buildArc(pathPts[i - 1], pathPts[i], DECK_Y + 1.55);
+        }
+
+        // Arrowhead pointing down/into the final probed bucket
+        const endPt = pathPts[pathPts.length - 1];
+        const prevPt = pathPts.length > 1 ? pathPts[pathPts.length - 2] : startPt;
+        const dir = new THREE.Vector3().subVectors(endPt, new THREE.Vector3((prevPt.x + endPt.x) / 2, DECK_Y + 2.05, (prevPt.z + endPt.z) / 2)).normalize();
+        const coneGeo = new THREE.ConeGeometry(0.18, 0.42, 12);
+        linkDisposables.push(coneGeo);
+        const cone = new THREE.Mesh(coneGeo, ptrMat);
+        cone.position.copy(endPt);
+        cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+        linkGroup.add(cone);
+
+        lookupOrb.material.color.setHex(ptrColor);
+        lookupOrb.material.emissive.setHex(ptrColor);
+
         const setLookAt = (idx) => {
           if (myToken !== showToken) return;
           const [c, r = 0] = lookPath[idx];
@@ -406,20 +683,26 @@ export function createHashTable3DScene(container, { keys, cells, rows = 1 }) {
           const note = isLast && look?.note ? look.note : look?.found === false && isLast ? 'miss' : 'probe';
           lookBadge.setLabel(note);
           lookBadge.visible = true;
-          lookBadge.position.set(slotX(c), DECK_Y + 1.55, TABLE_Z - r * 1.65);
+          lookBadge.position.set(slotX(c), DECK_Y + 1.6, TABLE_Z - r * 1.65);
+          lookupOrb.visible = true;
+          lookupOrb.position.set(slotX(c), DECK_Y + 0.95, TABLE_Z - r * 1.65);
           studio.requestRender();
         };
-        if (animate && !intro && lookPath.length > 1) {
+
+        if (animate && !intro) {
+          lookupOrb.visible = true;
+          lookupOrb.position.copy(startPt);
+          lookBadge.visible = false;
           let pIdx = 0;
           const stepProbe = () => {
             if (myToken !== showToken) return;
             setLookAt(pIdx);
             if (pIdx < lookPath.length - 1) {
               pIdx++;
-              lookTimer = window.setTimeout(stepProbe, 420);
+              activeTimers.push(window.setTimeout(stepProbe, 420));
             }
           };
-          stepProbe();
+          activeTimers.push(window.setTimeout(stepProbe, 360));
         } else {
           setLookAt(lookPath.length - 1);
         }
@@ -449,7 +732,7 @@ export function createHashTable3DScene(container, { keys, cells, rows = 1 }) {
     },
     destroy() {
       showToken += 1;
-      window.clearTimeout(lookTimer);
+      clearTimers();
       clearLinks();
       studio.dispose();
     },
