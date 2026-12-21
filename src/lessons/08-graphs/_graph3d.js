@@ -210,7 +210,7 @@ export function createGraph3DScene(container, { nodes, edges, directed = false, 
       mono: true,
     });
     const np = posMap.get(id);
-    markBadge.position.set(np.x, np.y + 1.38, np.z - 0.34);
+    markBadge.position.set(np.x + 0.62, np.y + 1.05, np.z - 0.52);
     markBadge.visible = false;
 
     nodeMap.set(id, { id, grp, markBadge, bodyMat, capMat, collarMat, fDecalMat: fDecal.material, tDecalMat: tDecal.material, visible: true, faded: false, pal });
@@ -436,7 +436,7 @@ export function createGraph3DScene(container, { nodes, edges, directed = false, 
           const showMark =
             markVal !== undefined &&
             markVal !== null &&
-            (!tourArr.length || tourSet.has(id));
+            (!tourArr.length || tourSet.has(id) || foundSet.has(id) || litSet.has(id));
           if (showMark) {
             n.markBadge.setLabel(String(markVal));
             n.markBadge.visible = true;
@@ -466,12 +466,17 @@ export function createGraph3DScene(container, { nodes, edges, directed = false, 
         });
 
         const curEntry = activeTour.length ? activeTour[activeTour.length - 1] : null;
+        const prevEntry = activeTour.length > 1 ? activeTour[activeTour.length - 2] : null;
         const curId = curEntry ? curEntry.to : null;
         if (curId && posMap.has(curId)) {
           const cp = posMap.get(curId);
-          const hasMark = Boolean(nodeMap.get(curId)?.markBadge?.visible);
-          targetCur.set(cp.x, cp.y + (hasMark ? 2.32 : 1.85), cp.z + (hasMark ? -0.34 : 0.18));
-          if (!curBadge.visible || intro || !animate) curBadge.position.copy(targetCur);
+          targetCur.set(cp.x, cp.y + 1.85, cp.z + 0.18);
+          if (curEntry.from && prevEntry && curEntry.from !== prevEntry.to && posMap.has(curEntry.from) && animate && !intro) {
+            const fp = posMap.get(curEntry.from);
+            curBadge.position.set(fp.x, fp.y + 1.85, fp.z + 0.18);
+          } else if (!curBadge.visible || intro || !animate) {
+            curBadge.position.copy(targetCur);
+          }
           curBadge.visible = true;
         } else {
           curBadge.visible = false;
