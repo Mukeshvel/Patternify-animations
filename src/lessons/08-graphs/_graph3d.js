@@ -580,8 +580,10 @@ export function createGrid3DScene(container, { rows, cols, across = [], down = [
       const alpha = reduced ? 1 : 1 - Math.exp(-9 * dt);
       const GRID_PALETTES = {
         ...PALETTES,
-        inf: { body: new THREE.Color('#F8FAFC'), cap: new THREE.Color('#FFFFFF'), collar: new THREE.Color('#CBD5E1') },
-        dim: { body: new THREE.Color('#94A3B8'), cap: new THREE.Color('#CBD5E1'), collar: new THREE.Color('#64748B') },
+        base: { body: new THREE.Color('#FEF08A'), cap: new THREE.Color('#FEF9C3'), collar: new THREE.Color('#FDE047') },
+        frontier: { body: new THREE.Color('#EA580C'), cap: new THREE.Color('#F97316'), collar: new THREE.Color('#C2410C') },
+        found: { body: new THREE.Color('#047857'), cap: new THREE.Color('#059669'), collar: new THREE.Color('#065F46') },
+        dim: { body: new THREE.Color('#334155'), cap: new THREE.Color('#475569'), collar: new THREE.Color('#1E293B') },
       };
       cellMap.forEach((c) => {
         c.grp.visible = c.visible;
@@ -597,7 +599,7 @@ export function createGrid3DScene(container, { rows, cols, across = [], down = [
           c.collarMat.color.lerp(pal.collar, alpha);
           anim = true;
         }
-        const targetOp = c.role === 'dim' ? 0.36 : 1;
+        const targetOp = c.role === 'dim' ? 0.42 : 1;
         if (Math.abs(c.bodyMat.opacity - targetOp) > 0.01) {
           const nextOp = reduced ? targetOp : THREE.MathUtils.lerp(c.bodyMat.opacity, targetOp, alpha);
           c.bodyMat.opacity = nextOp;
@@ -727,7 +729,6 @@ export function createGrid3DScene(container, { rows, cols, across = [], down = [
         if (foundSet.has(key)) cell.role = 'found';
         else if (litSet.has(key)) cell.role = 'frontier';
         else if (dimSet.has(key)) cell.role = 'dim';
-        else if (str === '∞') cell.role = 'inf';
         else cell.role = 'base';
       });
 
