@@ -692,8 +692,9 @@ export function createHashTable3DScene(container, { keys, cells, rows = 1 }) {
           if (startHidden && tubeGeo.index) tubeGeo.setDrawRange(0, 0);
           linkDisposables.push(tubeGeo);
           const mesh = new THREE.Mesh(tubeGeo, ptrMat);
+          mesh.visible = !startHidden;
           linkGroup.add(mesh);
-          return { curve, tubeGeo, totalCount: tubeGeo.index ? tubeGeo.index.count : 0 };
+          return { curve, tubeGeo, mesh, totalCount: tubeGeo.index ? tubeGeo.index.count : 0 };
         };
 
         const isAnimatedLook = animate && !intro;
@@ -742,8 +743,9 @@ export function createHashTable3DScene(container, { keys, cells, rows = 1 }) {
           const runSegment = (segIdx) => {
             if (myToken !== showToken) return;
             const seg = segments[segIdx];
-            const hopDur = segIdx === 0 ? 520 : 380;
+            const hopDur = segIdx === 0 ? 580 : 400;
             const startTs = performance.now();
+            seg.mesh.visible = true;
             lookupOrb.visible = true;
 
             const tick = (now) => {
@@ -771,8 +773,8 @@ export function createHashTable3DScene(container, { keys, cells, rows = 1 }) {
             activeRafs.push(window.requestAnimationFrame(tick));
           };
 
-          // Wait for block drop onto HASH tray (~680ms), then trace pointer from HASH -> bucket
-          activeTimers.push(window.setTimeout(() => runSegment(0), 680));
+          // Wait for block to finish dropping onto HASH tray (~870ms + settle), then trace pointer from HASH -> bucket
+          activeTimers.push(window.setTimeout(() => runSegment(0), 1050));
         } else {
           setLookAt(lookPath.length - 1);
         }
