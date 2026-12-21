@@ -699,7 +699,7 @@ export function createArraySort3DScene(container, { values, cells, face = null, 
             b.grp.position.copy(t.pos);
             b.moveT = 1;
             b.delay = 0;
-          } else if (!wasVis || redeal) {
+          } else if (!wasVis || (redeal && b.targetPos.distanceTo(t.pos) > 0.05)) {
             b.startPos.set(t.pos.x, t.pos.y + 1.75, t.pos.z);
             b.targetPos.copy(t.pos);
             b.grp.position.copy(b.startPos);
