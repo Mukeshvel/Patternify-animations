@@ -68,27 +68,22 @@ function addFeedArrow(studio, p0, p1, colorHex = 0x475569, { doubleEnded = false
   return g;
 }
 
-function addTrayPad(studio, redrawQueue, x, z, label, { w = 2.25, d = 2.1, maxAniso = 4 } = {}) {
+function addTrayPad(studio, redrawQueue, x, z, label, { w = 2.25, d = 2.1, outsideZ = 3.22 } = {}) {
   const { scene, track } = studio;
   const pad = new THREE.Mesh(
     track(createChamferedRectGeometry(w, 0.14, d, 0.14, 0.02)),
-    track(new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.4, roughness: 0.45 }))
+    track(new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.12, roughness: 0.35 }))
   );
   pad.position.set(x, DECK_Y - 0.06, z);
   pad.receiveShadow = true;
   scene.add(pad);
 
   if (label) {
-    const lbl = createLabelTexture(label, '#94A3B8', { maxAniso, mono: true });
-    track(lbl.texture);
-    redrawQueue.push(lbl.redraw);
-    const plane = new THREE.Mesh(
-      track(new THREE.PlaneGeometry(1.15, 0.36)),
-      track(new THREE.MeshBasicMaterial({ map: lbl.texture, transparent: true, depthWrite: false }))
-    );
-    plane.rotation.x = -Math.PI / 2;
-    plane.position.set(x, DECK_Y + 0.015, z + d / 2 + 0.28);
-    scene.add(plane);
+    createStandingIndexMarkers(studio, redrawQueue, [label], {
+      getPos: () => new THREE.Vector3(x, 0.02, outsideZ),
+      plaqueW: 1.05,
+      plaqueH: 0.44,
+    });
   }
 }
 
@@ -315,9 +310,9 @@ export function createStack3DScene(container, labelsById, { monotonic = false } 
   if (!studio) return { show() {}, destroy() {} };
   const { scene, maxAniso, track } = studio;
 
-  addTrayPad(studio, redrawQueue, -3.75, 0, 'INPUT', { maxAniso });
-  addTrayPad(studio, redrawQueue, 0, 0, monotonic ? 'WAITING STACK' : 'STACK', { maxAniso });
-  addTrayPad(studio, redrawQueue, 3.75, 0, monotonic ? 'ANSWERED' : 'OUTPUT', { maxAniso });
+  addTrayPad(studio, redrawQueue, -3.75, 0, 'INPUT', { outsideZ: 3.55 });
+  addTrayPad(studio, redrawQueue, 0, 0, monotonic ? 'WAITING STACK' : 'STACK SYSTEM', { outsideZ: 3.55 });
+  addTrayPad(studio, redrawQueue, 3.75, 0, monotonic ? 'ANSWERED' : 'OUTPUT', { outsideZ: 3.55 });
 
   addFeedArrow(studio, new THREE.Vector3(-2.45, DECK_Y + 0.25, 0), new THREE.Vector3(-1.25, DECK_Y + 0.25, 0), 0x10b981);
   addFeedArrow(studio, new THREE.Vector3(1.25, DECK_Y + 0.25, 0), new THREE.Vector3(2.45, DECK_Y + 0.25, 0), 0xf43f5e);
@@ -469,9 +464,9 @@ export function createQueue3DScene(container, labelsById, { deque = false } = {}
 
   const LEFT_TRAY_X = -5.65;
   const RIGHT_TRAY_X = 5.65;
-  addTrayPad(studio, redrawQueue, LEFT_TRAY_X, 0, deque ? 'BACK' : 'INPUT', { w: 2.0, d: 2.0, maxAniso });
-  addTrayPad(studio, redrawQueue, 0, 0, deque ? 'DEQUE' : 'QUEUE', { w: 7.4, d: 2.35, maxAniso });
-  addTrayPad(studio, redrawQueue, RIGHT_TRAY_X, 0, deque ? 'FRONT' : 'OUTPUT', { w: 2.0, d: 2.0, maxAniso });
+  addTrayPad(studio, redrawQueue, LEFT_TRAY_X, 0, deque ? 'BACK' : 'INPUT', { w: 2.0, d: 2.0, outsideZ: 3.65 });
+  addTrayPad(studio, redrawQueue, 0, 0, deque ? 'DEQUE' : 'QUEUE SYSTEM', { w: 7.4, d: 2.35, outsideZ: 3.65 });
+  addTrayPad(studio, redrawQueue, RIGHT_TRAY_X, 0, deque ? 'FRONT' : 'OUTPUT', { w: 2.0, d: 2.0, outsideZ: 3.65 });
 
   addFeedArrow(studio, new THREE.Vector3(-4.5, DECK_Y + 0.25, 0), new THREE.Vector3(-3.8, DECK_Y + 0.25, 0), 0x10b981, {
     doubleEnded: deque,
