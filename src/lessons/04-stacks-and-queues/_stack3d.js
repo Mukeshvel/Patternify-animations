@@ -322,8 +322,8 @@ export function createStack3DScene(container, labelsById, { monotonic = false } 
   addTrayPad(studio, redrawQueue, 0, 0, monotonic ? 'WAITING STACK' : 'STACK SYSTEM', { outsideZ: 3.55 });
   addTrayPad(studio, redrawQueue, 3.75, 0, monotonic ? 'ANSWERED' : 'OUTPUT', { outsideZ: 3.55 });
 
-  addFeedArrow(studio, new THREE.Vector3(-2.45, DECK_Y + 0.25, 0), new THREE.Vector3(-1.25, DECK_Y + 0.25, 0), 0x10b981);
-  addFeedArrow(studio, new THREE.Vector3(1.25, DECK_Y + 0.25, 0), new THREE.Vector3(2.45, DECK_Y + 0.25, 0), 0xf43f5e);
+  addFeedArrow(studio, new THREE.Vector3(-2.55, DECK_Y + 0.25, 0), new THREE.Vector3(-1.18, DECK_Y + 0.25, 0), 0x059669);
+  addFeedArrow(studio, new THREE.Vector3(1.18, DECK_Y + 0.25, 0), new THREE.Vector3(2.55, DECK_Y + 0.25, 0), 0xe11d48);
 
   const sleeveH = 3.5;
   const sleeve = new THREE.Mesh(
@@ -351,13 +351,22 @@ export function createStack3DScene(container, labelsById, { monotonic = false } 
   });
 
   pushBadge = createPointerBadge3D(studio, redrawQueue, { label: 'push', color: 0x059669, width: 1.05, mono: true, stemLen: 0.25 });
-  topBadge = createPointerBadge3D(studio, redrawQueue, { label: 'top', color: 0xa21caf, width: 0.95, mono: true, stemLen: 0.25 });
+  topBadge = createPointerBadge3D(studio, redrawQueue, { label: 'top', color: 0xa21caf, width: 0.92, mono: true, withStem: false });
+  const topSideArrow = addFeedArrow(studio, new THREE.Vector3(-1.68, 0, 0), new THREE.Vector3(-0.84, 0, 0), 0xa21caf);
   popBadge = createPointerBadge3D(studio, redrawQueue, { label: 'pop', color: 0xe11d48, width: 0.95, mono: true, stemLen: 0.25 });
   const stackSayBadge = createPointerBadge3D(studio, redrawQueue, { label: 'note', color: 0x059669, width: 1.85, withStem: false });
   pushBadge.visible = false;
   topBadge.visible = false;
+  topSideArrow.visible = false;
   popBadge.visible = false;
   stackSayBadge.visible = false;
+
+  const opsCard = document.createElement('div');
+  opsCard.setAttribute('data-stack3d-ops', '');
+  opsCard.style.cssText =
+    'position:absolute;bottom:12px;right:12px;z-index:12;min-width:128px;border-radius:10px;border:1px solid rgba(15,23,42,0.12);background:rgba(255,255,255,0.92);backdrop-filter:blur(8px);box-shadow:0 8px 20px -8px rgba(15,23,42,0.2);overflow:hidden;font-family:var(--font-sans,system-ui,sans-serif);pointer-events:none;';
+  const stageEl = container.querySelector('.stage3d');
+  if (stageEl) stageEl.appendChild(opsCard);
 
   studio.compile();
 
@@ -402,7 +411,12 @@ export function createStack3DScene(container, labelsById, { monotonic = false } 
       if (inbox) pushBadge.position.set(-3.75, DECK_Y + 1.48, 0);
 
       topBadge.visible = stack.length > 0;
-      if (stack.length > 0) topBadge.position.set(0, DECK_Y + (stack.length - 1) * STEP_Y + 1.48, 0);
+      topSideArrow.visible = stack.length > 0;
+      if (stack.length > 0) {
+        const topCenterY = DECK_Y + (stack.length - 1) * STEP_Y + 0.38;
+        topBadge.position.set(-2.18, topCenterY, 0);
+        topSideArrow.position.y = topCenterY;
+      }
 
       popBadge.visible = outArr.length > 0;
       if (outArr.length > 0) popBadge.position.set(3.75, DECK_Y + (outArr.length - 1) * STEP_Y + 1.48, 0);
@@ -417,6 +431,26 @@ export function createStack3DScene(container, labelsById, { monotonic = false } 
       }
 
       const topVal = stack.length ? labelsById[stack[stack.length - 1]] : '–';
+      const opsList = [
+        { id: 'push', label: 'Push (x)', val: inbox ? labelsById[inbox] : '' },
+        { id: 'pop', label: 'Pop ()', val: outArr.length ? labelsById[outArr[outArr.length - 1]] : '' },
+        { id: 'top', label: 'Top ()', val: stack.length ? topVal : '–' },
+        { id: 'size', label: 'Size ()', val: String(stack.length) },
+        { id: 'empty', label: 'Empty ()', val: String(stack.length === 0) },
+      ];
+      opsCard.innerHTML = `
+        <div style="padding:5px 9px;background:#059669;color:#fff;font-size:9.5px;font-weight:800;letter-spacing:0.06em;">OPERATIONS</div>
+        <div style="padding:4px 6px;display:flex;flex-direction:column;gap:2px;">
+          ${opsList
+            .map((o) => {
+              const isAct = op === o.id || (peek && o.id === 'top');
+              return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 6px;border-radius:5px;font-size:10.5px;font-weight:${isAct ? '800' : '600'};background:${isAct ? 'rgba(5,150,105,0.14)' : 'transparent'};color:${isAct ? '#065F46' : '#334155'};">
+                <span>${o.label}</span>
+                ${o.val ? `<span style="font-family:var(--font-mono,monospace);font-size:10px;opacity:0.85;">${o.val}</span>` : ''}
+              </div>`;
+            })
+            .join('')}
+        </div>`;
       const ansText = Array.isArray(answer) ? ` · ans=[${answer.map((v) => v ?? '–').join(',')}]` : '';
       const metaExtra = sayStr ? sayStr : cascade ? 'real-world LIFO' : op ? `op: ${op}` : 'LIFO stack';
       studio.setReadout(
@@ -426,6 +460,7 @@ export function createStack3DScene(container, labelsById, { monotonic = false } 
       studio.requestRender();
     },
     destroy() {
+      opsCard.remove();
       studio.dispose();
     },
   };
