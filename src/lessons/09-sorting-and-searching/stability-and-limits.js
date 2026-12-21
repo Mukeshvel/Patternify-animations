@@ -97,7 +97,7 @@ export const stabilityAndLimitsLesson = {
         'Deal the same four again. Suppose the letter is a name and the number a grade, and the list arrives in name order. Sort it by grade with an unstable sort and the names inside each grade come out shuffled.',
         'A <strong>stable</strong> sort keeps equal keys in the order they arrived. That is what makes “sort by name, then by grade” work.',
       ],
-      state: { key: 'u3', row: START_ROW, lit: ['a3', 'b3'] },
+      state: { key: 'u3', row: START_ROW, lit: ['a3', 'b3'], redeal: true },
       facts: makeStabilityFacts('–', '3a, then 3b'),
     },
     {

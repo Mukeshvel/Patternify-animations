@@ -377,7 +377,7 @@ export function createArraySort3DScene(container, { values, cells, face = null, 
       const myToken = showToken;
       clearScriptTimers();
 
-      const { row = [], piles = [], held = null, marks = {}, bands = [], lit = [], found = [], dim = [], say = null, script = [] } = state;
+      const { row = [], piles = [], held = null, marks = {}, bands = [], lit = [], found = [], dim = [], say = null, script = [], redeal = false } = state;
       const litSet = new Set(lit);
       const foundSet = new Set(found);
       const dimSet = new Set(dim);
@@ -699,7 +699,7 @@ export function createArraySort3DScene(container, { values, cells, face = null, 
             b.grp.position.copy(t.pos);
             b.moveT = 1;
             b.delay = 0;
-          } else if (!wasVis) {
+          } else if (!wasVis || redeal) {
             b.startPos.set(t.pos.x, t.pos.y + 1.75, t.pos.z);
             b.targetPos.copy(t.pos);
             b.grp.position.copy(b.startPos);
