@@ -43,13 +43,13 @@ export const longestIncreasingSubsequenceLesson = {
           cols: 5,
           across: ['0', '1', '2', '3', '4'],
           down: ['longest', 'number'],
-          padColor: 0xe2e8f0,
+          padColor: 0xfce7f3,
           palette: {
-            base: { body: '#FDBA74', cap: '#FED7AA', collar: '#FB923C' },
+            base: { body: '#F472B6', cap: '#FBCFE8', collar: '#DB2777' },
             frontier: { body: '#C2410C', cap: '#EA580C', collar: '#9A3412' },
           },
           legend: [
-            { color: '#FDBA74', label: 'Cell' },
+            { color: '#F472B6', label: 'Cell' },
             { color: '#C2410C', label: 'Reading' },
             { color: '#10B981', label: 'Optimal / Final' },
             { color: '#64748B', label: 'Unused' },

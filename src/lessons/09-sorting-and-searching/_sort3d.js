@@ -344,7 +344,7 @@ export function createArraySort3DScene(container, { values, cells, face = null, 
     markerBadges.set(m, { badge, tier: idx, targetPos: new THREE.Vector3() });
   });
 
-  sayBadge = createPointerBadge3D(studio, redrawQueue, { label: 'pivot', color: 0x7c3aed, width: 1.85, mono: false, stemLen: 0.28 });
+  sayBadge = createPointerBadge3D(studio, redrawQueue, { label: 'pivot', color: 0x7c3aed, width: 2.65, height: 0.9, mono: false, stemLen: 0.28 });
   sayBadge.visible = false;
 
   [0x6d28d9, 0x0f766e].forEach((hex) => {

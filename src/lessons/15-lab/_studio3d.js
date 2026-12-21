@@ -109,15 +109,22 @@ export function createPointerBadge3D(
     // Crisp bold label
     ctx.fillStyle = textColor;
     const str = curLabel;
-    const px =
+    let px =
       str.length <= 2
         ? 142
         : str.length <= 4
           ? 118
           : str.length <= 8
             ? 88
-            : Math.max(40, Math.floor(430 / (str.length * 0.56)));
-    ctx.font = `700 ${px}px ${mono ? MONO_STACK : SANS_STACK}`;
+            : Math.max(54, Math.floor(460 / (str.length * 0.5)));
+    const weight = str.length > 8 ? 800 : 700;
+    ctx.font = `${weight} ${px}px ${mono ? MONO_STACK : SANS_STACK}`;
+    const maxW = rw - 28;
+    const measured = ctx.measureText(str).width;
+    if (measured > maxW && measured > 0) {
+      px = Math.max(32, Math.floor((px * maxW) / measured));
+      ctx.font = `${weight} ${px}px ${mono ? MONO_STACK : SANS_STACK}`;
+    }
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(str, 256, 132);
