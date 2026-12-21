@@ -38,7 +38,7 @@ export function createTree3DScene(container, { labels, spread = [192.5, 96.25] }
     const depthZ = activeSpread.length >= 3 ? 1.85 : 2.05;
     const maxDepth = Math.max(2, activeSpread.length);
     if (path === '^') {
-      return new THREE.Vector3(-4.4, DECK_Y, -maxDepth * 0.5 * depthZ);
+      return new THREE.Vector3(0, DECK_Y, 2.35);
     }
     let x = 0;
     for (let i = 0; i < path.length; i++) {
