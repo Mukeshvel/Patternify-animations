@@ -586,8 +586,20 @@ export function createGrid3DScene(container, { rows, cols, across = [], down = [
         dim: { body: new THREE.Color('#334155'), cap: new THREE.Color('#475569'), collar: new THREE.Color('#1E293B') },
       };
       cellMap.forEach((c) => {
-        c.grp.visible = c.visible;
+        c.grp.visible = c.visible && !(c.delay > 0 && c.grp.position.y > DECK_Y + 0.5);
         if (!c.visible) return;
+        if (c.delay > 0 && !reduced) {
+          c.delay = Math.max(0, c.delay - dt);
+          anim = true;
+        } else if (reduced) {
+          c.grp.position.y = DECK_Y;
+          c.delay = 0;
+        } else if (Math.abs(c.grp.position.y - DECK_Y) > 0.004) {
+          c.grp.position.y = THREE.MathUtils.damp(c.grp.position.y, DECK_Y, 12, dt);
+          anim = true;
+        } else {
+          c.grp.position.y = DECK_Y;
+        }
         const pal = GRID_PALETTES[c.role] || GRID_PALETTES.base;
         const diff =
           Math.abs(c.bodyMat.color.r - pal.body.r) +
@@ -700,19 +712,22 @@ export function createGrid3DScene(container, { rows, cols, across = [], down = [
   studio.compile();
 
   return {
-    show(state = {}) {
+    show(state = {}, { animate = true, intro = false } = {}) {
       const { cells = {}, values = {}, lit = [], found = [], dim = [], say = null } = state;
       const valMap = Object.keys(cells).length ? cells : values;
       const litSet = new Set(lit);
       const foundSet = new Set(found);
       const dimSet = new Set(dim);
 
+      const newlyVisible = [];
       cellMap.forEach((cell, key) => {
         const val = valMap[key];
         if (val === undefined || val === null) {
           cell.visible = false;
+          cell.delay = 0;
           return;
         }
+        const wasVis = cell.visible;
         cell.visible = true;
         const str = String(val);
         if (cell.text !== str) {
@@ -732,7 +747,21 @@ export function createGrid3DScene(container, { rows, cols, across = [], down = [
         else if (litSet.has(key)) cell.role = 'frontier';
         else if (dimSet.has(key)) cell.role = 'dim';
         else cell.role = 'base';
+
+        if (!wasVis && animate && !intro) {
+          newlyVisible.push({ cell, num: Number(str) });
+        } else {
+          cell.grp.position.y = DECK_Y;
+          cell.delay = 0;
+        }
       });
+
+      newlyVisible
+        .sort((a, b) => (Number.isFinite(a.num) ? a.num : 999) - (Number.isFinite(b.num) ? b.num : 999))
+        .forEach(({ cell }, idx) => {
+          cell.grp.position.y = DECK_Y + 1.95;
+          cell.delay = idx * 0.22;
+        });
 
       if (say && say.at && cellMap.has(say.at)) {
         const sc = cellMap.get(say.at);
