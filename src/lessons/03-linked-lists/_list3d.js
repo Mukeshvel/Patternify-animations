@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createStandingIndexMarkers } from '../16-arrays-3d/_array3d.js';
 import {
   createCeramicMaps,
   createChamferedRectGeometry,
@@ -379,6 +380,11 @@ export function createLinkedList3DScene(container, valuesById, { double = false,
   scene.add(shadow);
 
   createStudioPedestal(studio, { width: 15.2, depth: 6.8, deckColor: 0xc7d2fe, plinthColor: 0x334155 });
+  createStandingIndexMarkers(studio, redrawQueue, [double ? 'DOUBLY LINKED LIST' : 'LINKED LIST'], {
+    getPos: () => new THREE.Vector3(0, 0.02, 3.4 + 0.56),
+    plaqueW: 2.35,
+    plaqueH: 0.48,
+  });
   scene.add(linkGroup);
 
   ids.forEach((id) => {
@@ -458,7 +464,7 @@ export function createLinkedList3DScene(container, valuesById, { double = false,
       const pitch3D = maxLen > 5 ? 2.25 : 2.75;
       const cx2d = ((primaryRow.length - 1) / 2) * PITCH_2D;
 
-      const mainZ = activeRows.length === 2 ? -1.45 : hasOff ? 0.95 : 0;
+      const mainZ = activeRows.length === 2 ? -1.45 : 0;
 
       activeRows.forEach((rIds, rIdx) => {
         const z = activeRows.length === 2 ? (rIdx === 0 ? -1.45 : 1.45) : mainZ;
@@ -585,12 +591,17 @@ export function createLinkedList3DScene(container, valuesById, { double = false,
         });
       }
 
-      // Head badge (back-top tier)
+      // Head badge (top tier) + sideways head arrow pointing into the node
       if (head && posMap.has(head)) {
         const hp = posMap.get(head).pos;
-        targetHeadPos.set(hp.x, hp.y + 1.62, hp.z - 0.36);
+        targetHeadPos.set(hp.x, hp.y + 1.48, hp.z - 0.34);
         if (!headBadge.visible || intro || !animate) headBadge.position.copy(targetHeadPos);
         headBadge.visible = true;
+        if (!double) {
+          const hpSide0 = hp.clone().add(new THREE.Vector3(-(halfW + 0.85), nextY, nextZ));
+          const hpSide1 = hp.clone().add(new THREE.Vector3(-(halfW + 0.06), nextY, nextZ));
+          linkGroup.add(createArrowMesh(linkStudio, hpSide0, hpSide1, 0x6d28d9, { radius: 0.044 }));
+        }
       } else {
         headBadge.visible = false;
       }
@@ -598,7 +609,7 @@ export function createLinkedList3DScene(container, valuesById, { double = false,
       // Prev cursor badge (front-top tier, for singly linked insert/delete)
       if (!double && prev && posMap.has(prev)) {
         const pp = posMap.get(prev).pos;
-        targetPrevPos.set(pp.x, pp.y + 1.62, pp.z + 0.38);
+        targetPrevPos.set(pp.x, pp.y + 1.48, pp.z + 0.36);
         if (!prevBadge.visible || intro || !animate) prevBadge.position.copy(targetPrevPos);
         prevBadge.visible = true;
       } else {
@@ -609,7 +620,7 @@ export function createLinkedList3DScene(container, valuesById, { double = false,
       const tailId = double && tail ? tail : primaryRow[primaryRow.length - 1];
       if (double && tail && posMap.has(tail)) {
         const tp = posMap.get(tail).pos;
-        targetTailPos.set(tp.x, tp.y + 1.62, tp.z - 0.36);
+        targetTailPos.set(tp.x, tp.y + 1.48, tp.z - 0.34);
         if (!tailBadge.visible || intro || !animate) tailBadge.position.copy(targetTailPos);
         tailBadge.visible = true;
       } else {
@@ -813,6 +824,11 @@ export function createPointerList3DScene(container, cfg) {
   scene.add(shadow);
 
   createStudioPedestal(studio, { width: 14.2, depth: 5.8, deckColor: 0xe0e7ff, plinthColor: 0x334155 });
+  createStandingIndexMarkers(studio, redrawQueue, [cfg.title || 'LINKED LIST'], {
+    getPos: () => new THREE.Vector3(0, 0.02, 2.9 + 0.56),
+    plaqueW: 2.2,
+    plaqueH: 0.48,
+  });
   scene.add(linkGroup);
 
   ids.forEach((id, i) => {

@@ -383,6 +383,21 @@ export function createArraySort3DScene(container, { values, cells, face = null, 
         });
       }
 
+      const hopOrder = new Map();
+      let hopCount = 0;
+      const scriptSteps = [];
+      if (Array.isArray(script) && script.length > 0) {
+        script.forEach((s) => {
+          if (s?.hop) {
+            hopOrder.set(s.hop, hopCount++);
+          }
+          if (s?.look || s?.note || s?.targets?.say) {
+            scriptSteps.push(s);
+          }
+        });
+      }
+      const hasScriptPointing = animate && !intro && scriptSteps.length > 0;
+
       blockMap.forEach((b, id) => {
         const t = targets.get(id);
         if (!t) {
@@ -410,7 +425,8 @@ export function createArraySort3DScene(container, { values, cells, face = null, 
           b.startPos.copy(b.grp.position);
           b.targetPos.copy(t.pos);
           b.moveT = 0;
-          b.delay = 0;
+          const hIdx = hopOrder.has(id) ? hopOrder.get(id) : 0;
+          b.delay = hasScriptPointing ? 0.55 + hIdx * 0.38 : hopOrder.has(id) ? hIdx * 0.25 : 0;
           b.arcH = 0.75;
         }
       });
@@ -446,26 +462,33 @@ export function createArraySort3DScene(container, { values, cells, face = null, 
         }
       });
 
-      // Play intermediate script highlights/say annotations if present
-      const scriptSays = animate && !intro ? script.map((s) => s?.targets?.say).filter((sy) => sy?.text) : [];
-      if (scriptSays.length > 0) {
+      // Pointing first, then moving: play look/note annotations before/during hops
+      if (hasScriptPointing) {
         let sIdx = 0;
         const stepS = () => {
           if (myToken !== showToken) return;
-          const sy = scriptSays[sIdx];
-          sayBadge.setLabel(sy.text);
-          sayBadge.visible = true;
-          if (typeof sy.over === 'number') sayBadge.position.set(frontSlotX(sy.over), DECK_Y + 1.65, FRONT_Z);
+          const s = scriptSteps[sIdx];
+          const sy = s?.targets?.say || (s?.note ? { text: s.note, over: s.look?.[0] } : null);
+          if (sy?.text) {
+            sayBadge.setLabel(sy.text);
+            sayBadge.visible = true;
+            if (typeof sy.over === 'number') {
+              sayBadge.position.set(frontSlotX(sy.over), DECK_Y + 1.65, FRONT_Z);
+            } else if (typeof sy.over === 'string' && targets.has(sy.over)) {
+              const tp = targets.get(sy.over).pos;
+              sayBadge.position.set(tp.x, tp.y + 1.65, tp.z);
+            }
+          }
           studio.requestRender();
-          if (sIdx < scriptSays.length - 1) {
+          if (sIdx < scriptSteps.length - 1) {
             sIdx++;
-            scriptTimer = window.setTimeout(stepS, 420);
+            scriptTimer = window.setTimeout(stepS, 480);
           } else if (!say) {
             scriptTimer = window.setTimeout(() => {
               if (myToken !== showToken) return;
               sayBadge.visible = false;
               studio.requestRender();
-            }, 600);
+            }, 950);
           }
         };
         stepS();
