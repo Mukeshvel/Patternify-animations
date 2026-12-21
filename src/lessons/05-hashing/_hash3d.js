@@ -574,8 +574,8 @@ export function createHashTable3DScene(container, { keys, cells, rows = 1 }) {
         targets.set(tray, { pos: TRAY_POS.clone(), role: 'tray', order: enterIdx++ });
       }
       if (over) {
-        if (animate && !intro) {
-          targets.set(over.id, { pos: TRAY_POS.clone(), role: 'tray', order: enterIdx++ });
+        if (animate) {
+          targets.set(over.id, { pos: TRAY_POS.clone(), role: 'tray', order: 0 });
         } else {
           targets.set(over.id, {
             pos: new THREE.Vector3(slotX(over.index), DECK_Y + 1.42, TABLE_Z),
@@ -592,10 +592,11 @@ export function createHashTable3DScene(container, { keys, cells, rows = 1 }) {
           return;
         }
         b.role = t.role;
+        const isOverStart = over && id === over.id && animate;
         scheduleMove(b, t.pos, {
           animate,
-          intro,
-          delay: !b.visible ? t.order * 0.12 : 0,
+          intro: isOverStart ? false : intro,
+          delay: isOverStart ? 0 : !b.visible ? t.order * 0.12 : 0,
           arcH: 1.45,
         });
       });
@@ -604,7 +605,7 @@ export function createHashTable3DScene(container, { keys, cells, rows = 1 }) {
         hashBadge.visible = true;
         hashBadge.position.set(TRAY_POS.x, DECK_Y + 1.45, TRAY_POS.z);
         showSumForKey(tray);
-      } else if (over && animate && !intro) {
+      } else if (over && animate) {
         hashBadge.visible = true;
         hashBadge.position.set(TRAY_POS.x, DECK_Y + 1.45, TRAY_POS.z);
         showSumForKey(over.id);
@@ -625,7 +626,7 @@ export function createHashTable3DScene(container, { keys, cells, rows = 1 }) {
               clashBadge.visible = true;
               clashBadge.position.set(slotX(over.index), DECK_Y + 2.65, TABLE_Z);
               studio.requestRender();
-            }, 680)
+            }, 1050)
           );
         }
       } else {
@@ -779,7 +780,7 @@ export function createHashTable3DScene(container, { keys, cells, rows = 1 }) {
         lookBadge.visible = false;
       }
 
-      clashBadge.visible = Boolean(over) && (!animate || intro);
+      clashBadge.visible = Boolean(over) && !animate;
       if (over) clashBadge.position.set(slotX(over.index), DECK_Y + 2.65, TABLE_Z);
 
       if (say && Array.isArray(say.at)) {
