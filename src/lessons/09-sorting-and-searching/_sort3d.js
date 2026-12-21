@@ -265,8 +265,13 @@ export function createArraySort3DScene(container, { values, cells, face = null, 
   const markerBadges = new Map();
   let sayBadge;
   const bandFrames = [];
-  let scriptTimer = 0;
+  let scriptTimers = [];
   let showToken = 0;
+
+  const clearScriptTimers = () => {
+    scriptTimers.forEach((t) => window.clearTimeout(t));
+    scriptTimers = [];
+  };
 
   const studio = initPedestal(
     container,
@@ -354,7 +359,7 @@ export function createArraySort3DScene(container, { values, cells, face = null, 
     show(state = {}, { animate = true, intro = false } = {}) {
       showToken += 1;
       const myToken = showToken;
-      window.clearTimeout(scriptTimer);
+      clearScriptTimers();
 
       const { row = [], piles = [], held = null, marks = {}, bands = [], lit = [], found = [], dim = [], say = null, script = [] } = state;
       const litSet = new Set(lit);
@@ -412,121 +417,320 @@ export function createArraySort3DScene(container, { values, cells, face = null, 
       }
       const hasScriptPointing = animate && !intro && scriptSteps.length > 0;
 
-      blockMap.forEach((b, id) => {
-        const t = targets.get(id);
-        if (!t) {
-          b.visible = false;
-          return;
-        }
-        b.role = t.role;
-        b.faded = t.faded;
-        const wasVis = b.visible;
-        b.visible = true;
-        if (intro || !animate) {
-          b.targetPos.copy(t.pos);
-          b.startPos.copy(t.pos);
-          b.grp.position.copy(t.pos);
-          b.moveT = 1;
-          b.delay = 0;
-        } else if (!wasVis) {
-          b.startPos.set(t.pos.x, t.pos.y + 1.75, t.pos.z);
-          b.targetPos.copy(t.pos);
-          b.grp.position.copy(b.startPos);
-          b.moveT = 0;
-          b.delay = t.order * 0.1;
-          b.arcH = 0;
-        } else if (b.targetPos.distanceTo(t.pos) > 0.05) {
-          b.startPos.copy(b.grp.position);
-          b.targetPos.copy(t.pos);
-          b.moveT = 0;
-          const hIdx = hopOrder.has(id) ? hopOrder.get(id) : 0;
-          b.delay = hasScriptPointing ? 0.55 + hIdx * 0.38 : hopOrder.has(id) ? hIdx * 0.25 : 0;
-          b.arcH = 0.75;
-        }
-      });
-
-      markerBadges.forEach(({ badge, tier }, m) => {
-        if (marks[m] !== undefined && marks[m] !== null) {
-          badge.visible = true;
-          badge.position.set(frontSlotX(marks[m]), DECK_Y + 1.55 + tier * 0.65, FRONT_Z + (tier === 0 ? -0.2 : 0.2));
-        } else {
-          badge.visible = false;
-        }
-      });
-
-      if (say && say.over !== undefined) {
-        if (say.text) sayBadge.setLabel(say.text);
-        sayBadge.visible = true;
-        sayBadge.position.set(frontSlotX(say.over), DECK_Y + 1.65, FRONT_Z);
-      } else {
-        sayBadge.visible = false;
-      }
-
-      bandFrames.forEach((bf, idx) => {
-        const b = bands[idx];
-        const a = bf.userData.anim;
-        if (Array.isArray(b) && b.length === 2) {
-          const [l, r] = b;
-          const cx = (frontSlotX(l) + frontSlotX(r)) / 2;
-          const spanW = Math.max(1.4, (r - l) * PITCH + 1.52);
-          const wasVis = bf.visible;
-          bf.visible = true;
-          if (!animate || intro) {
-            bf.scale.set(spanW, 1, 1);
-            bf.position.set(cx, DECK_Y + 0.04, FRONT_Z);
-            a.t = 1;
-          } else {
-            if (!wasVis) {
-              const leftEdge = frontSlotX(l) - 0.76;
-              a.startW = 0.28;
-              a.startX = leftEdge + a.startW / 2;
-              bf.scale.set(a.startW, 1, 1);
-              bf.position.set(a.startX, DECK_Y + 0.04, FRONT_Z);
+      const applyFinalBands = () => {
+        bandFrames.forEach((bf, idx) => {
+          const b = bands[idx];
+          const a = bf.userData.anim;
+          if (Array.isArray(b) && b.length === 2) {
+            const [l, r] = b;
+            const cx = (frontSlotX(l) + frontSlotX(r)) / 2;
+            const spanW = Math.max(1.4, (r - l) * PITCH + 1.52);
+            const wasVis = bf.visible;
+            bf.visible = true;
+            if (!animate || intro) {
+              bf.scale.set(spanW, 1, 1);
+              bf.position.set(cx, DECK_Y + 0.04, FRONT_Z);
+              a.t = 1;
             } else {
-              a.startW = bf.scale.x;
-              a.startX = bf.position.x;
+              if (!wasVis) {
+                const leftEdge = frontSlotX(l) - 0.76;
+                a.startW = 0.28;
+                a.startX = leftEdge + a.startW / 2;
+                bf.scale.set(a.startW, 1, 1);
+                bf.position.set(a.startX, DECK_Y + 0.04, FRONT_Z);
+              } else {
+                a.startW = bf.scale.x;
+                a.startX = bf.position.x;
+              }
+              a.targetW = spanW;
+              a.targetX = cx;
+              a.t = 0;
+              a.dur = 0.62;
             }
-            a.targetW = spanW;
-            a.targetX = cx;
-            a.t = 0;
-            a.dur = 0.62;
+          } else {
+            bf.visible = false;
+            a.t = 1;
           }
-        } else {
-          bf.visible = false;
-          a.t = 1;
-        }
-      });
+        });
+        studio.requestRender();
+      };
 
-      // Pointing first, then moving: play look/note annotations before/during hops
-      if (hasScriptPointing) {
-        let sIdx = 0;
-        const stepS = () => {
-          if (myToken !== showToken) return;
-          const s = scriptSteps[sIdx];
-          const sy = s?.targets?.say || (s?.note ? { text: s.note, over: s.look?.[0] } : null);
-          if (sy?.text) {
-            sayBadge.setLabel(sy.text);
-            sayBadge.visible = true;
-            if (typeof sy.over === 'number') {
-              sayBadge.position.set(frontSlotX(sy.over), DECK_Y + 1.65, FRONT_Z);
-            } else if (typeof sy.over === 'string' && targets.has(sy.over)) {
-              const tp = targets.get(sy.over).pos;
-              sayBadge.position.set(tp.x, tp.y + 1.65, tp.z);
-            }
+      const applyFinalMarkersAndSay = () => {
+        markerBadges.forEach(({ badge, tier }, m) => {
+          if (marks[m] !== undefined && marks[m] !== null) {
+            badge.visible = true;
+            badge.position.set(frontSlotX(marks[m]), DECK_Y + 1.55 + tier * 0.65, FRONT_Z + (tier === 0 ? -0.2 : 0.2));
+          } else {
+            badge.visible = false;
           }
-          studio.requestRender();
-          if (sIdx < scriptSteps.length - 1) {
-            sIdx++;
-            scriptTimer = window.setTimeout(stepS, 480);
-          } else if (!say) {
-            scriptTimer = window.setTimeout(() => {
-              if (myToken !== showToken) return;
-              sayBadge.visible = false;
-              studio.requestRender();
-            }, 950);
+        });
+
+        if (say && say.over !== undefined) {
+          if (say.text) sayBadge.setLabel(say.text);
+          sayBadge.visible = true;
+          sayBadge.position.set(frontSlotX(say.over), DECK_Y + 1.65, FRONT_Z);
+        } else {
+          sayBadge.visible = false;
+        }
+      };
+
+      const hasActionScript =
+        animate &&
+        !intro &&
+        Array.isArray(script) &&
+        script.length > 0 &&
+        script.some((s) => s?.swap || s?.lift || s?.shift || (s?.look && s?.mark));
+
+      if (hasActionScript) {
+        // Keep currently visible blocks at their current positions until script executes step-by-step
+        const curPos = new Map();
+        const savedRoles = new Map();
+        blockMap.forEach((b, id) => {
+          const t = targets.get(id);
+          if (!t) {
+            b.visible = false;
+            return;
           }
+          if (!b.visible) {
+            b.visible = true;
+            b.startPos.set(t.pos.x, t.pos.y + 1.75, t.pos.z);
+            b.targetPos.copy(t.pos);
+            b.grp.position.copy(b.startPos);
+            b.moveT = 0;
+            b.delay = 0;
+            b.arcH = 0;
+            b.role = t.role;
+            b.faded = t.faded;
+            curPos.set(id, t.pos.clone());
+          } else {
+            const p = b.targetPos.clone();
+            b.grp.position.copy(p);
+            b.startPos.copy(p);
+            b.targetPos.copy(p);
+            b.moveT = 1;
+            b.delay = 0;
+            curPos.set(id, p);
+          }
+          savedRoles.set(id, b.role);
+        });
+
+        // Hide bands if none in target; otherwise keep existing band until script completes
+        if (!bands.length) {
+          bandFrames.forEach((bf) => {
+            bf.visible = false;
+            bf.userData.anim.t = 1;
+          });
+        }
+        sayBadge.visible = false;
+
+        let activeLookIds = [];
+        const restoreLookRoles = () => {
+          activeLookIds.forEach((lid) => {
+            const lb = blockMap.get(lid);
+            if (lb && savedRoles.has(lid)) lb.role = savedRoles.get(lid);
+          });
+          activeLookIds = [];
         };
-        stepS();
+
+        let sIdx = 0;
+        const runNextScript = () => {
+          if (myToken !== showToken) return;
+          if (sIdx >= script.length) {
+            restoreLookRoles();
+            blockMap.forEach((b, id) => {
+              const t = targets.get(id);
+              if (!t) return;
+              b.role = t.role;
+              b.faded = t.faded;
+              if (b.targetPos.distanceTo(t.pos) > 0.05) {
+                b.startPos.copy(b.grp.position);
+                b.targetPos.copy(t.pos);
+                b.moveT = 0;
+                b.delay = 0;
+                b.arcH = 0.75;
+              }
+            });
+            applyFinalMarkersAndSay();
+            applyFinalBands();
+            return;
+          }
+
+          const s = script[sIdx++];
+          let stepWait = 460;
+
+          if (s.look) {
+            restoreLookRoles();
+            activeLookIds = Array.isArray(s.look) ? s.look : [s.look];
+            activeLookIds.forEach((lid) => {
+              const lb = blockMap.get(lid);
+              if (lb) lb.role = 'lit';
+            });
+            if (s.mark) {
+              Object.entries(s.mark).forEach(([m, slotIdx]) => {
+                const entry = markerBadges.get(m);
+                if (entry) {
+                  entry.badge.visible = true;
+                  entry.badge.position.set(
+                    frontSlotX(slotIdx),
+                    DECK_Y + 1.55 + entry.tier * 0.65,
+                    FRONT_Z + (entry.tier === 0 ? -0.2 : 0.2)
+                  );
+                }
+              });
+            }
+            if (s.note) {
+              sayBadge.setLabel(s.note);
+              sayBadge.visible = true;
+              const lid = activeLookIds[0];
+              const lp = curPos.get(lid);
+              if (lp) sayBadge.position.set(lp.x, lp.y + 1.65, lp.z);
+            } else {
+              sayBadge.visible = false;
+            }
+            stepWait = 480;
+          } else if (Array.isArray(s.swap) && s.swap.length === 2) {
+            restoreLookRoles();
+            sayBadge.visible = false;
+            const [idA, idB] = s.swap;
+            const bA = blockMap.get(idA);
+            const bB = blockMap.get(idB);
+            const pA = curPos.get(idA)?.clone();
+            const pB = curPos.get(idB)?.clone();
+            if (bA && bB && pA && pB) {
+              curPos.set(idA, pB.clone());
+              curPos.set(idB, pA.clone());
+              bA.startPos.copy(pA);
+              bA.targetPos.copy(pB);
+              bA.moveT = 0;
+              bA.delay = 0;
+              bA.arcH = 1.05;
+              bB.startPos.copy(pB);
+              bB.targetPos.copy(pA);
+              bB.moveT = 0;
+              bB.delay = 0;
+              bB.arcH = 0.45;
+            }
+            stepWait = 820;
+          } else if (s.lift) {
+            restoreLookRoles();
+            sayBadge.visible = false;
+            const b = blockMap.get(s.lift);
+            const p = curPos.get(s.lift);
+            if (b && p) {
+              const lifted = new THREE.Vector3(p.x, DECK_Y + 1.15, p.z);
+              curPos.set(s.lift, lifted);
+              b.role = 'held';
+              b.startPos.copy(b.grp.position);
+              b.targetPos.copy(lifted);
+              b.moveT = 0;
+              b.delay = 0;
+              b.arcH = 0;
+            }
+            stepWait = 460;
+          } else if (s.shift) {
+            const b = blockMap.get(s.shift);
+            const p = curPos.get(s.shift);
+            if (b && p) {
+              const nextX = s.to !== undefined ? frontSlotX(s.to) : p.x + PITCH;
+              const nextP = new THREE.Vector3(nextX, DECK_Y, p.z);
+              curPos.set(s.shift, nextP);
+              b.startPos.copy(b.grp.position);
+              b.targetPos.copy(nextP);
+              b.moveT = 0;
+              b.delay = 0;
+              b.arcH = 0.3;
+            }
+            stepWait = 360;
+          } else if (s.hop) {
+            const b = blockMap.get(s.hop);
+            const t = targets.get(s.hop);
+            if (b && t) {
+              curPos.set(s.hop, t.pos.clone());
+              b.role = t.role;
+              b.startPos.copy(b.grp.position);
+              b.targetPos.copy(t.pos);
+              b.moveT = 0;
+              b.delay = 0;
+              b.arcH = 0.65;
+            }
+            stepWait = 600;
+          }
+
+          studio.requestRender();
+          scriptTimers.push(window.setTimeout(runNextScript, stepWait));
+        };
+
+        scriptTimers.push(window.setTimeout(runNextScript, 180));
+      } else {
+        blockMap.forEach((b, id) => {
+          const t = targets.get(id);
+          if (!t) {
+            b.visible = false;
+            return;
+          }
+          b.role = t.role;
+          b.faded = t.faded;
+          const wasVis = b.visible;
+          b.visible = true;
+          if (intro || !animate) {
+            b.targetPos.copy(t.pos);
+            b.startPos.copy(t.pos);
+            b.grp.position.copy(t.pos);
+            b.moveT = 1;
+            b.delay = 0;
+          } else if (!wasVis) {
+            b.startPos.set(t.pos.x, t.pos.y + 1.75, t.pos.z);
+            b.targetPos.copy(t.pos);
+            b.grp.position.copy(b.startPos);
+            b.moveT = 0;
+            b.delay = t.order * 0.1;
+            b.arcH = 0;
+          } else if (b.targetPos.distanceTo(t.pos) > 0.05) {
+            b.startPos.copy(b.grp.position);
+            b.targetPos.copy(t.pos);
+            b.moveT = 0;
+            const hIdx = hopOrder.has(id) ? hopOrder.get(id) : 0;
+            b.delay = hasScriptPointing ? 0.55 + hIdx * 0.38 : hopOrder.has(id) ? hIdx * 0.25 : 0;
+            b.arcH = 0.75;
+          }
+        });
+
+        applyFinalMarkersAndSay();
+        applyFinalBands();
+
+        // Pointing first, then moving: play look/note annotations before/during hops
+        if (hasScriptPointing) {
+          let sIdx = 0;
+          const stepS = () => {
+            if (myToken !== showToken) return;
+            const s = scriptSteps[sIdx];
+            const sy = s?.targets?.say || (s?.note ? { text: s.note, over: s.look?.[0] } : null);
+            if (sy?.text) {
+              sayBadge.setLabel(sy.text);
+              sayBadge.visible = true;
+              if (typeof sy.over === 'number') {
+                sayBadge.position.set(frontSlotX(sy.over), DECK_Y + 1.65, FRONT_Z);
+              } else if (typeof sy.over === 'string' && targets.has(sy.over)) {
+                const tp = targets.get(sy.over).pos;
+                sayBadge.position.set(tp.x, tp.y + 1.65, tp.z);
+              }
+            }
+            studio.requestRender();
+            if (sIdx < scriptSteps.length - 1) {
+              sIdx++;
+              scriptTimers.push(window.setTimeout(stepS, 480));
+            } else if (!say) {
+              scriptTimers.push(
+                window.setTimeout(() => {
+                  if (myToken !== showToken) return;
+                  sayBadge.visible = false;
+                  studio.requestRender();
+                }, 950)
+              );
+            }
+          };
+          stepS();
+        }
       }
 
       const bandStr = bands.length ? ` · [${bands.map(([l, r]) => `${l}..${r}`).join(', ')}]` : '';
@@ -538,7 +742,7 @@ export function createArraySort3DScene(container, { values, cells, face = null, 
     },
     destroy() {
       showToken += 1;
-      window.clearTimeout(scriptTimer);
+      clearScriptTimers();
       studio.dispose();
     },
   };
@@ -804,8 +1008,8 @@ export function createBinarySearch3DScene(container, { values, target }) {
         }
       }
 
-      // Target box (34) mirrors 2D: rests on TARGET pad, compares at mid, returns on Step 3, stays at 6 on Step 5, joins found at 5
-      const compareIdx = found !== null ? found : mid !== null ? mid : over === 6 ? 6 : null;
+      // Target box (34) mirrors 2D: rests on TARGET pad, compares at mid, stays at over (4 on Step 3, 6 on Step 5), joins found at 5
+      const compareIdx = found !== null ? found : mid !== null ? mid : over !== null ? over : null;
       if (compareIdx !== null) {
         const tz = found !== null ? 1.25 : 1.45;
         const ty = found !== null ? DECK_Y + (claimed ? 0.42 : 0.34) : DECK_Y + 0.34;
