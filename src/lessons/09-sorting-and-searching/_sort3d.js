@@ -577,8 +577,8 @@ export function createBinarySearch3DScene(container, { values, target }) {
         { color: '#64748B', label: 'Eliminated' },
       ],
       minVisibleW: values.length * PITCH + 2.8,
-      minVisibleH: 9.0,
-      cameraTarget: new THREE.Vector3(0, 1.2, 0),
+      minVisibleH: 10.6,
+      cameraTarget: new THREE.Vector3(0, 1.1, 0.75),
       ariaLabel: 'Interactive 3D binary search visualization',
       onFontsReady: () => redrawQueue.forEach((fn) => fn()),
       onStepFrame: (dt, reduced) => {
@@ -613,7 +613,7 @@ export function createBinarySearch3DScene(container, { values, target }) {
         return anim;
       },
     },
-    { width: values.length * PITCH + 2.2, depth: 6.8 }
+    { width: values.length * PITCH + 2.2, depth: 4.4 }
   );
 
   if (!studio) return { show() {}, destroy() {} };
@@ -621,7 +621,13 @@ export function createBinarySearch3DScene(container, { values, target }) {
 
   addCellPads(studio, redrawQueue, values.length, PITCH, 0, { maxAniso });
 
-  const TARGET_Z = 2.05;
+  const TARGET_Z = 3.85;
+  const targetBefore = scene.children.length;
+  createStudioPedestal(studio, { width: 2.7, depth: 2.7, deckColor: 0xc4b5fd, plinthColor: 0x5b21b6 });
+  for (let i = targetBefore; i < scene.children.length; i++) {
+    scene.children[i].position.z = TARGET_Z;
+  }
+
   const targetPad = new THREE.Mesh(
     track(createChamferedRectGeometry(1.52, 0.1, 1.52, 0.1, 0.02)),
     track(new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.08, roughness: 0.32 }))
@@ -631,7 +637,7 @@ export function createBinarySearch3DScene(container, { values, target }) {
   scene.add(targetPad);
 
   createStandingIndexMarkers(studio, redrawQueue, ['TARGET'], {
-    getPos: () => new THREE.Vector3(0, 0.02, TARGET_Z + 1.42),
+    getPos: () => new THREE.Vector3(0, 0.02, TARGET_Z + 1.85),
     plaqueW: 1.05,
   });
 
