@@ -36,6 +36,17 @@ export const coinChangeLesson = {
           cols: 8,
           across: ['0', '1', '2', '3', '4', '5', '6', '7'],
           down: ['fewest'],
+          padColor: 0xe2e8f0,
+          palette: {
+            base: { body: '#FACC15', cap: '#FDE047', collar: '#CA8A04' },
+            frontier: { body: '#C2410C', cap: '#EA580C', collar: '#9A3412' },
+          },
+          legend: [
+            { color: '#FACC15', label: 'Cell' },
+            { color: '#C2410C', label: 'Reading' },
+            { color: '#10B981', label: 'Optimal / Final' },
+            { color: '#64748B', label: 'Unused' },
+          ],
         }),
       (c) =>
         createGridScene(c, {
