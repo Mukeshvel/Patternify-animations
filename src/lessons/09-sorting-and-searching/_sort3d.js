@@ -346,7 +346,12 @@ export function createArraySort3DScene(container, { values, cells, face = null, 
       studio.track(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 0.14, 1.56))),
       studio.track(new THREE.LineBasicMaterial({ color: hex, transparent: true, opacity: 0.85 }))
     );
-    grp.add(box, edges);
+    const frontBar = new THREE.Mesh(
+      studio.track(new THREE.BoxGeometry(1, 0.14, 0.28)),
+      studio.track(new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.95 }))
+    );
+    frontBar.position.set(0, 0.01, 0.92);
+    grp.add(box, edges, frontBar);
     grp.visible = false;
     grp.userData.anim = { startX: 0, startW: 0.28, targetX: 0, targetW: 1, t: 1, dur: 0.62 };
     scene.add(grp);
@@ -690,7 +695,7 @@ export function createArraySort3DScene(container, { values, cells, face = null, 
             b.targetPos.copy(t.pos);
             b.moveT = 0;
             const hIdx = hopOrder.has(id) ? hopOrder.get(id) : 0;
-            b.delay = hasScriptPointing ? 0.55 + hIdx * 0.38 : hopOrder.has(id) ? hIdx * 0.25 : 0;
+            b.delay = hasScriptPointing ? 0.55 + hIdx * 0.45 : hopOrder.has(id) ? hIdx * 0.62 : 0;
             b.arcH = 0.75;
           }
         });
