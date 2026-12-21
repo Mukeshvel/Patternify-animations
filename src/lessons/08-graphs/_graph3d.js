@@ -31,7 +31,15 @@ const GROUP_PALETTES = [
 const DECK_Y = 0.58;
 const BAY_H = 0.05;
 
-export function createGraph3DScene(container, { nodes, edges, directed = false, multiGroup = false }) {
+export function createGraph3DScene(container, { nodes, edges, directed = false, multiGroup = false, foundPalette = null, hotEdgeColor = 0x059669 }) {
+  const customFoundPal = foundPalette
+    ? {
+        body: new THREE.Color(foundPalette.body),
+        cap: new THREE.Color(foundPalette.cap),
+        collar: new THREE.Color(foundPalette.collar),
+      }
+    : PALETTES.found;
+  const hotHex = hotEdgeColor;
   const nodeIds = Object.keys(nodes);
   const rawPts = nodeIds.map((id) => {
     const [r, c] = nodes[id].at;
@@ -70,7 +78,7 @@ export function createGraph3DScene(container, { nodes, edges, directed = false, 
           { color: '#0EA5E9', label: 'Unvisited' },
           { color: '#F59E0B', label: 'Frontier / Active' },
           { color: '#14B8A6', label: 'Visited' },
-          { color: '#10B981', label: 'Path / MST' },
+          { color: foundPalette?.body || '#10B981', label: 'Path / MST' },
         ],
     minVisibleW: 16.2,
     minVisibleH: 10.2,
@@ -307,7 +315,7 @@ export function createGraph3DScene(container, { nodes, edges, directed = false, 
         const isCold = coldSet.has(key) || coldSet.has(revKey);
         const isDim = isCold || mark === 'dim' || dimSet.has(a) || dimSet.has(b);
         const color = isHot
-          ? 0x059669
+          ? hotHex
           : mark === 'bad'
             ? 0xe11d48
             : mark === 'lit' || mark === 'relax'
@@ -452,7 +460,7 @@ export function createGraph3DScene(container, { nodes, edges, directed = false, 
           }
 
           if (badSet.has(id)) n.pal = PALETTES.bad;
-          else if (foundSet.has(id)) n.pal = PALETTES.found;
+          else if (foundSet.has(id)) n.pal = customFoundPal;
           else if (tourSet.has(id)) n.pal = PALETTES.frontier;
           else if (frontierSet.has(id)) n.pal = PALETTES.frontier;
           else if (visitedSet.has(id)) n.pal = PALETTES.visited;

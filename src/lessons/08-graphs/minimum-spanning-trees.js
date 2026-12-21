@@ -52,7 +52,13 @@ export const minimumSpanningTreesLesson = {
   createScene: (container) =>
     createCompare16Scene(
       container,
-      (c) => createGraph3DScene(c, { nodes: NODES, edges: EDGES }),
+      (c) =>
+        createGraph3DScene(c, {
+          nodes: NODES,
+          edges: EDGES,
+          foundPalette: { body: '#4C1D95', cap: '#6D28D9', collar: '#2E1065' },
+          hotEdgeColor: 0x4c1d95,
+        }),
       (c) => createGraphScene(c, { nodes: NODES, edges: EDGES }),
       'minimum-spanning-trees'
     ),
