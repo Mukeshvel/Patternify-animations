@@ -487,11 +487,31 @@ export function createGraph3DScene(container, { nodes, edges, directed = false, 
 
       if (tourArr.length > 1 && animate) {
         let idx = 0;
-        const stepT = () => {
-          applyStep(idx);
+        let lastTourTo = null;
+        const advance = () => {
           if (idx < tourArr.length - 1) {
             idx++;
             tourTimer = window.setTimeout(stepT, 720);
+          }
+        };
+        const stepT = () => {
+          const entry = tourArr[idx];
+          if (idx > 0 && entry.from && entry.from !== lastTourTo && posMap.has(entry.from)) {
+            const fp = posMap.get(entry.from);
+            targetCur.set(fp.x, fp.y + 1.85, fp.z + 0.18);
+            curBadge.position.copy(targetCur);
+            curBadge.visible = true;
+            studio.requestRender();
+            lastTourTo = entry.from;
+            tourTimer = window.setTimeout(() => {
+              applyStep(idx);
+              lastTourTo = entry.to;
+              advance();
+            }, 240);
+          } else {
+            applyStep(idx);
+            lastTourTo = entry.to;
+            advance();
           }
         };
         stepT();
