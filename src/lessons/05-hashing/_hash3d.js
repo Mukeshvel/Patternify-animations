@@ -451,12 +451,15 @@ export function createHashTable3DScene(container, { keys, cells, rows = 1 }) {
   studio.compile();
 
   let activeTimers = [];
+  let activeRafs = [];
   let showToken = 0;
   let prevBoardIds = new Set();
 
   const clearTimers = () => {
     activeTimers.forEach((t) => window.clearTimeout(t));
     activeTimers = [];
+    activeRafs.forEach((id) => window.cancelAnimationFrame(id));
+    activeRafs = [];
   };
 
   const showSumForKey = (id) => {
@@ -549,12 +552,19 @@ export function createHashTable3DScene(container, { keys, cells, rows = 1 }) {
         if (list.length > 1) {
           const mat = new THREE.MeshStandardMaterial({ color: 0x0284c7, metalness: 0.35, roughness: 0.35 });
           linkDisposables.push(mat);
-          const geo = new THREE.CylinderGeometry(0.045, 0.045, 0.52, 10);
+          const geo = new THREE.CylinderGeometry(0.045, 0.045, 0.42, 10);
           linkDisposables.push(geo);
           const link = new THREE.Mesh(geo, mat);
           link.rotation.x = Math.PI / 2;
-          link.position.set(slotX(col), DECK_Y + 0.42, TABLE_Z - 0.82);
+          link.position.set(slotX(col), DECK_Y + 0.42, TABLE_Z - 0.72);
           linkGroup.add(link);
+
+          const coneGeo = new THREE.ConeGeometry(0.12, 0.24, 12);
+          linkDisposables.push(coneGeo);
+          const cone = new THREE.Mesh(coneGeo, mat);
+          cone.rotation.x = -Math.PI / 2;
+          cone.position.set(slotX(col), DECK_Y + 0.42, TABLE_Z - 0.98);
+          linkGroup.add(cone);
         }
       }
 
@@ -564,11 +574,15 @@ export function createHashTable3DScene(container, { keys, cells, rows = 1 }) {
         targets.set(tray, { pos: TRAY_POS.clone(), role: 'tray', order: enterIdx++ });
       }
       if (over) {
-        targets.set(over.id, {
-          pos: new THREE.Vector3(slotX(over.index), DECK_Y + 1.05, TABLE_Z),
-          role: 'over',
-          order: enterIdx++,
-        });
+        if (animate && !intro) {
+          targets.set(over.id, { pos: TRAY_POS.clone(), role: 'tray', order: enterIdx++ });
+        } else {
+          targets.set(over.id, {
+            pos: new THREE.Vector3(slotX(over.index), DECK_Y + 1.42, TABLE_Z),
+            role: 'over',
+            order: enterIdx++,
+          });
+        }
       }
 
       blockMap.forEach((b, id) => {
@@ -590,6 +604,30 @@ export function createHashTable3DScene(container, { keys, cells, rows = 1 }) {
         hashBadge.visible = true;
         hashBadge.position.set(TRAY_POS.x, DECK_Y + 1.45, TRAY_POS.z);
         showSumForKey(tray);
+      } else if (over && animate && !intro) {
+        hashBadge.visible = true;
+        hashBadge.position.set(TRAY_POS.x, DECK_Y + 1.45, TRAY_POS.z);
+        showSumForKey(over.id);
+        const overBlock = blockMap.get(over.id);
+        if (overBlock) {
+          activeTimers.push(
+            window.setTimeout(() => {
+              if (myToken !== showToken) return;
+              overBlock.role = 'over';
+              scheduleMove(overBlock, new THREE.Vector3(slotX(over.index), DECK_Y + 1.42, TABLE_Z), {
+                animate: true,
+                intro: false,
+                delay: 0,
+                arcH: 1.55,
+              });
+              hashBadge.visible = false;
+              sumCallout.grp.visible = false;
+              clashBadge.visible = true;
+              clashBadge.position.set(slotX(over.index), DECK_Y + 2.65, TABLE_Z);
+              studio.requestRender();
+            }, 680)
+          );
+        }
       } else {
         hashBadge.visible = false;
         sumCallout.grp.visible = false;
@@ -646,20 +684,25 @@ export function createHashTable3DScene(container, { keys, cells, rows = 1 }) {
         });
         linkDisposables.push(ptrMat);
 
-        const buildArc = (p0, p1, peakY) => {
+        const buildArc = (p0, p1, peakY, startHidden) => {
           const mid = new THREE.Vector3((p0.x + p1.x) / 2, peakY, (p0.z + p1.z) / 2);
           const curve = new THREE.QuadraticBezierCurve3(p0, mid, p1);
           const tubeGeo = new THREE.TubeGeometry(curve, 24, 0.06, 8, false);
+          if (startHidden && tubeGeo.index) tubeGeo.setDrawRange(0, 0);
           linkDisposables.push(tubeGeo);
-          linkGroup.add(new THREE.Mesh(tubeGeo, ptrMat));
+          const mesh = new THREE.Mesh(tubeGeo, ptrMat);
+          linkGroup.add(mesh);
+          return { curve, tubeGeo, totalCount: tubeGeo.index ? tubeGeo.index.count : 0 };
         };
 
+        const isAnimatedLook = animate && !intro;
         const startPt = new THREE.Vector3(TRAY_POS.x, DECK_Y + 0.88, TRAY_POS.z - 0.15);
         const pathPts = lookPath.map(([c, r = 0]) => new THREE.Vector3(slotX(c), DECK_Y + 0.86, TABLE_Z - r * 1.65));
 
-        buildArc(startPt, pathPts[0], DECK_Y + 2.05);
+        const segments = [];
+        segments.push(buildArc(startPt, pathPts[0], DECK_Y + 2.05, isAnimatedLook));
         for (let i = 1; i < pathPts.length; i++) {
-          buildArc(pathPts[i - 1], pathPts[i], DECK_Y + 1.55);
+          segments.push(buildArc(pathPts[i - 1], pathPts[i], DECK_Y + 1.55, isAnimatedLook));
         }
 
         // Arrowhead pointing down/into the final probed bucket
@@ -671,6 +714,7 @@ export function createHashTable3DScene(container, { keys, cells, rows = 1 }) {
         const cone = new THREE.Mesh(coneGeo, ptrMat);
         cone.position.copy(endPt);
         cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+        cone.visible = !isAnimatedLook;
         linkGroup.add(cone);
 
         lookupOrb.material.color.setHex(ptrColor);
@@ -689,20 +733,45 @@ export function createHashTable3DScene(container, { keys, cells, rows = 1 }) {
           studio.requestRender();
         };
 
-        if (animate && !intro) {
-          lookupOrb.visible = true;
-          lookupOrb.position.copy(startPt);
+        if (isAnimatedLook) {
+          // Phase 1: let the key block drop onto the HASH box first; keep pointer hidden
+          lookupOrb.visible = false;
           lookBadge.visible = false;
-          let pIdx = 0;
-          const stepProbe = () => {
+
+          const runSegment = (segIdx) => {
             if (myToken !== showToken) return;
-            setLookAt(pIdx);
-            if (pIdx < lookPath.length - 1) {
-              pIdx++;
-              activeTimers.push(window.setTimeout(stepProbe, 420));
-            }
+            const seg = segments[segIdx];
+            const hopDur = segIdx === 0 ? 520 : 380;
+            const startTs = performance.now();
+            lookupOrb.visible = true;
+
+            const tick = (now) => {
+              if (myToken !== showToken) return;
+              const raw = Math.min(1, (now - startTs) / hopDur);
+              const eased = easeInOut(raw);
+              if (seg.tubeGeo.index) {
+                seg.tubeGeo.setDrawRange(0, Math.floor(eased * seg.totalCount));
+              }
+              lookupOrb.position.copy(seg.curve.getPoint(eased));
+              studio.requestRender();
+
+              if (raw < 1) {
+                activeRafs.push(window.requestAnimationFrame(tick));
+              } else {
+                setLookAt(segIdx);
+                if (segIdx < segments.length - 1) {
+                  activeTimers.push(window.setTimeout(() => runSegment(segIdx + 1), 260));
+                } else {
+                  cone.visible = true;
+                  studio.requestRender();
+                }
+              }
+            };
+            activeRafs.push(window.requestAnimationFrame(tick));
           };
-          activeTimers.push(window.setTimeout(stepProbe, 360));
+
+          // Wait for block drop onto HASH tray (~680ms), then trace pointer from HASH -> bucket
+          activeTimers.push(window.setTimeout(() => runSegment(0), 680));
         } else {
           setLookAt(lookPath.length - 1);
         }
@@ -710,8 +779,8 @@ export function createHashTable3DScene(container, { keys, cells, rows = 1 }) {
         lookBadge.visible = false;
       }
 
-      clashBadge.visible = Boolean(over);
-      if (over) clashBadge.position.set(slotX(over.index), DECK_Y + 2.5, TABLE_Z);
+      clashBadge.visible = Boolean(over) && (!animate || intro);
+      if (over) clashBadge.position.set(slotX(over.index), DECK_Y + 2.65, TABLE_Z);
 
       if (say && Array.isArray(say.at)) {
         const [sc, sr = 0] = say.at;
