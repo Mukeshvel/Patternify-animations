@@ -221,7 +221,16 @@ export function createGraph3DScene(container, { nodes, edges, directed = false, 
 
   studio.compile();
 
+  let prevVisibleEdgeKeys = new Set();
+  let edgeTimers = [];
+  let edgeRafs = [];
+  let showToken = 0;
+
   const clearEdges = () => {
+    edgeTimers.forEach((t) => window.clearTimeout(t));
+    edgeTimers = [];
+    edgeRafs.forEach((id) => window.cancelAnimationFrame(id));
+    edgeRafs = [];
     while (edgeGroup.children.length) edgeGroup.remove(edgeGroup.children[0]);
     edgeDisposables.forEach((x) => x.dispose());
     edgeDisposables = [];
@@ -229,6 +238,8 @@ export function createGraph3DScene(container, { nodes, edges, directed = false, 
 
   return {
     show(state = {}, { animate = true, intro = false } = {}) {
+      showToken += 1;
+      const myToken = showToken;
       window.clearTimeout(tourTimer);
       clearEdges();
 
@@ -268,6 +279,8 @@ export function createGraph3DScene(container, { nodes, edges, directed = false, 
       );
 
       const edgeMeshes = [];
+      const nextVisibleEdgeKeys = new Set();
+      const newEdgeAnims = [];
       edges.forEach(([a, b, weight]) => {
         const key = `${a}-${b}`;
         const revKey = `${b}-${a}`;
@@ -276,6 +289,8 @@ export function createGraph3DScene(container, { nodes, edges, directed = false, 
         const pa = posMap.get(a);
         const pb = posMap.get(b);
         if (!pa || !pb) return;
+        nextVisibleEdgeKeys.add(key);
+        const isNewlyAppearing = animate && !intro && !prevVisibleEdgeKeys.has(key);
 
         const mark = edgeMarks[key] || edgeMarks[revKey] || '';
         const isHot = hotSet.has(key) || hotSet.has(revKey) || mark === 'tree' || mark === 'used' || mark === 'path';
@@ -315,14 +330,22 @@ export function createGraph3DScene(container, { nodes, edges, directed = false, 
         shaft.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), unit);
         edgeGroup.add(shaft);
 
+        let cone = null;
         if (directed) {
           const coneGeo = new THREE.ConeGeometry(isHot ? 0.16 : 0.13, 0.28, 14);
           edgeDisposables.push(coneGeo);
-          const cone = new THREE.Mesh(coneGeo, mat);
+          cone = new THREE.Mesh(coneGeo, mat);
           cone.position.copy(pb).addScaledVector(unit, -0.74);
           cone.position.y = DECK_Y + 0.25;
           cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), unit);
+          if (isNewlyAppearing) cone.visible = false;
           edgeGroup.add(cone);
+        }
+
+        if (isNewlyAppearing) {
+          shaft.visible = false;
+          shaft.scale.set(1, 0.001, 1);
+          newEdgeAnims.push({ shaft, cone, pa, unit, trim, shaftLen });
         }
 
         edgeMeshes.push({ key, revKey, a, b, mat, baseColor: color, isDim });
@@ -340,6 +363,39 @@ export function createGraph3DScene(container, { nodes, edges, directed = false, 
           edgeGroup.add(wp);
         }
       });
+
+      prevVisibleEdgeKeys = nextVisibleEdgeKeys;
+
+      if (newEdgeAnims.length > 0) {
+        const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+        newEdgeAnims.forEach((ea, idx) => {
+          const delay = idx * 480;
+          const dur = 420;
+          edgeTimers.push(
+            window.setTimeout(() => {
+              if (myToken !== showToken) return;
+              const startTs = performance.now();
+              ea.shaft.visible = true;
+              const tick = (now) => {
+                if (myToken !== showToken) return;
+                const raw = Math.min(1, (now - startTs) / dur);
+                const f = Math.max(0.001, ease(raw));
+                ea.shaft.scale.set(1, f, 1);
+                ea.shaft.position.copy(ea.pa).addScaledVector(ea.unit, ea.trim + (ea.shaftLen * f) / 2);
+                ea.shaft.position.y = DECK_Y + 0.25;
+                studio.requestRender();
+                if (raw < 1) {
+                  edgeRafs.push(window.requestAnimationFrame(tick));
+                } else if (ea.cone) {
+                  ea.cone.visible = true;
+                  studio.requestRender();
+                }
+              };
+              edgeRafs.push(window.requestAnimationFrame(tick));
+            }, delay)
+          );
+        });
+      }
 
       const applyStep = (tourIdx) => {
         const activeTour = tourIdx >= 0 ? tourArr.slice(0, tourIdx + 1) : [];
