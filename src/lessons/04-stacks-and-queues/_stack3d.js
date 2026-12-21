@@ -319,7 +319,7 @@ export function createStack3DScene(container, labelsById, { monotonic = false } 
   const { scene, maxAniso, track } = studio;
 
   addTrayPad(studio, redrawQueue, -3.75, 0, 'INPUT', { outsideZ: 3.55 });
-  addTrayPad(studio, redrawQueue, 0, 0, monotonic ? 'WAITING STACK' : 'STACK SYSTEM', { outsideZ: 3.55 });
+  addTrayPad(studio, redrawQueue, 0, 0, monotonic ? 'WAITING STACK' : 'STACK', { outsideZ: 3.55 });
   addTrayPad(studio, redrawQueue, 3.75, 0, monotonic ? 'ANSWERED' : 'OUTPUT', { outsideZ: 3.55 });
 
   addFeedArrow(studio, new THREE.Vector3(-2.55, DECK_Y + 0.25, 0), new THREE.Vector3(-1.18, DECK_Y + 0.25, 0), 0x059669);
@@ -371,55 +371,90 @@ export function createStack3DScene(container, labelsById, { monotonic = false } 
   studio.compile();
 
   const STEP_Y = 0.74;
+  let prevStack = [];
+  let monoTimers = [];
+  const clearMonoTimers = () => {
+    monoTimers.forEach((id) => window.clearTimeout(id));
+    monoTimers = [];
+  };
 
   return {
     show(state = {}, { animate = true, intro = false } = {}) {
+      clearMonoTimers();
       const { stack = [], inbox = null, out = [], peek = false, op = null, say = null, answer = null, cascade = null } = state;
       const outArr = Array.isArray(out) ? out : out ? [out] : [];
 
-      const targets = new Map();
-      stack.forEach((id, i) => {
-        targets.set(id, {
-          pos: new THREE.Vector3(0, DECK_Y + i * STEP_Y, 0),
-          role: i === stack.length - 1 ? (peek ? 'peek' : 'top') : 'base',
-          idx: i,
+      const renderSnapshot = (curStack, curInbox, curOutArr, { skipClear = false } = {}) => {
+        if (!skipClear) clearMonoTimers();
+        const targets = new Map();
+        curStack.forEach((id, i) => {
+          targets.set(id, {
+            pos: new THREE.Vector3(0, DECK_Y + i * STEP_Y, 0),
+            role: i === curStack.length - 1 ? (peek ? 'peek' : 'top') : 'base',
+            idx: i,
+          });
         });
-      });
-      if (inbox) targets.set(inbox, { pos: new THREE.Vector3(-3.75, DECK_Y, 0), role: 'inbox', idx: 0 });
-      outArr.forEach((id, i) => {
-        targets.set(id, { pos: new THREE.Vector3(3.75, DECK_Y + i * STEP_Y, 0), role: 'out', idx: i });
-      });
+        if (curInbox) targets.set(curInbox, { pos: new THREE.Vector3(-3.75, DECK_Y, 0), role: 'inbox', idx: 0 });
+        curOutArr.forEach((id, i) => {
+          targets.set(id, { pos: new THREE.Vector3(3.75, DECK_Y + i * STEP_Y, 0), role: 'out', idx: i });
+        });
 
-      blockMap.forEach((b, id) => {
-        const t = targets.get(id);
-        if (!t) {
-          b.visible = false;
-          return;
+        blockMap.forEach((b, id) => {
+          const t = targets.get(id);
+          if (!t) {
+            b.visible = false;
+            return;
+          }
+          b.role = t.role;
+          const movingAcross = b.visible && Math.abs(b.grp.position.x - t.pos.x) > 0.5;
+          scheduleBlockMove(b, t.pos, {
+            animate,
+            intro,
+            delay: !b.visible ? t.idx * 0.14 : 0,
+            arcH: movingAcross ? 2.15 : 0.22,
+            dropEnter: true,
+          });
+        });
+
+        pushBadge.visible = Boolean(curInbox);
+        if (curInbox) pushBadge.position.set(-3.75, DECK_Y + 1.48, 0);
+
+        topBadge.visible = curStack.length > 0;
+        topSideArrow.visible = curStack.length > 0;
+        if (curStack.length > 0) {
+          const topCenterY = DECK_Y + (curStack.length - 1) * STEP_Y + 0.38;
+          topBadge.position.set(-2.18, topCenterY, 0);
+          topSideArrow.position.y = topCenterY;
         }
-        b.role = t.role;
-        const movingAcross = b.visible && Math.abs(b.grp.position.x - t.pos.x) > 0.5;
-        scheduleBlockMove(b, t.pos, {
-          animate,
-          intro,
-          delay: !b.visible ? t.idx * 0.14 : 0,
-          arcH: movingAcross ? 2.15 : 0.22,
-          dropEnter: true,
+
+        popBadge.visible = curOutArr.length > 0;
+        if (curOutArr.length > 0) popBadge.position.set(3.75, DECK_Y + (curOutArr.length - 1) * STEP_Y + 1.48, 0);
+        studio.requestRender();
+      };
+
+      const poppedFromTop = monotonic && animate && !intro
+        ? [...prevStack].reverse().filter((id) => !stack.includes(id))
+        : [];
+
+      if (poppedFromTop.length > 1) {
+        const curStack = [...prevStack];
+        const prevTopId = stack.find((id) => !prevStack.includes(id)) || null;
+        poppedFromTop.forEach((popId, stepIdx) => {
+          const tId = window.setTimeout(() => {
+            const idx = curStack.indexOf(popId);
+            if (idx >= 0) curStack.splice(idx, 1);
+            renderSnapshot(curStack, prevTopId, [popId], { skipClear: true });
+          }, stepIdx * 520);
+          monoTimers.push(tId);
         });
-      });
-
-      pushBadge.visible = Boolean(inbox);
-      if (inbox) pushBadge.position.set(-3.75, DECK_Y + 1.48, 0);
-
-      topBadge.visible = stack.length > 0;
-      topSideArrow.visible = stack.length > 0;
-      if (stack.length > 0) {
-        const topCenterY = DECK_Y + (stack.length - 1) * STEP_Y + 0.38;
-        topBadge.position.set(-2.18, topCenterY, 0);
-        topSideArrow.position.y = topCenterY;
+        const finalT = window.setTimeout(() => {
+          renderSnapshot(stack, inbox, outArr, { skipClear: true });
+        }, poppedFromTop.length * 520);
+        monoTimers.push(finalT);
+      } else {
+        renderSnapshot(stack, inbox, outArr);
       }
-
-      popBadge.visible = outArr.length > 0;
-      if (outArr.length > 0) popBadge.position.set(3.75, DECK_Y + (outArr.length - 1) * STEP_Y + 1.48, 0);
+      prevStack = [...stack];
 
       const sayStr = typeof say === 'string' ? say : say?.text || '';
       if (sayStr) {
@@ -460,6 +495,7 @@ export function createStack3DScene(container, labelsById, { monotonic = false } 
       studio.requestRender();
     },
     destroy() {
+      clearMonoTimers();
       opsCard.remove();
       studio.dispose();
     },
