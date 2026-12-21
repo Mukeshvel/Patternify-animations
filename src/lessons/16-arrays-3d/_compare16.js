@@ -7,14 +7,7 @@ export function createCompare16Scene(container, create3D, create2D, lessonId = n
       <div data-c16-3d class="system-view__stage" style="position:relative;flex:1;margin:0;min-height:0;min-width:0;"></div>
       <div data-c16-2d class="system-view__stage" style="position:relative;flex:1;margin:0;min-height:0;min-width:0;display:none;border-radius:10px;overflow:hidden;border:1px solid rgba(15,23,42,0.08);background:var(--stage,#f8fafc);"></div>
     </div>
-    <div data-c16-bar style="position:absolute;top:12px;right:12px;z-index:20;display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:10px;border:1px solid rgba(15,23,42,0.12);background:rgba(255,255,255,0.92);backdrop-filter:blur(8px);box-shadow:0 6px 20px -8px rgba(15,23,42,0.18);font-family:var(--font-sans,system-ui,sans-serif);">
-      ${['3D', 'Both', '2D']
-        .map(
-          (m) =>
-            `<button type="button" data-c16-mode="${m}" style="border:0;border-radius:7px;height:24px;padding:0 9px;font-size:11px;font-weight:700;cursor:pointer;transition:all 0.15s ease;">${m}</button>`
-        )
-        .join('')}
-    </div>
+    <div data-c16-bar hidden style="display:none;"></div>
   `;
 
   const wrapEl = container.querySelector('[data-c16-wrap]');
@@ -22,7 +15,7 @@ export function createCompare16Scene(container, create3D, create2D, lessonId = n
   const host2d = container.querySelector('[data-c16-2d]');
   const modeBtns = [...container.querySelectorAll('[data-c16-mode]')];
 
-  let mode = 'Both';
+  let mode = '3D';
   let scene3d = null;
   let scene2d = null;
   let initError3d = null;
@@ -96,18 +89,10 @@ export function createCompare16Scene(container, create3D, create2D, lessonId = n
       <div style="font-size:13px;font-weight:700;color:#0f172a;">${panel.toUpperCase()} visualization unavailable</div>
       <div style="max-width:280px;font-size:12px;line-height:1.45;color:#475569;">${
         isWebgl
-          ? 'WebGL is unavailable in this browser context. The 2D reference view remains active.'
+          ? 'WebGL is unavailable in this browser context.'
           : `Error during ${phase}: ${msg.replace(/[<>&]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]))}`
       }</div>
-      <div style="display:flex;gap:8px;margin-top:4px;">
-        <button type="button" data-c16-switch="${otherMode}" style="border:1px solid rgba(15,23,42,0.14);border-radius:8px;background:#fff;color:#334155;padding:6px 12px;font-size:11px;font-weight:700;cursor:pointer;">Use ${otherMode} only</button>
-      </div>
     `;
-    el.querySelector('[data-c16-switch]')?.addEventListener('click', () => {
-      if (destroyed) return;
-      mode = otherMode;
-      syncMode();
-    });
     host.appendChild(el);
   }
 
