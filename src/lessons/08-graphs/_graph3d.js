@@ -469,7 +469,8 @@ export function createGraph3DScene(container, { nodes, edges, directed = false, 
         const curId = curEntry ? curEntry.to : null;
         if (curId && posMap.has(curId)) {
           const cp = posMap.get(curId);
-          targetCur.set(cp.x, cp.y + 1.85, cp.z + 0.18);
+          const hasMark = Boolean(nodeMap.get(curId)?.markBadge?.visible);
+          targetCur.set(cp.x, cp.y + (hasMark ? 2.32 : 1.85), cp.z + (hasMark ? -0.34 : 0.18));
           if (!curBadge.visible || intro || !animate) curBadge.position.copy(targetCur);
           curBadge.visible = true;
         } else {
