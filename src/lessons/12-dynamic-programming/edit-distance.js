@@ -54,6 +54,17 @@ export const editDistanceLesson = {
           cols: 4,
           across: ['–', 'E', 'A', 'T'],
           down: ['–', 'S', 'SE', 'SEA'],
+          padColor: 0xe2e8f0,
+          palette: {
+            base: { body: '#FDBA74', cap: '#FED7AA', collar: '#FB923C' },
+            frontier: { body: '#C2410C', cap: '#EA580C', collar: '#9A3412' },
+          },
+          legend: [
+            { color: '#FDBA74', label: 'Cell' },
+            { color: '#C2410C', label: 'Reading' },
+            { color: '#10B981', label: 'Optimal / Final' },
+            { color: '#64748B', label: 'Unused' },
+          ],
         }),
       (c) =>
         createGridScene(c, {
