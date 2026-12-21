@@ -72,7 +72,7 @@ function addTrayPad(studio, redrawQueue, x, z, label, { w = 2.25, d = 2.1, outsi
   const { scene, track } = studio;
   const pad = new THREE.Mesh(
     track(createChamferedRectGeometry(w, 0.14, d, 0.14, 0.02)),
-    track(new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.12, roughness: 0.35 }))
+    track(new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.18, roughness: 0.38 }))
   );
   pad.position.set(x, DECK_Y - 0.06, z);
   pad.receiveShadow = true;
