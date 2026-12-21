@@ -88,7 +88,7 @@ export function createStandingIndexMarkers(
       track(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: true, depthWrite: false }))
     );
     sprite.position.set(0, 0.68, 0);
-    const wScale = str.length > 3 ? Math.max(plaqueW * 1.25, Math.min(1.6, str.length * 0.2)) : str.length > 2 ? plaqueW * 1.25 : plaqueW;
+    const wScale = str.length > 3 ? Math.max(plaqueW * 1.25, Math.min(2.6, str.length * 0.2)) : str.length > 2 ? plaqueW * 1.25 : plaqueW;
     sprite.scale.set(wScale, plaqueH, 1);
     sprite.renderOrder = 14;
     g.add(sprite);

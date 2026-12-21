@@ -89,7 +89,7 @@ function addTrayPad(studio, redrawQueue, x, z, label, { w = 2.25, d = 2.1, outsi
   if (label) {
     createStandingIndexMarkers(studio, redrawQueue, [label], {
       getPos: () => new THREE.Vector3(x, 0.02, outsideZ),
-      plaqueW: 1.05,
+      plaqueW: label.length > 8 ? 1.65 : 1.05,
       plaqueH: 0.44,
     });
   }
@@ -444,12 +444,12 @@ export function createStack3DScene(container, labelsById, { monotonic = false } 
             const idx = curStack.indexOf(popId);
             if (idx >= 0) curStack.splice(idx, 1);
             renderSnapshot(curStack, prevTopId, [popId], { skipClear: true });
-          }, stepIdx * 520);
+          }, stepIdx * 760);
           monoTimers.push(tId);
         });
         const finalT = window.setTimeout(() => {
           renderSnapshot(stack, inbox, outArr, { skipClear: true });
-        }, poppedFromTop.length * 520);
+        }, poppedFromTop.length * 760);
         monoTimers.push(finalT);
       } else {
         renderSnapshot(stack, inbox, outArr);
