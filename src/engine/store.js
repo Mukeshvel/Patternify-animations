@@ -182,7 +182,13 @@ export const CURRICULUM = {
         item('2D Arrays (3D)', 'lab16-matrices'),
         item('Binary Search Trees (3D)', 'lab16-binary-search-trees'),
         item('Breadth-First Search (3D)', 'lab16-breadth-first-search'),
-        item('Color Palette (3D)', 'lab16-colors'),
+      ],
+    },
+    {
+      title: 'Color Panels',
+      lessons: [
+        item('Color Boxes (3D)', 'lab17-colors'),
+        item('Stacked & Shape Panels (3D)', 'lab17-shapes'),
       ],
     },
   ],

@@ -102,7 +102,8 @@ import { lab16KmpLesson } from './16-arrays-3d/kmp.js';
 import { lab16MatricesLesson } from './16-arrays-3d/matrices.js';
 import { lab16BinarySearchTreesLesson } from './16-arrays-3d/binary-search-trees.js';
 import { lab16BreadthFirstSearchLesson } from './16-arrays-3d/breadth-first-search.js';
-import { lab16ColorsLesson } from './16-arrays-3d/colors.js';
+import { lab17ColorsLesson } from './17-color-panels/colors.js';
+import { lab17ShapesLesson } from './17-color-panels/shapes.js';
 
 export const LESSONS = {
   [bigOLesson.id]: bigOLesson,
@@ -209,5 +210,6 @@ export const LESSONS = {
   [lab16MatricesLesson.id]: lab16MatricesLesson,
   [lab16BinarySearchTreesLesson.id]: lab16BinarySearchTreesLesson,
   [lab16BreadthFirstSearchLesson.id]: lab16BreadthFirstSearchLesson,
-  [lab16ColorsLesson.id]: lab16ColorsLesson,
+  [lab17ColorsLesson.id]: lab17ColorsLesson,
+  [lab17ShapesLesson.id]: lab17ShapesLesson,
 };
