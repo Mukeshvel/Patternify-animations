@@ -660,17 +660,6 @@ export function createArrayCells3DScene(container, { values, cells = 6, markers 
     { getPos: (i) => new THREE.Vector3(slotX(i), 0.02, 2.6 + 0.56) }
   );
 
-  // Wrap-around arrow from last cell back to cell 0 for Circular Buffer
-  if (!isWindow) {
-    addFeedArrow(
-      studio,
-      new THREE.Vector3(slotX(cells - 1), DECK_Y + 0.95, -1.15),
-      new THREE.Vector3(slotX(0), DECK_Y + 0.95, -1.15),
-      0x6d28d9,
-      { curvedArc: 1.15 }
-    );
-  }
-
   if (isWindow) {
     winFrame = new THREE.LineSegments(
       track(new THREE.EdgesGeometry(new THREE.BoxGeometry(PITCH * 3 - 0.18, 1.25, 1.95))),
